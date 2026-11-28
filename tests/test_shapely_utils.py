@@ -43,7 +43,7 @@ class TestShapelyUtils:
 
         # test conversion methods
         coco_segmentation = shapely_annotation.to_coco_segmentation()
-        assert coco_segmentation == [[1, 1, 325, 125, 250, 200, 5, 200]]
+        assert coco_segmentation == [[1, 1, 325, 125.2, 250, 200, 5, 200]]
         opencv_contours = shapely_annotation.to_opencv_contours()
         assert opencv_contours == [
             [
@@ -107,23 +107,25 @@ class TestShapelyUtils:
                 assert int(test_list[i][j]) == int(true_list[i][j])
 
         assert intersection_shapely_annotation.to_coco_segmentation() == [
-            [
-                0,
-                0,
-                4,
-                199,
-                249,
-                199,
-                256,
-                192,
-                256,
-                97,
-            ]
+            pytest.approx([0, 0, 4, 199, 249, 199, 256, 192, 256, 97.9753086])
         ]
 
         assert intersection_shapely_annotation.to_xywh() == [0, 0, 256, 199]
 
         assert intersection_shapely_annotation.to_xyxy() == [0, 0, 256, 199]
+
+    def test_to_coco_segmentation_keeps_subpixel_coordinates(self) -> None:
+        """Test that polygon coordinates are not truncated to integers, so they agree with the bbox."""
+        coco_segmentation = [[10.6, 20.4, 30.9, 20.4, 30.9, 40.7, 10.6, 40.7]]
+        shapely_annotation = ShapelyAnnotation.from_coco_segmentation(coco_segmentation)
+        assert shapely_annotation.to_coco_segmentation() == coco_segmentation
+
+        # slicing shifts the polygon to the slice origin, the bbox and the polygon must still match
+        intersection_shapely_annotation = shapely_annotation.get_intersection(get_shapely_box(5, 5, 20, 95))
+        polygon = intersection_shapely_annotation.to_coco_segmentation()[0]
+        xs, ys = polygon[0::2], polygon[1::2]
+        assert intersection_shapely_annotation.to_xywh() == pytest.approx([5.6, 15.4, 14.4, 20.3])
+        assert [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)] == pytest.approx([5.6, 15.4, 14.4, 20.3])
 
     def test_get_empty_intersection(self) -> None:
         """Test empty intersection when boxes don't overlap."""
