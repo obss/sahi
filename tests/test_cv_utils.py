@@ -13,6 +13,7 @@ from sahi.utils.cv import (
     Colors,
     apply_color_mask,
     get_bbox_from_bool_mask,
+    get_bbox_from_coco_segmentation,
     get_bool_mask_from_coco_segmentation,
     get_coco_segmentation_from_bool_mask,
     get_coco_segmentation_from_obb_points,
@@ -22,6 +23,7 @@ from sahi.utils.cv import (
     read_image_as_pil,
     read_image_size,
 )
+from sahi.utils.shapely import ShapelyAnnotation
 
 LOCAL_IMAGES = [
     "tests/data/coco_utils/terrain1.jpg",
@@ -131,8 +133,31 @@ class TestCvUtils:
         result = get_bool_mask_from_coco_segmentation([[1, 1, 3, 1, 3, 3, 1, 3]], width=5, height=4)
         assert result.dtype == bool
         assert result.shape == (4, 5)
-        assert result.sum() == 9
-        assert result[1:4, 1:4].all()
+        # the square from 1 to 3 covers the pixels whose centers are inside it, like pycocotools
+        assert result.sum() == 4
+        assert result[1:3, 1:3].all()
+
+    def test_coco_segmentation_from_bool_mask_follows_pixel_edges(self) -> None:
+        """The polygon of a mask has the bbox and area of the mask, as COCO reads polygons."""
+        mask = np.zeros((10, 12), dtype=bool)
+        mask[2:6, 1:5] = True  # 4x4 pixels, x 1..4 and y 2..5
+        segmentation = get_coco_segmentation_from_bool_mask(mask)
+        assert get_bbox_from_coco_segmentation(segmentation) == [1, 2, 5, 6]
+        assert ShapelyAnnotation.from_coco_segmentation(segmentation).area == 16
+
+        # thin parts and single pixels are kept instead of collapsing to a line or a point
+        mask = np.zeros((4, 4), dtype=bool)
+        mask[1, 2] = True
+        assert get_coco_segmentation_from_bool_mask(mask) == [[2, 1, 2, 2, 3, 2, 3, 1]]
+
+    @pytest.mark.parametrize("seed", range(5))
+    def test_bool_mask_coco_segmentation_round_trip(self, seed: int) -> None:
+        """Converting a mask to polygons and back gives the same mask, holes and diagonal steps included."""
+        rng = np.random.default_rng(seed)
+        mask = rng.random((23, 31)) < 0.5
+        segmentation = get_coco_segmentation_from_bool_mask(mask)
+        result = get_bool_mask_from_coco_segmentation(segmentation, width=31, height=23)
+        np.testing.assert_array_equal(result, mask)
 
     def test_get_coco_segmentation_from_obb_points(self) -> None:
         points = np.array([[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]])

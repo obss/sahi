@@ -182,3 +182,20 @@ class TestAnnotation:
 
         assert annotation.bbox.to_xyxy() == expected
         assert annotation.bbox.area >= 0
+
+    def test_object_annotation_from_bool_mask_covers_the_mask(self) -> None:
+        """The bbox and COCO area of a mask annotation are those of the mask pixels."""
+        import numpy as np
+
+        from sahi.annotation import ObjectAnnotation
+
+        bool_mask = np.zeros((40, 50), dtype=bool)
+        bool_mask[10:20, 5:30] = True  # 25 pixels wide, 10 pixels high
+
+        annotation = ObjectAnnotation.from_bool_mask(bool_mask, category_id=0, full_shape=[40, 50])
+
+        assert annotation.bbox.to_xyxy() == [5, 10, 30, 20]
+        coco_annotation = annotation.to_coco_annotation()
+        assert coco_annotation.bbox == [5, 10, 25, 10]
+        assert coco_annotation.area == 250
+        np.testing.assert_array_equal(annotation.mask.bool_mask, bool_mask)  # type: ignore[union-attr]
