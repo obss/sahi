@@ -65,3 +65,16 @@ def test_non_ascii_category_names(tmp_path: Path) -> None:
     results = run(tmp_path, DATA / "result.json", "pycocotools", dataset=dataset, classwise=True)
 
     assert f"bbox_{name}_mAP50" in results["results_per_category"]
+
+
+def test_classwise_ap_ignores_category_list_order(tmp_path: Path) -> None:
+    # the same dataset with its categories listed in reverse id order
+    data = json.loads((DATA / "dataset.json").read_text(encoding="utf-8"))
+    data["categories"] = data["categories"][::-1]
+    dataset = tmp_path / "dataset.json"
+    dataset.write_text(json.dumps(data))
+
+    expected = run(tmp_path, DATA / "result.json", "pycocotools", classwise=True)["results_per_category"]
+    results = run(tmp_path, DATA / "result.json", "pycocotools", dataset=dataset, classwise=True)
+
+    assert results["results_per_category"] == expected
