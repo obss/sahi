@@ -279,7 +279,9 @@ def _analyze_individual_category(
         ]
     cocoEval.evaluate()
     cocoEval.accumulate()
-    ps_supercategory = cocoEval.eval["precision"][0, :, catId, :, :]
+    # precision is indexed by the position of the category in params.catIds, not by its id
+    cat_index = cocoEval.params.catIds.index(catId)
+    ps_supercategory = cocoEval.eval["precision"][0, :, cat_index, :, :]
     ps_["ps_supercategory"] = ps_supercategory
     # compute precision but ignore any class confusion
     gt = copy.deepcopy(cocoGt)
@@ -302,7 +304,7 @@ def _analyze_individual_category(
         ]
     cocoEval.evaluate()
     cocoEval.accumulate()
-    ps_allcategory = cocoEval.eval["precision"][0, :, catId, :, :]
+    ps_allcategory = cocoEval.eval["precision"][0, :, cat_index, :, :]
     ps_["ps_allcategory"] = ps_allcategory
     return k, ps_
 
@@ -373,17 +375,20 @@ def _analyse_results(
             cocoEval.accumulate()
 
             present_cat_ids = []
+            present_cat_indices = []
             catIds = cocoGt.getCatIds()
-            for k, catId in enumerate(catIds):
+            for catId in catIds:
                 image_ids = cocoGt.getImgIds(catIds=[catId])
                 if len(image_ids) != 0:
                     present_cat_ids.append(catId)
+                    # precision is indexed by the position of the category in params.catIds, not by its id
+                    present_cat_indices.append(cocoEval.params.catIds.index(catId))
             matrix_shape = list(cocoEval.eval["precision"].shape)
             matrix_shape[2] = len(present_cat_ids)
             ps = np.zeros(matrix_shape)
 
-            for k, catId in enumerate(present_cat_ids):
-                ps[:, :, k, :, :] = cocoEval.eval["precision"][:, :, catId, :, :]
+            for k, cat_index in enumerate(present_cat_indices):
+                ps[:, :, k, :, :] = cocoEval.eval["precision"][:, :, cat_index, :, :]
             ps = np.vstack([ps, np.zeros((4, *ps.shape[1:]))])
 
             recThrs = cocoEval.params.recThrs
