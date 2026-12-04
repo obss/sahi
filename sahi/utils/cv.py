@@ -803,17 +803,32 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
         [x1, y1, x2, y2, x3, y3, ...],
         ...
     ].
+
+    The polygons follow the outer edges of the mask pixels, the way COCO reads them, so a mask
+    covering columns 0 to 9 gives a polygon from x=0 to x=10 with the same area and bbox as the mask.
     """
     # Generate polygons from mask
     mask = np.squeeze(bool_mask)
     mask = mask.astype(np.uint8)
+    rows = np.flatnonzero(mask.any(axis=1))
+    cols = np.flatnonzero(mask.any(axis=0))
+    if len(rows) == 0:
+        return []
+    # OpenCV traces the centers of the border pixels. At twice the size every pixel is split in
+    # two, so each traced point lies on one side of a pixel edge and maps back onto that edge.
+    mask = mask[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+    mask = cv2.resize(mask, (mask.shape[1] * 2, mask.shape[0] * 2), interpolation=cv2.INTER_NEAREST)
     mask = cv2.copyMakeBorder(mask, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=(0, 0, 0))
-    contour_result = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE, offset=(-1, -1))
+    offset = (2 * int(cols[0]) - 1, 2 * int(rows[0]) - 1)
+    contour_result = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE, offset=offset)
     polygons = contour_result[0] if len(contour_result) == 2 else contour_result[1]  # type: ignore[index]
     # Convert polygon to coco segmentation
     coco_segmentation = []
     for polygon in polygons:
-        segmentation = polygon.flatten().tolist()
+        points = (polygon.reshape(-1, 2) + 1) // 2
+        # corners and diagonal steps map onto the same edge point twice, keep it once
+        points = points[np.any(points != np.roll(points, 1, axis=0), axis=1)]
+        segmentation = points.flatten().tolist()
         # at least 3 points needed for a polygon
         if len(segmentation) >= 6:
             coco_segmentation.append(segmentation)
@@ -823,6 +838,9 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
 def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], width: int, height: int) -> np.ndarray:
     """Convert COCO segmentation to a 2D boolean mask.
 
+    A pixel is set when its center lies inside the polygons (even-odd rule, so holes stay empty),
+    the same way pycocotools fills polygons.
+
     Args:
         coco_segmentation: List of polygons representing the COCO segmentation.
         width: Width of the boolean mask.
@@ -831,10 +849,31 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
     Returns:
         2D boolean mask of size (height, width).
     """
-    points = [np.array(point).reshape(-1, 2).round().astype(int) for point in coco_segmentation]
-    mask = np.zeros((height, width), dtype=np.uint8)
-    cv2.fillPoly(mask, points, (1,))
-    return mask.astype(bool)
+    mask = np.zeros((height, width), dtype=bool)
+    polygons = [np.asarray(polygon, dtype=float).reshape(-1, 2) for polygon in coco_segmentation if len(polygon) >= 6]
+    if not polygons or height <= 0 or width <= 0:
+        return mask
+    starts = np.concatenate(polygons)
+    ends = np.concatenate([np.roll(polygon, -1, axis=0) for polygon in polygons])
+    # only the pixels whose centers lie within the bounds of the polygons can be inside
+    first_row = max(int(np.ceil(starts[:, 1].min() - 0.5)), 0)
+    last_row = min(int(np.floor(starts[:, 1].max() - 0.5)), height - 1)
+    first_col = max(int(np.ceil(starts[:, 0].min() - 0.5)), 0)
+    last_col = min(int(np.floor(starts[:, 0].max() - 0.5)), width - 1)
+    if first_row > last_row or first_col > last_col:
+        return mask
+    row_centers = np.arange(first_row, last_row + 1) + 0.5
+    # find where every edge crosses every row center
+    edge_ind, row_ind = np.nonzero((starts[:, 1:2] <= row_centers) != (ends[:, 1:2] <= row_centers))
+    start, end = starts[edge_ind], ends[edge_ind]
+    xs = start[:, 0] + (row_centers[row_ind] - start[:, 1]) / (end[:, 1] - start[:, 1]) * (end[:, 0] - start[:, 0])
+    # a pixel is inside when an odd number of crossings lie left of its center
+    first_inside_col = np.clip(np.ceil(xs - 0.5), first_col, last_col + 1).astype(int) - first_col
+    num_rows, num_cols = len(row_centers), last_col - first_col + 2
+    crossings = np.bincount(row_ind * num_cols + first_inside_col, minlength=num_rows * num_cols)
+    inside = np.cumsum(crossings.reshape(num_rows, num_cols)[:, :-1], axis=1) % 2 == 1
+    mask[first_row : last_row + 1, first_col : last_col + 1] = inside
+    return mask
 
 
 def get_bbox_from_bool_mask(bool_mask: np.ndarray) -> list[int] | None:
