@@ -1428,52 +1428,32 @@ class Coco:
         subsampled_coco = self._copy_without_images()
 
         if category_id is not None:
-            # get images that contain given category id
+            # split images by whether they match the given category id
             images_that_contain_category: list[CocoImage] = []
-            annotation: CocoAnnotation
-            for image in self.images:
-                category_id_to_contains = defaultdict(int)
-                for annotation in image.annotations:
-                    category_id_to_contains[annotation.category_id] = 1
-                if category_id_to_contains[category_id]:
-                    add_this_image = True
-                elif category_id == -1 and len(image.annotations) == 0:
-                    # if category_id is given as -1, select negative samples
-                    add_this_image = True
-                else:
-                    add_this_image = False
-
-                if add_this_image:
-                    images_that_contain_category.append(image)
-
-            # get images that does not contain given category id
             images_that_doesnt_contain_category: list[CocoImage] = []
             for image in self.images:
-                category_id_to_contains = defaultdict(int)
-                for annotation in image.annotations:
-                    category_id_to_contains[annotation.category_id] = 1
-                if category_id_to_contains[category_id]:
-                    add_this_image = False
-                elif category_id == -1 and len(image.annotations) == 0:
-                    # if category_id is given as -1, dont select negative samples
-                    add_this_image = False
+                if self._image_matches_category(image, category_id):
+                    images_that_contain_category.append(image)
                 else:
-                    add_this_image = True
-
-                if add_this_image:
                     images_that_doesnt_contain_category.append(image)
 
-        if category_id is not None:
             selected_images = images_that_contain_category
             # add images that does not contain given category without subsampling
-            for image_ind in range(len(images_that_doesnt_contain_category)):
-                subsampled_coco.add_image(images_that_doesnt_contain_category[image_ind])
+            for image in images_that_doesnt_contain_category:
+                subsampled_coco.add_image(image)
         else:
             selected_images = self.images
         for image_ind in range(0, len(selected_images), subsample_ratio):
             subsampled_coco.add_image(selected_images[image_ind])
 
         return subsampled_coco
+
+    @staticmethod
+    def _image_matches_category(image: "CocoImage", category_id: int) -> bool:
+        """Return True if the image has an annotation of the category, or no annotations when category_id is -1."""
+        if any(annotation.category_id == category_id for annotation in image.annotations):
+            return True
+        return category_id == -1 and len(image.annotations) == 0
 
     def get_upsampled_coco(self, upsample_ratio: int = 2, category_id: int | None = None) -> "Coco":
         """Upsample images and return as Coco object.
@@ -1488,28 +1468,10 @@ class Coco:
         """
         upsampled_coco = self._copy_without_images()
         for ind in range(upsample_ratio):
-            for image_ind in range(len(self.images)):
-                # calculate add_this_image
-                if category_id is not None:
-                    category_id_to_contains = defaultdict(int)
-                    annotation: CocoAnnotation
-                    for annotation in self.images[image_ind].annotations:
-                        category_id_to_contains[annotation.category_id] = 1
-                    if category_id_to_contains[category_id]:
-                        add_this_image = True
-                    elif category_id == -1 and len(self.images[image_ind].annotations) == 0:
-                        # if category_id is given as -1, select negative samples
-                        add_this_image = True
-                    elif ind == 0:
-                        # in first iteration add all images
-                        add_this_image = True
-                    else:
-                        add_this_image = False
-                else:
-                    add_this_image = True
-
-                if add_this_image:
-                    upsampled_coco.add_image(self.images[image_ind])
+            for image in self.images:
+                # the first pass adds every image, later passes add only the matching ones
+                if category_id is None or ind == 0 or self._image_matches_category(image, category_id):
+                    upsampled_coco.add_image(image)
 
         return upsampled_coco
 
