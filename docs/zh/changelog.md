@@ -8,6 +8,22 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.14.2 发布说明
+
+此次补丁版本修复了 NMM 丢失框、多边形与掩码转换，以及 COCO 评估和误差分析脚本中的类别顺序问题。
+
+### 🐛 修复
+
+- **NMM 会合并只通过其他框间接匹配的框** ([#1524](https://github.com/obss/sahi/pull/1524))，而不是丢弃它们。Greedy NMM 的结果不变。
+- **COCO 分割保留亚像素多边形坐标** ([#1525](https://github.com/obss/sahi/pull/1525))，切片后多边形与其框保持一致。
+- **掩码多边形沿像素边缘生成** ([#1526](https://github.com/obss/sahi/pull/1526))，COCO 多边形转回掩码的方式与 pycocotools 相同。
+- **分类别 AP 按排序后的 id 匹配类别** ([#1527](https://github.com/obss/sahi/pull/1527))，因此数据集文件中类别的顺序不再影响结果。
+- **COCO 误差分析按类别位置而不是 id 索引精度** ([#1528](https://github.com/obss/sahi/pull/1528))，因此类别 id 不是 0、1、2 等连续数字时也能得到正确的图。
+
+### 🧹 维护
+
+- **`get_subsampled_coco` 和 `get_upsampled_coco` 共用同一个类别检查** ([#1529](https://github.com/obss/sahi/pull/1529))，结果不变。
+
 ## 🚀 SAHI v0.14.1 发布说明
 
 此次补丁版本修复了 COCO 加载与导出、图像读取、torchvision 与 Ultralytics 掩码、视频输入以及 Windows 路径中的问题，并加快了 `create_coco_dict`。
