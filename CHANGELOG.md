@@ -1,5 +1,21 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.14.2 Release Notes
+
+A patch release that fixes NMM dropping boxes, polygon and mask conversion, and the category order in the COCO evaluation and error analysis scripts.
+
+### 🐛 Fixes
+
+- **NMM merges boxes that only match through another box** ([#1524](https://github.com/obss/sahi/pull/1524)) instead of dropping them. Greedy NMM results do not change.
+- **COCO segmentations keep sub-pixel polygon coordinates** ([#1525](https://github.com/obss/sahi/pull/1525)), so polygons agree with their boxes after slicing.
+- **Mask polygons follow the pixel edges** ([#1526](https://github.com/obss/sahi/pull/1526)), and COCO polygons are turned back into masks the way pycocotools does it.
+- **Classwise AP is matched to categories by sorted id** ([#1527](https://github.com/obss/sahi/pull/1527)), so the order of categories in the dataset file no longer shifts the results.
+- **COCO error analysis indexes precision by category position, not id** ([#1528](https://github.com/obss/sahi/pull/1528)), so category ids that are not 0, 1, 2 and so on give the right plots.
+
+### 🧹 Maintenance
+
+- **`get_subsampled_coco` and `get_upsampled_coco` share one category check** ([#1529](https://github.com/obss/sahi/pull/1529)) with the same results.
+
 ## 🚀 SAHI v0.14.1 Release Notes
 
 A patch release that fixes bugs in COCO loading and export, image reading, torchvision and Ultralytics masks, video input and Windows paths, and makes `create_coco_dict` faster.
