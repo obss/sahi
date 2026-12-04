@@ -141,7 +141,9 @@ def evaluate_core(
 
     try:
         cocoGt = COCO(temp_dataset_path)
-        cat_ids = list(cocoGt.cats.keys())
+        # COCOeval orders the precision array by sorted category id, not by the
+        # order of the categories in the dataset file
+        cat_ids = sorted(cocoGt.cats.keys())
         for metric in metrics:
             msg = f"Evaluating {metric}..."
             msg = "\n" + msg
