@@ -155,7 +155,7 @@ class ShapelyAnnotation:
         # return result
         return list_of_list_of_points
 
-    def to_coco_segmentation(self) -> list[list[int]]:
+    def to_coco_segmentation(self) -> list[list[float]]:
         """Convert to COCO segmentation format.
 
         Returns:
@@ -178,9 +178,9 @@ class ShapelyAnnotation:
                     x_coords = [x_coord - minx for x_coord in x_coords]
                     y_coords = [y_coord - miny for y_coord in y_coords]
                 # convert intersection to coco style segmentation annotation
-                coco_polygon: list[int | None] = [None] * (len(x_coords) * 2)
-                coco_polygon[0::2] = [int(coord) for coord in x_coords]
-                coco_polygon[1::2] = [int(coord) for coord in y_coords]
+                coco_polygon: list[float | None] = [None] * (len(x_coords) * 2)
+                coco_polygon[0::2] = [float(coord) for coord in x_coords]
+                coco_polygon[1::2] = [float(coord) for coord in y_coords]
             else:
                 coco_polygon = []
             # remove if first and last points are duplicate

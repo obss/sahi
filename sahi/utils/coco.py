@@ -265,7 +265,7 @@ class CocoAnnotation:
         return self._shapely_annotation.to_xywh()
 
     @property
-    def segmentation(self) -> list[list[int]]:
+    def segmentation(self) -> list[list[float]]:
         """Returns coco formatted segmentation of the annotation as `[[1, 1, 325, 125, 250, 200, 5, 200]]`."""
         if self._segmentation:
             return self._shapely_annotation.to_coco_segmentation()
