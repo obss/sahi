@@ -207,7 +207,7 @@ def coco_segmentation_to_shapely(segmentation: list | list[list]) -> MultiPolygo
     return shapely_multipolygon
 
 
-def object_prediction_list_to_torch(object_prediction_list: ObjectPredictionList) -> object:
+def object_prediction_list_to_torch(object_prediction_list: ObjectPredictionList | list[ObjectPrediction]) -> object:
     """Convert to torch.Tensor. Requires torch to be installed.
 
     Returns:
@@ -217,17 +217,13 @@ def object_prediction_list_to_torch(object_prediction_list: ObjectPredictionList
         raise ImportError("torch is required for totensor(). Install it with: pip install sahi[torch]")
     import torch
 
-    num_predictions = len(object_prediction_list)
-    torch_predictions = torch.zeros([num_predictions, 6], dtype=torch.float32)
-    for ind, object_prediction in enumerate(object_prediction_list):
-        torch_predictions[ind, :4] = torch.tensor(object_prediction.tolist().bbox.to_xyxy(), dtype=torch.float32)
-        torch_predictions[ind, 4] = object_prediction.tolist().score.value
-        torch_predictions[ind, 5] = object_prediction.tolist().category.id
-    return torch_predictions
+    return torch.from_numpy(object_prediction_list_to_numpy(object_prediction_list))
 
 
-def object_prediction_list_to_numpy(object_prediction_list: ObjectPredictionList) -> np.ndarray:
-    """Convert an ObjectPredictionList to a numpy array.
+def object_prediction_list_to_numpy(
+    object_prediction_list: ObjectPredictionList | list[ObjectPrediction],
+) -> np.ndarray:
+    """Convert an ObjectPredictionList or list of ObjectPrediction to a numpy array.
 
     Args:
         object_prediction_list: The predictions to convert.
@@ -244,7 +240,7 @@ def object_prediction_list_to_numpy(object_prediction_list: ObjectPredictionList
     if not preds:
         return np.empty((0, 6), dtype=np.float32)
     return np.array(
-        [[p.bbox.minx, p.bbox.miny, p.bbox.maxx, p.bbox.maxy, p.score.value, p.category.id] for p in preds],
+        [[*p.bbox.box, p.score.value, p.category.id] for p in preds],
         dtype=np.float32,
     )
 

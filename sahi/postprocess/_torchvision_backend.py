@@ -53,12 +53,12 @@ def _compute_metric_matrix_torch(predictions: np.ndarray, match_metric: str) -> 
 
     if match_metric == "IOU":
         union = areas[:, None] + areas[None, :] - inter
-        matrix = torch.where(union > 0, inter / union, torch.zeros_like(inter))
+        matrix = torch.where(union > 0, inter / union, 0.0)
     else:  # IOS
         smaller = torch.minimum(areas[:, None], areas[None, :])
-        matrix = torch.where(smaller > 0, inter / smaller, torch.zeros_like(inter))
+        matrix = torch.where(smaller > 0, inter / smaller, 0.0)
 
-    return matrix.cpu().numpy().astype(np.float32)
+    return matrix.cpu().numpy()
 
 
 def _prepare_matrix_torch(predictions: np.ndarray, match_metric: str) -> tuple[np.ndarray, np.ndarray]:
@@ -90,8 +90,7 @@ def nms_torchvision(
         return nms_match_all(predictions)
 
     if match_metric == "IOU":
-        # Use torchvision's native CUDA NMS kernel
-        device = _get_device()
+        device = "cpu" if len(predictions) < _GPU_MATRIX_MIN_BOXES else _get_device()
         boxes = torch.tensor(predictions[:, :4], dtype=torch.float32, device=device)
         scores = torch.tensor(predictions[:, 4], dtype=torch.float32, device=device)
         keep = torchvision.ops.nms(boxes, scores, match_threshold)

@@ -9,7 +9,7 @@ import numpy as np
 from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bool_mask
+from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bool_mask, rgb_to_bgr
 
 
 class Detectron2DetectionModel(DetectionModel):
@@ -97,7 +97,7 @@ class Detectron2DetectionModel(DetectionModel):
 
         if isinstance(image, np.ndarray) and self.model.input_format == "BGR":
             # convert RGB image to BGR format
-            image = image[:, :, ::-1]
+            image = rgb_to_bgr(image)
 
         prediction_result = self.model(image)
 

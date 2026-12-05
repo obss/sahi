@@ -25,6 +25,7 @@ class DetectionModel:
     """
 
     required_packages: list[str] | None = None
+    requires_contiguous_input: bool = True
 
     def __init__(
         self,
@@ -235,7 +236,7 @@ class DetectionModel:
 
             all_preds: list[list[ObjectPrediction]] = []
             for i, image in enumerate(batch_images):
-                self.perform_inference(np.ascontiguousarray(image))
+                self.perform_inference(np.ascontiguousarray(image) if self.requires_contiguous_input else image)
                 sa: list[list[int | float]] = [shift_amount_list[i]] if shift_amount_list else [[0, 0]]
                 fs: list[list[int | float]] | None = [full_shape_list[i]] if full_shape_list else None
                 self._create_object_prediction_list_from_original_predictions(

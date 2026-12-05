@@ -2,7 +2,7 @@
 
 import os
 import time
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Collection, Generator
 from functools import cmp_to_key
 from typing import Any
 
@@ -48,26 +48,36 @@ LOW_MODEL_CONFIDENCE = 0.1
 
 def filter_predictions(
     object_prediction_list: list[ObjectPrediction],
-    exclude_classes_by_name: list[str] | None,
-    exclude_classes_by_id: list[int] | None,
+    exclude_classes_by_name: Collection[str] | None,
+    exclude_classes_by_id: Collection[int] | None,
 ) -> list[ObjectPrediction]:
     """Filter out predictions whose category matches an exclusion list.
 
     Args:
         object_prediction_list: list[ObjectPrediction]
             Predictions to filter.
-        exclude_classes_by_name: list[str] or None
+        exclude_classes_by_name: Collection[str] or None
             Category names to exclude.
-        exclude_classes_by_id: list[int] or None
+        exclude_classes_by_id: Collection[int] or None
             Category IDs to exclude.
 
     Returns:
         list[ObjectPrediction]: Predictions not matching any exclusion criterion.
     """
+    if not object_prediction_list:
+        return []
     if not exclude_classes_by_name and not exclude_classes_by_id:
-        return object_prediction_list
-    excluded_names = set(exclude_classes_by_name or ())
-    excluded_ids = set(exclude_classes_by_id or ())
+        return list(object_prediction_list)
+    excluded_names = (
+        exclude_classes_by_name
+        if isinstance(exclude_classes_by_name, (set, frozenset))
+        else set(exclude_classes_by_name or ())
+    )
+    excluded_ids = (
+        exclude_classes_by_id
+        if isinstance(exclude_classes_by_id, (set, frozenset))
+        else set(exclude_classes_by_id or ())
+    )
     return [
         obj_pred
         for obj_pred in object_prediction_list
@@ -146,7 +156,11 @@ def get_prediction(
             full_shape = [h, w]
 
         time_start = time.perf_counter()
-        detection_model.perform_inference(np.ascontiguousarray(image_as_arr))
+        detection_model.perform_inference(
+            np.ascontiguousarray(image_as_arr)
+            if getattr(detection_model, "requires_contiguous_input", True)
+            else image_as_arr  # type: ignore[arg-type]
+        )
         durations_in_seconds["prediction"] = time.perf_counter() - time_start
 
         time_start = time.perf_counter()
@@ -368,6 +382,9 @@ def get_sliced_prediction(
         # These properties build a new list on each access, so read them once
         slice_images = slice_image_result.images
         slice_starting_pixels = slice_image_result.starting_pixels
+        needs_contiguous = getattr(detection_model, "requires_contiguous_input", True)
+        excluded_names = set(exclude_classes_by_name) if exclude_classes_by_name else None
+        excluded_ids = set(exclude_classes_by_id) if exclude_classes_by_id else None
         for batch_ind in slice_iterator:
             batch_start = batch_ind * batch_size
             batch_end = min(batch_start + batch_size, num_slices)
@@ -377,7 +394,7 @@ def get_sliced_prediction(
             ]
             current_batch_size = len(batch_images)
 
-            if not isinstance(detection_model, UltralyticsDetectionModel):
+            if needs_contiguous:
                 batch_images = [np.ascontiguousarray(img) for img in batch_images]
             detection_model.perform_batch_inference(batch_images)
             detection_model.convert_original_predictions(
@@ -386,7 +403,7 @@ def get_sliced_prediction(
             )
 
             for image_preds in detection_model.object_prediction_list_per_image:
-                filtered_preds = filter_predictions(image_preds, exclude_classes_by_name, exclude_classes_by_id)
+                filtered_preds = filter_predictions(image_preds, excluded_names, excluded_ids)
                 for object_prediction in filtered_preds:
                     if object_prediction:
                         object_prediction_list.append(object_prediction.get_shifted_object_prediction())
