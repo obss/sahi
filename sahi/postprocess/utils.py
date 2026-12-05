@@ -207,7 +207,7 @@ def coco_segmentation_to_shapely(segmentation: list | list[list]) -> MultiPolygo
     return shapely_multipolygon
 
 
-def object_prediction_list_to_torch(object_prediction_list: ObjectPredictionList) -> object:
+def object_prediction_list_to_torch(object_prediction_list: ObjectPredictionList | list[ObjectPrediction]) -> object:
     """Convert to torch.Tensor. Requires torch to be installed.
 
     Returns:
@@ -217,17 +217,13 @@ def object_prediction_list_to_torch(object_prediction_list: ObjectPredictionList
         raise ImportError("torch is required for totensor(). Install it with: pip install sahi[torch]")
     import torch
 
-    num_predictions = len(object_prediction_list)
-    torch_predictions = torch.zeros([num_predictions, 6], dtype=torch.float32)
-    for ind, object_prediction in enumerate(object_prediction_list):
-        torch_predictions[ind, :4] = torch.tensor(object_prediction.tolist().bbox.to_xyxy(), dtype=torch.float32)
-        torch_predictions[ind, 4] = object_prediction.tolist().score.value
-        torch_predictions[ind, 5] = object_prediction.tolist().category.id
-    return torch_predictions
+    return torch.from_numpy(object_prediction_list_to_numpy(object_prediction_list))
 
 
-def object_prediction_list_to_numpy(object_prediction_list: ObjectPredictionList) -> np.ndarray:
-    """Convert an ObjectPredictionList to a numpy array.
+def object_prediction_list_to_numpy(
+    object_prediction_list: ObjectPredictionList | list[ObjectPrediction],
+) -> np.ndarray:
+    """Convert an ObjectPredictionList or list of ObjectPrediction to a numpy array.
 
     Args:
         object_prediction_list: The predictions to convert.
@@ -236,13 +232,17 @@ def object_prediction_list_to_numpy(object_prediction_list: ObjectPredictionList
         np.ndarray of shape (N, 6) with columns
         [x1, y1, x2, y2, score, category_id].
     """
-    num_predictions = len(object_prediction_list)
-    numpy_predictions = np.zeros([num_predictions, 6], dtype=np.float32)
-    for ind, object_prediction in enumerate(object_prediction_list):
-        numpy_predictions[ind, :4] = np.array(object_prediction.tolist().bbox.to_xyxy(), dtype=np.float32)
-        numpy_predictions[ind, 4] = object_prediction.tolist().score.value
-        numpy_predictions[ind, 5] = object_prediction.tolist().category.id
-    return numpy_predictions
+    preds = (
+        object_prediction_list.list
+        if isinstance(object_prediction_list, ObjectPredictionList)
+        else object_prediction_list
+    )
+    if not preds:
+        return np.empty((0, 6), dtype=np.float32)
+    return np.array(
+        [[*p.bbox.box, p.score.value, p.category.id] for p in preds],
+        dtype=np.float32,
+    )
 
 
 def calculate_box_union(

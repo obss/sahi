@@ -153,19 +153,22 @@ class BoundingBox:
         """
         return self.to_xyxy()
 
+    def to_shifted_xyxy(self) -> list[float]:
+        """Return shifted [xmin, ymin, xmax, ymax] coordinates without allocating a new BoundingBox."""
+        x1, y1, x2, y2 = self.box
+        sx, sy = self.shift_amount
+        shifted = [x1 + sx, y1 + sy, x2 + sx, y2 + sy]
+        if (sx < 0 or sy < 0) and any(coord < 0 for coord in shifted):
+            raise ValueError("box must be 4 non-negative floats: [minx, miny, maxx, maxy]")
+        return shifted
+
     def get_shifted_box(self) -> "BoundingBox":
         """Get shifted BoundingBox.
 
         Returns:
             BoundingBox: A new BoundingBox instance representing the shifted box.
         """
-        box = [
-            self.minx + self.shift_x,
-            self.miny + self.shift_y,
-            self.maxx + self.shift_x,
-            self.maxy + self.shift_y,
-        ]
-        return BoundingBox(box)
+        return BoundingBox(self.to_shifted_xyxy())
 
     def __repr__(self) -> str:
         """Return string representation of bounding box."""
