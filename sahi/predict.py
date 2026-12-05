@@ -64,11 +64,14 @@ def filter_predictions(
     Returns:
         list[ObjectPrediction]: Predictions not matching any exclusion criterion.
     """
+    if not exclude_classes_by_name and not exclude_classes_by_id:
+        return object_prediction_list
+    excluded_names = set(exclude_classes_by_name or ())
+    excluded_ids = set(exclude_classes_by_id or ())
     return [
         obj_pred
         for obj_pred in object_prediction_list
-        if obj_pred.category.name not in (exclude_classes_by_name or [])
-        and obj_pred.category.id not in (exclude_classes_by_id or [])
+        if obj_pred.category.name not in excluded_names and obj_pred.category.id not in excluded_ids
     ]
 
 
@@ -374,7 +377,9 @@ def get_sliced_prediction(
             ]
             current_batch_size = len(batch_images)
 
-            detection_model.perform_batch_inference([np.ascontiguousarray(img) for img in batch_images])
+            if not isinstance(detection_model, UltralyticsDetectionModel):
+                batch_images = [np.ascontiguousarray(img) for img in batch_images]
+            detection_model.perform_batch_inference(batch_images)
             detection_model.convert_original_predictions(
                 shift_amount=batch_shifts,
                 full_shape=[full_shape] * current_batch_size,

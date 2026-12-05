@@ -149,8 +149,13 @@ class UltralyticsDetectionModel(DetectionModel):
         if self.image_size is not None:
             kwargs = {"imgsz": self.image_size, **kwargs}
 
-        # YOLO expects BGR -- convert each image and pass the list for native batch inference
-        images_bgr = [img[:, :, ::-1] for img in images]
+        # YOLO expects BGR -- convert in one SIMD pass cleanly on both contiguous and strided slice views
+        images_bgr = [
+            cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+            if img.ndim == 3 and img.shape[2] == 3 and img.dtype in (np.uint8, np.uint16, np.float32)
+            else np.ascontiguousarray(img[:, :, ::-1])
+            for img in images
+        ]
         prediction_result = self.model(images_bgr, **kwargs)
 
         self._original_predictions = self._extract_predictions(prediction_result)
@@ -246,31 +251,77 @@ class UltralyticsDetectionModel(DetectionModel):
         shift_amount_list_typed: list[list[int | float]] = fix_shift_amount_list(shift_amount_list)
         full_shape_list_typed: list[list[int | float]] | None = fix_full_shape_list(full_shape_list)
 
+        import torch
+
         # handle all predictions
+        has_mask = self.has_mask
+        is_obb = self.is_obb
+        category_mapping = self.category_mapping
+        assert category_mapping is not None
         object_prediction_list_per_image = []
+
+        # Batch GPU-to-CPU box/OBB transfers across slices when predictions live on device tensors.
+        batched_boxes: list[np.ndarray] | None = None
+        batched_points: list[np.ndarray] | None = None
+        n_imgs = len(original_predictions)
+        if n_imgs > 1:
+            first_boxes = original_predictions[0][0] if (has_mask or is_obb) else original_predictions[0].data
+            if isinstance(first_boxes, torch.Tensor) and first_boxes.device.type != "cpu":
+                box_tensors = [(p[0] if (has_mask or is_obb) else p.data) for p in original_predictions]
+                counts = [int(t.shape[0]) for t in box_tensors]
+                non_empty = [t for t in box_tensors if t.shape[0] > 0]
+                if non_empty:
+                    offsets = np.cumsum(counts[:-1])
+                    all_boxes = torch.cat(non_empty, dim=0).detach().cpu().numpy()
+                    batched_boxes = np.split(all_boxes, offsets)
+                    if is_obb:
+                        non_empty_pts = [p[1] for p in original_predictions if p[1].shape[0] > 0]
+                        all_pts = torch.cat(non_empty_pts, dim=0).detach().cpu().numpy()
+                        batched_points = np.split(all_pts, offsets)
+                else:
+                    empty_b = np.empty((0, 6), dtype=np.float32)
+                    batched_boxes = [empty_b] * n_imgs
+                    if is_obb:
+                        batched_points = [np.empty((0, 4, 2), dtype=np.float32)] * n_imgs
 
         for image_ind, image_predictions in enumerate(original_predictions):
             shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
             full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
             image_shape = self._original_shapes[image_ind]
-            object_prediction_list = []
+            object_prediction_list: list[ObjectPrediction] = []
 
             # Extract boxes and optional masks/obb
-            if self.has_mask or self.is_obb:
+            if batched_boxes is not None:
+                boxes = batched_boxes[image_ind]
+                if not len(boxes):
+                    object_prediction_list_per_image.append(object_prediction_list)
+                    continue
+                if has_mask:
+                    masks_or_points = image_predictions[1].cpu().detach().numpy()
+                elif batched_points is not None:
+                    masks_or_points = batched_points[image_ind]
+                else:
+                    masks_or_points = None
+            elif has_mask or is_obb:
                 boxes = image_predictions[0].cpu().detach().numpy()
+                if not len(boxes):
+                    object_prediction_list_per_image.append(object_prediction_list)
+                    continue
                 masks_or_points = image_predictions[1].cpu().detach().numpy()
             else:
                 boxes = image_predictions.data.cpu().detach().numpy()
+                if not len(boxes):
+                    object_prediction_list_per_image.append(object_prediction_list)
+                    continue
                 masks_or_points = None
 
             # Process each prediction
-            for pred_ind, prediction in enumerate(boxes):
+            for pred_ind, prediction in enumerate(boxes.tolist()):
                 # Get bbox coordinates
-                bbox = prediction[:4].tolist()
+                bbox = prediction[:4]
                 score = prediction[4]
                 category_id = int(prediction[5])
-                assert self.category_mapping is not None
-                category_name = self.category_mapping[str(category_id)]
+                category_name = category_mapping[str(category_id)]
 
                 # Fix box coordinates
                 bbox = [max(0, coord) for coord in bbox]
@@ -288,7 +339,7 @@ class UltralyticsDetectionModel(DetectionModel):
                 # Get segmentation or OBB points
                 segmentation = None
                 if masks_or_points is not None:
-                    if self.has_mask:
+                    if has_mask:
                         bool_mask = masks_or_points[pred_ind]
                         # The mask is in the letterboxed model input frame, cut the padding off first
                         mask_height, mask_width = bool_mask.shape[:2]

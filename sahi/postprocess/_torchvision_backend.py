@@ -5,11 +5,14 @@ For IOS and NMM, computes the IoU/IoS matrix on GPU via torch
 and runs the merge logic on CPU via shared functions.
 """
 
+from functools import lru_cache
+
 import numpy as np
 import torch
 import torchvision
 
 from sahi.postprocess._numpy_backend import (
+    _prepare_matrix,
     _score_tiebreak_order,
     greedy_nmm_from_matrix,
     greedy_nmm_match_all,
@@ -25,7 +28,10 @@ from sahi.postprocess._numpy_backend import (
 from sahi.postprocess._sparse_backend import should_use_sparse
 from sahi.utils.torch_utils import select_device
 
+_GPU_MATRIX_MIN_BOXES = 1024
 
+
+@lru_cache(maxsize=1)
 def _get_device() -> str:
     """Get the best available torch device."""
     return str(select_device())
@@ -56,7 +62,9 @@ def _compute_metric_matrix_torch(predictions: np.ndarray, match_metric: str) -> 
 
 
 def _prepare_matrix_torch(predictions: np.ndarray, match_metric: str) -> tuple[np.ndarray, np.ndarray]:
-    """Compute metric matrix on GPU and sort indices. Shared prep for all functions."""
+    """Compute metric matrix on CPU below crossover and GPU above, plus tiebreak order."""
+    if len(predictions) < _GPU_MATRIX_MIN_BOXES:
+        return _prepare_matrix(predictions, match_metric)
     matrix = _compute_metric_matrix_torch(predictions, match_metric)
     boxes = predictions[:, :4]
     scores = predictions[:, 4]

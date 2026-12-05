@@ -236,13 +236,17 @@ def object_prediction_list_to_numpy(object_prediction_list: ObjectPredictionList
         np.ndarray of shape (N, 6) with columns
         [x1, y1, x2, y2, score, category_id].
     """
-    num_predictions = len(object_prediction_list)
-    numpy_predictions = np.zeros([num_predictions, 6], dtype=np.float32)
-    for ind, object_prediction in enumerate(object_prediction_list):
-        numpy_predictions[ind, :4] = np.array(object_prediction.tolist().bbox.to_xyxy(), dtype=np.float32)
-        numpy_predictions[ind, 4] = object_prediction.tolist().score.value
-        numpy_predictions[ind, 5] = object_prediction.tolist().category.id
-    return numpy_predictions
+    preds = (
+        object_prediction_list.list
+        if isinstance(object_prediction_list, ObjectPredictionList)
+        else object_prediction_list
+    )
+    if not preds:
+        return np.empty((0, 6), dtype=np.float32)
+    return np.array(
+        [[p.bbox.minx, p.bbox.miny, p.bbox.maxx, p.bbox.maxy, p.score.value, p.category.id] for p in preds],
+        dtype=np.float32,
+    )
 
 
 def calculate_box_union(

@@ -70,6 +70,7 @@ def _batched_apply(
     func: Callable[..., Any],
     match_metric: str,
     match_threshold: float,
+    is_nms: bool | None = None,
 ) -> list[int] | dict[int, list[int]]:
     """Apply a postprocessing function per category and remap indices to global space.
 
@@ -83,6 +84,8 @@ def _batched_apply(
             greedy_nmm, nmm).
         match_metric: Metric for overlap computation, "IOU" or "IOS".
         match_threshold: Minimum overlap value to consider a match.
+        is_nms: Whether ``func`` returns NMS keeper lists (True) or NMM merge
+            mappings (False). Inferred when None.
 
     Returns:
         For NMS-style functions: a list of kept global indices sorted by
@@ -92,11 +95,17 @@ def _batched_apply(
     """
     category_ids = predictions[:, 5]
     scores = predictions[:, 4]
+    if is_nms is None:
+        is_nms = func is nms
 
     # Collect results from each category
     all_results: dict[int, list[int] | None] = {}
     for category_id in np.unique(category_ids):
         curr_indices = np.where(category_ids == category_id)[0]
+        if len(curr_indices) == 1:
+            global_idx = int(curr_indices[0])
+            all_results[global_idx] = None if is_nms else []
+            continue
         result = func(predictions[curr_indices], match_metric, match_threshold)
         curr_indices_list = curr_indices.tolist()
 
@@ -112,10 +121,6 @@ def _batched_apply(
                 global_merge = [curr_indices_list[m] for m in local_merge_list]
                 all_results[global_keep] = global_merge
 
-    # Determine return type from collected results: NMS returns list,
-    # NMM returns dict.  We detect by checking if any value is non-None
-    # (NMM stores lists, NMS stores None placeholders).
-    is_nms = all(v is None for v in all_results.values())
     if is_nms:
         keep = list(all_results.keys())
         keep.sort(key=lambda i: scores[i], reverse=True)
@@ -168,7 +173,7 @@ def batched_nms(
     Returns:
         List of indices of the kept predictions, sorted by score descending.
     """
-    return _batched_apply(predictions, nms, match_metric, match_threshold)  # type: ignore[return-value]
+    return _batched_apply(predictions, nms, match_metric, match_threshold, is_nms=True)  # type: ignore[return-value]
 
 
 def greedy_nmm(
@@ -211,7 +216,7 @@ def batched_greedy_nmm(
     """
     if len(predictions) == 0:
         return {}
-    return _batched_apply(predictions, greedy_nmm, match_metric, match_threshold)  # type: ignore[return-value]
+    return _batched_apply(predictions, greedy_nmm, match_metric, match_threshold, is_nms=False)  # type: ignore[return-value]
 
 
 def nmm(
@@ -255,7 +260,7 @@ def batched_nmm(
     """
     if len(predictions) == 0:
         return {}
-    return _batched_apply(predictions, nmm, match_metric, match_threshold)  # type: ignore[return-value]
+    return _batched_apply(predictions, nmm, match_metric, match_threshold, is_nms=False)  # type: ignore[return-value]
 
 
 # ---------------------------------------------------------------------------
@@ -336,16 +341,15 @@ def _apply_merge(
     Returns:
         List of merged ObjectPrediction instances.
     """
+    preds = object_prediction_list.list
     selected: list[ObjectPrediction] = []
     for keep_ind, merge_ind_list in keep_to_merge_list.items():
-        keep_pred_wrapped = object_prediction_list[keep_ind]
-        keep_pred = keep_pred_wrapped.tolist()
+        keep_pred = preds[keep_ind]
         if not isinstance(keep_pred, ObjectPrediction):
             raise TypeError("Expected ObjectPrediction from single-item list")
 
         for merge_ind in merge_ind_list:
-            merge_pred_wrapped = object_prediction_list[merge_ind]
-            merge_pred = merge_pred_wrapped.tolist()
+            merge_pred = preds[merge_ind]
             if not isinstance(merge_pred, ObjectPrediction):
                 raise TypeError("Expected ObjectPrediction from single-item list")
 
@@ -356,7 +360,7 @@ def _apply_merge(
                 match_threshold,
             ):
                 keep_pred = merge_object_prediction_pair(keep_pred, merge_pred)
-                object_prediction_list[keep_ind] = keep_pred
+                preds[keep_ind] = keep_pred
 
         selected.append(keep_pred)
     return selected
@@ -378,15 +382,13 @@ class NMSPostprocess(PostprocessPredictions):
         Returns:
             List of suppressed ObjectPrediction instances.
         """
+        if not object_predictions:
+            return []
         object_prediction_list = ObjectPredictionList(object_predictions)
         preds_np = object_prediction_list.tonumpy()
         func = nms if self.class_agnostic else batched_nms
         keep = func(preds_np, match_threshold=self.match_threshold, match_metric=self.match_metric)
-
-        selected = object_prediction_list[keep].tolist()
-        if not isinstance(selected, list):
-            selected = [selected]
-        return selected
+        return [object_predictions[i] for i in keep]
 
 
 class NMMPostprocess(PostprocessPredictions):

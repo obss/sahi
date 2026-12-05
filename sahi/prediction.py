@@ -112,10 +112,12 @@ class ObjectPrediction(ObjectAnnotation):
 
         Shifts bbox and mask coords. Used for mapping sliced predictions over full image.
         """
+        b = self.bbox
+        shifted_box = [b.minx + b.shift_x, b.miny + b.shift_y, b.maxx + b.shift_x, b.maxy + b.shift_y]
         if self.mask:
             shifted_mask = self.mask.get_shifted_mask()
             return ObjectPrediction(
-                bbox=self.bbox.get_shifted_box().to_xyxy(),
+                bbox=shifted_box,
                 category_id=self.category.id,
                 score=self.score.value,
                 segmentation=shifted_mask.segmentation,
@@ -125,7 +127,7 @@ class ObjectPrediction(ObjectAnnotation):
             )
         else:
             return ObjectPrediction(
-                bbox=self.bbox.get_shifted_box().to_xyxy(),
+                bbox=shifted_box,
                 category_id=self.category.id,
                 score=self.score.value,
                 segmentation=None,
