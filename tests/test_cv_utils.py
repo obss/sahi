@@ -178,6 +178,17 @@ class TestCvUtils:
         result = get_bbox_from_bool_mask(mask)
         assert result == expected_result
 
+    @pytest.mark.parametrize(
+        "rows, cols", [(slice(3, 4), slice(2, 8)), (slice(2, 8), slice(3, 4)), (slice(3, 4), slice(3, 4))]
+    )
+    def test_get_bbox_from_bool_mask_one_pixel_wide(self, rows: slice, cols: slice) -> None:
+        """A mask that is one pixel wide or tall is not empty, so it still has a bounding box."""
+        mask = np.zeros((10, 10), dtype=bool)
+        mask[rows, cols] = True
+
+        assert get_coco_segmentation_from_bool_mask(mask)
+        assert get_bbox_from_bool_mask(mask) is not None
+
     @pytest.mark.parametrize("image_path", LOCAL_IMAGES)
     def test_read_image_size_matches_full_decode(self, image_path: str) -> None:
         """Reading the size from the header agrees with decoding the whole image."""
