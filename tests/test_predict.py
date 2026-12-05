@@ -724,6 +724,40 @@ def test_video_prediction_reads_source_as_video(tmp_path: Path, file_name: str) 
     assert result is not None
 
 
+def test_predict_export_keeps_file_names_containing_source_folder_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exports are named after the image path relative to source, even when the folder name is part of a file name."""
+    model_path = str(Path(download_yolo26n_model()).resolve())
+    image_path = Path("tests/data/small-vehicles1.jpeg").resolve()
+
+    # a relative source folder, as typed on the command line
+    monkeypatch.chdir(tmp_path)
+    source = Path("frames")
+    source.mkdir()
+    for file_name in ["frames_01.jpg", "left_frames_01.jpg"]:
+        shutil.copy(image_path, source / file_name)
+
+    result = predict(
+        model_type="ultralytics",
+        model_path=model_path,
+        model_confidence_threshold=CONFIDENCE_THRESHOLD,
+        model_device=MODEL_DEVICE,
+        source=str(source),
+        no_sliced_prediction=True,
+        image_size=IMAGE_SIZE,
+        novisual=True,
+        export_pickle=True,
+        project="predict_result",
+        return_dict=True,
+        verbose=0,
+    )
+
+    assert result is not None
+    pickle_names = sorted(path.name for path in (Path(result["export_dir"]) / "pickles").iterdir())
+    assert pickle_names == ["frames_01.pickle", "left_frames_01.pickle"]
+
+
 def test_source_image_is_decoded_once_per_sliced_prediction(monkeypatch: pytest.MonkeyPatch) -> None:
     """A sliced run decodes the source file once, not once per result it builds.
 
