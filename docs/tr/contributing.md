@@ -62,6 +62,18 @@ python scripts/format_code.py check
 python scripts/format_code.py fix
 ```
 
+### Git kancaları
+
+`.pre-commit-config.yaml` içindeki kancaları çalıştırmak için pre-commit yerine daha hızlı olan [prek](https://github.com/j178/prek) kullanıyoruz:
+
+```bash
+# Git kancalarını bir kez kurun
+uv run prek install
+
+# Tüm kancaları tüm dosyalarda çalıştırın
+uv run prek run --all-files
+```
+
 ## Testleri Çalıştırma
 
 ```bash
