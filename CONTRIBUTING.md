@@ -55,6 +55,18 @@ python scripts/format_code.py check
 python scripts/format_code.py fix
 ```
 
+### Git hooks
+
+We use [prek](https://github.com/j178/prek), a faster drop-in replacement for pre-commit, to run the hooks in `.pre-commit-config.yaml`:
+
+```bash
+# Install the git hooks once
+uv run prek install
+
+# Run all hooks on every file
+uv run prek run --all-files
+```
+
 ## Running Tests
 
 ```bash
