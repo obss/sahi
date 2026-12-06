@@ -62,6 +62,18 @@ python scripts/format_code.py check
 python scripts/format_code.py fix
 ```
 
+### Git 钩子
+
+我们使用 [prek](https://github.com/j178/prek)（更快的 pre-commit 替代品）来运行 `.pre-commit-config.yaml` 中的钩子：
+
+```bash
+# 安装一次 git 钩子
+uv run prek install
+
+# 在所有文件上运行全部钩子
+uv run prek run --all-files
+```
+
 ## 运行测试
 
 ```bash

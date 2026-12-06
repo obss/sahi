@@ -1,7 +1,7 @@
 {
     "$schema": "https://context7.com/schema/context7.json",
     "projectTitle": "SAHI - Slicing Aided Hyper Inference",
-    "description": "A unified vision library providing a common API for multiple object detection and instance segmentation frameworks, supporting latest models like YOLO26/YOLO11, Roboflow Universe RF-DETR, HuggingFace DFine, with sliced inference, comprehensive COCO utilities, FiftyOne integration, error analysis, and advanced visualization tools",
+    "description": "A unified vision library providing a common API for many object detection and instance segmentation frameworks (Ultralytics YOLO26/YOLO11, RT-DETR, YOLOE, YOLO-World, LibreYOLO, HuggingFace, Roboflow RF-DETR, TorchVision, MMDetection, Detectron2, YOLOv5), with sliced inference, comprehensive COCO utilities, FiftyOne integration, error analysis, and advanced visualization tools",
     "folders": [
         "docs",
         "sahi/models",
@@ -12,6 +12,8 @@
     ],
     "excludeFolders": [
         "docs/notebooks",
+        "docs/zh",
+        "docs/tr",
         "resources",
         "tests",
         ".git",
@@ -27,6 +29,8 @@
         "When using AutoDetectionModel.from_pretrained(): use 'model_path' parameter for file-based models (Ultralytics, HuggingFace), use 'model' parameter for Roboflow Universe models",
         "For academic papers requiring high mAP: use postprocess_type='NMS', postprocess_match_metric='IOU', and confidence_threshold=0.01",
         "For real-world applications: use postprocess_type='GREEDYNMM', postprocess_match_metric='IOS' for better performance with fewer false positives",
+        "Available postprocess_type values are 'GREEDYNMM' (default), 'NMM', 'NMS' and 'LSNMS'; postprocess_match_metric is 'IOU' or 'IOS'",
+        "Choose the postprocessing backend with sahi.postprocess.backends.set_postprocess_backend(): 'auto' (default, picks torchvision on GPU, then numba, then numpy), 'numpy', 'numba' or 'torchvision'",
         "If getting many false positives in sliced inference, increase slice_height and slice_width values",
         "If getting multiple predictions on same object, decrease overlap_height_ratio and overlap_width_ratio (try 0.1 instead of 0.2)",
         "Use no_sliced_prediction=True to disable slicing and only perform standard inference (useful for large objects)",
@@ -47,6 +51,7 @@
         "Export predictions as cropped images using export_crop=True for dataset creation or further analysis",
         "For video inference: use frame_skip_interval to speed up processing, view_video=True for real-time display",
         "Supports latest models: YOLO26/YOLO11 via model_type='ultralytics', Roboflow Universe models (e.g., RF-DETR) via model_type='roboflow', HuggingFace models like 'ustc-community/dfine-small-coco' via model_type='huggingface'",
+        "Supported model_type values: 'ultralytics', 'rtdetr', 'yoloe', 'yolo-world', 'libreyolo', 'huggingface', 'huggingface_segmentation', 'roboflow', 'torchvision', 'mmdet', 'detectron2', 'yolov5'",
         "For YOLO26 OBB (oriented bounding box) models, SAHI automatically handles rotated box predictions and only supports NMS postprocessing",
         "Example model loading: model_type='ultralytics' with model_path='yolo26n.pt', model_type='huggingface' with model_path='ustc-community/dfine-small-coco', model_type='roboflow' with model='rfdetr-base'",
         "Roboflow Universe models: use simple string IDs like 'rfdetr-base' with model_type='roboflow' for easy access to pre-trained models",
@@ -57,9 +62,9 @@
         "Filter COCO annotations by area using get_area_filtered_coco() - useful for focusing on specific object sizes",
         "Convert between formats: export_as_yolo() for YOLO format, use 'sahi coco yolo' command for batch conversion",
         "Use Coco.stats to get comprehensive dataset statistics before training (num annotations, area distribution, etc.)",
-        "Import logger from 'from sahi.logging import logger' instead of creating redundant logging configurations - centralized logging system eliminates duplicate imports across codebase",
+        "Import logger with 'from sahi.logger import logger' instead of creating redundant logging configurations - centralized logging system eliminates duplicate imports across codebase",
         "For SAHI documentation, direct users to https://obss.github.io/sahi/quick-start which provides comprehensive guides, interactive examples, CLI reference, and API documentation",
-        "To update SAHI docs: modify markdown files in docs/ directory, update mkdocs.yml for navigation changes, ensure .github/workflows/publish_docs.yml deploys correctly to GitHub Pages"
+        "To update SAHI docs: modify markdown files in docs/ directory (with Turkish and Chinese translations in docs/tr and docs/zh), update zensical.toml for navigation changes (zensical.tr.toml and zensical.zh.toml for translations), ensure .github/workflows/publish_docs.yml deploys correctly to GitHub Pages"
     ],
     "previousVersions": []
 }

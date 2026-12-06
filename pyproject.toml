@@ -64,6 +64,7 @@ dev = [
   "ty",
   "pytest-rerunfailures>=14.0",
   "ruff",
+  "prek",
   "jupyterlab>=3.0.14",
   "pywinpty!=2.0.14; os_name == 'nt'",
 ]
