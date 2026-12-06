@@ -34,6 +34,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Software Development :: Libraries",
   "Topic :: Software Development :: Libraries :: Python Modules",
+  "Typing :: Typed",
 ]
 maintainers = [
   { name = "Fatih Cagatay Akyon (@fcakyon)" },
@@ -60,6 +61,7 @@ dev = [
   "nbconvert>=7.14.2",
   "docutils!=0.21",
   "pytest-xdist[psutil]>=3.0",
+  "ty",
   "pytest-rerunfailures>=14.0",
   "ruff",
   "jupyterlab>=3.0.14",
@@ -196,67 +198,55 @@ exclude = [
     ".github"
 ]
 
-[tool.mypy]
-python_version = "3.10"
+[tool.ty.analysis]
 
-[[tool.mypy.overrides]]
-module = [
-    "requests",
+# Optional model backends that are not installed in every environment
+allowed-unresolved-imports = [
     "torch",
-    "torch.*",
+    "torch.**",
     "torchvision",
-    "torchvision.*",
-    "ultralytics.*",
-    "yolov5.*",
-    "mmdet.*",
-    "mmengine.*",
-    "mmcv.*",
+    "torchvision.**",
+    "ultralytics",
+    "ultralytics.**",
     "transformers",
-    "transformers.*",
-    "inference.*",
-    "rfdetr.*",
-    "supervision.*",
-    "onnx",
-    "onnxruntime",
-    "numba",
-    "numba.*",
+    "transformers.**",
+    "rfdetr",
+    "rfdetr.**",
     "fiftyone",
-    "fiftyone.*",
-    "pycocotools",
-    "pycocotools.*",
-    "ultrafast_pycocotools",
-    "imantics",
-    "imantics.*",
-    "fire",
-    "tqdm",
-    "cv2",
-    "cv2.*",
-    "shapely",
-    "shapely.*",
+    "fiftyone.**",
     "skimage",
-    "skimage.*",
+    "skimage.**",
+    "pycocotools",
+    "pycocotools.**",
+    "ultrafast_pycocotools",
+    "ultrafast_pycocotools.**",
+    "mmdet",
+    "mmdet.**",
+    "mmengine",
+    "mmengine.**",
+    "mmcv",
+    "mmcv.**",
+    "imantics",
+    "imantics.**",
+    "yolov5",
+    "yolov5.**",
+    "supervision",
+    "supervision.**",
+    "numba",
+    "numba.**",
     "lsnms",
-    "lsnms.*",
-    "yaml",
+    "lsnms.**",
+    "libreyolo",
+    "libreyolo.**",
+    "inference",
+    "inference.**",
     "detectron2",
-    "detectron2.*",
-    "pytest",
-    "pytest.*",
+    "detectron2.**",
+    "onnx",
+    "onnx.**",
+    "onnxruntime",
+    "onnxruntime.**",
 ]
-ignore_missing_imports = true
-
-[[tool.mypy.overrides]]
-module = [
-    "scripts.*",
-    "sahi.scripts.*",
-    "tests.test_huggingface_model",
-    "tests.test_detectron2_model",
-    "tests.test_roboflow",
-    "tests.test_mmdetection_model",
-    "tests.data.models.*",
-]
-disable_error_code = ["attr-defined", "operator", "return", "assignment", "arg-type", "misc", "index", "var-annotated"]
-
 
 [tool.ruff.lint]
 # Enable pycodestyle (`E`) and Pyflakes (`F`) codes by default.

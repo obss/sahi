@@ -4,6 +4,7 @@ Provides a unified interface for loading, inference, and prediction conversion
 across different detection frameworks.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -11,6 +12,7 @@ import numpy as np
 from sahi.annotation import Category
 from sahi.logger import logger
 from sahi.prediction import ObjectPrediction
+from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.import_utils import check_requirements
 from sahi.utils.torch_utils import empty_cuda_cache, select_device
 
@@ -201,7 +203,7 @@ class DetectionModel:
                 f"{type(self._object_prediction_list_per_image)}"
             )
             return
-        for object_prediction_list in self._object_prediction_list_per_image:  # type: ignore
+        for object_prediction_list in self._object_prediction_list_per_image:
             for object_prediction in object_prediction_list:
                 old_category_id_str = str(object_prediction.category.id)
                 new_category_id_int = self.category_remapping[old_category_id_str]
@@ -209,8 +211,8 @@ class DetectionModel:
 
     def convert_original_predictions(
         self,
-        shift_amount: list[list[int | float]] | None = [[0, 0]],
-        full_shape: list[list[int | float]] | None = None,
+        shift_amount: Sequence[Sequence[float]] | Sequence[float] | None = [[0, 0]],
+        full_shape: Sequence[Sequence[float]] | Sequence[float] | None = None,
     ) -> None:
         """Convert raw predictions to ObjectPrediction lists.
 
@@ -226,13 +228,11 @@ class DetectionModel:
             full_shape: Per-image full image sizes ``[[height, width], ...]``
                 or a single ``[height, width]`` for one image.
         """
+        shift_amount_list = fix_shift_amount_list(shift_amount)
+        full_shape_list = fix_full_shape_list(full_shape)
+
         batch_images = getattr(self, "_batch_images", None)
         if batch_images is not None:
-            from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
-
-            shift_amount_list = fix_shift_amount_list(shift_amount)
-            full_shape_list = fix_full_shape_list(full_shape)
-
             all_preds: list[list[ObjectPrediction]] = []
             for i, image in enumerate(batch_images):
                 self.perform_inference(np.ascontiguousarray(image))
@@ -251,8 +251,8 @@ class DetectionModel:
 
         # Standard single-image path
         self._create_object_prediction_list_from_original_predictions(
-            shift_amount_list=shift_amount,
-            full_shape_list=full_shape,
+            shift_amount_list=shift_amount_list,
+            full_shape_list=full_shape_list,
         )
         if self.category_remapping:
             self._apply_category_remapping()
@@ -280,7 +280,7 @@ class DetectionModel:
         return self._object_prediction_list_per_image or []
 
     @property
-    def original_predictions(self) -> object:
+    def original_predictions(self) -> Any:
         """Returns the raw predictions from the underlying model.
 
         The format is model-specific and is set by ``perform_inference`` or

@@ -136,10 +136,7 @@ def get_prediction(
         if shift_amount is None:
             shift_amount = [0, 0]
         if full_shape is None:
-            if image_as_arr.ndim == 2:  # type: ignore[union-attr]
-                h, w = image_as_arr.shape  # type: ignore[misc]
-            else:
-                h, w = image_as_arr.shape[:2]  # type: ignore[union-attr]
+            h, w = image_as_arr.shape[:2]
             full_shape = [h, w]
 
         time_start = time.perf_counter()
@@ -148,8 +145,8 @@ def get_prediction(
 
         time_start = time.perf_counter()
         detection_model.convert_original_predictions(
-            shift_amount=shift_amount,  # type: ignore[arg-type]
-            full_shape=full_shape,  # type: ignore[arg-type]
+            shift_amount=shift_amount,
+            full_shape=full_shape,
         )
         object_prediction_list: list[ObjectPrediction] = detection_model.object_prediction_list
         object_prediction_list = filter_predictions(

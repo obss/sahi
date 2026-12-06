@@ -3,7 +3,7 @@
 import importlib
 from abc import ABC, abstractmethod
 from collections.abc import Callable
-from typing import Any
+from typing import Any, overload
 
 import numpy as np
 
@@ -65,6 +65,24 @@ def _dispatch(func_type: str) -> Callable[..., Any]:
 # ---------------------------------------------------------------------------
 
 
+@overload
+def _batched_apply(
+    predictions: np.ndarray,
+    func: Callable[..., list[int]],
+    match_metric: str,
+    match_threshold: float,
+) -> list[int]: ...
+
+
+@overload
+def _batched_apply(
+    predictions: np.ndarray,
+    func: Callable[..., dict[int, list[int]]],
+    match_metric: str,
+    match_threshold: float,
+) -> dict[int, list[int]]: ...
+
+
 def _batched_apply(
     predictions: np.ndarray,
     func: Callable[..., Any],
@@ -121,7 +139,7 @@ def _batched_apply(
         keep.sort(key=lambda i: scores[i], reverse=True)
         return keep
     else:
-        return {k: v for k, v in all_results.items() if v is not None}  # type: ignore[return-value]
+        return {k: v for k, v in all_results.items() if v is not None}
 
 
 # ---------------------------------------------------------------------------
@@ -168,7 +186,7 @@ def batched_nms(
     Returns:
         List of indices of the kept predictions, sorted by score descending.
     """
-    return _batched_apply(predictions, nms, match_metric, match_threshold)  # type: ignore[return-value]
+    return _batched_apply(predictions, nms, match_metric, match_threshold)
 
 
 def greedy_nmm(
@@ -211,7 +229,7 @@ def batched_greedy_nmm(
     """
     if len(predictions) == 0:
         return {}
-    return _batched_apply(predictions, greedy_nmm, match_metric, match_threshold)  # type: ignore[return-value]
+    return _batched_apply(predictions, greedy_nmm, match_metric, match_threshold)
 
 
 def nmm(
@@ -255,7 +273,7 @@ def batched_nmm(
     """
     if len(predictions) == 0:
         return {}
-    return _batched_apply(predictions, nmm, match_metric, match_threshold)  # type: ignore[return-value]
+    return _batched_apply(predictions, nmm, match_metric, match_threshold)
 
 
 # ---------------------------------------------------------------------------
@@ -297,11 +315,11 @@ class PostprocessPredictions(ABC):
         self.match_metric = match_metric
 
     @abstractmethod
-    def __call__(self, predictions: list[ObjectPrediction]) -> list[ObjectPrediction]:
+    def __call__(self, object_predictions: list[ObjectPrediction]) -> list[ObjectPrediction]:
         """Apply postprocessing to the list of predictions.
 
         Args:
-            predictions: List of ObjectPrediction instances to postprocess.
+            object_predictions: List of ObjectPrediction instances to postprocess.
 
         Returns:
             List of postprocessed ObjectPrediction instances.

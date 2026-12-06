@@ -4,8 +4,9 @@ import itertools
 import json
 import os
 from collections import OrderedDict
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import fire
 import numpy as np
@@ -14,7 +15,7 @@ from sahi.utils.table import create_ascii_table
 
 
 def _cocoeval_summarize(
-    cocoeval: object,
+    cocoeval: Any,
     ap: int = 1,
     iouThr: float | None = None,
     catIdx: int | None = None,
@@ -40,7 +41,7 @@ def _cocoeval_summarize(
         s = cocoeval.eval["precision"]
         # IoU
         if iouThr is not None:
-            t = np.where(iouThr == p.iouThrs)[0]
+            t = np.where(p.iouThrs == iouThr)[0]
             s = s[t]
         if catIdx is not None:
             s = s[:, :, catIdx, aind, mind]
@@ -50,7 +51,7 @@ def _cocoeval_summarize(
         # dimension of recall: [TxKxAxM]
         s = cocoeval.eval["recall"]
         if iouThr is not None:
-            t = np.where(iouThr == p.iouThrs)[0]
+            t = np.where(p.iouThrs == iouThr)[0]
             s = s[t]
         if catIdx is not None:
             s = s[:, catIdx, aind, mind]
@@ -75,7 +76,7 @@ def evaluate_core(
     metric: str = "bbox",
     classwise: bool = False,
     max_detections: int = 500,
-    iou_thrs: list[float] | float | None = None,
+    iou_thrs: list[float] | float | np.ndarray | None = None,
     metric_items: list[str] | None = None,
     out_dir: str | Path | None = None,
     areas: list[int] = [1024, 9216, 10000000000],
@@ -321,7 +322,7 @@ def evaluate_core(
                 results_flatten = list(itertools.chain(*results_per_category))
                 headers = ["category", "AP"] * (num_columns // 2)
                 results_2d = itertools.zip_longest(*[results_flatten[i::num_columns] for i in range(num_columns)])
-                table_data = [headers]
+                table_data: list[Sequence[str]] = [headers]
                 table_data += [result for result in results_2d]
                 print("\n" + create_ascii_table(table_data))
 
@@ -363,11 +364,11 @@ def evaluate(
     type: Literal["bbox", "segm"] = "bbox",
     classwise: bool = False,
     max_detections: int = 500,
-    iou_thrs: list[float] | float | None = None,
+    iou_thrs: list[float] | float | np.ndarray | None = None,
     areas: list[int] = [1024, 9216, 10000000000],
     return_dict: bool = False,
     backend: Literal["pycocotools", "ultrafast"] = "pycocotools",
-) -> dict:
+) -> dict | None:
     """Evaluate COCO object detection results and compute metrics.
 
     Args:

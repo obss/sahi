@@ -23,7 +23,7 @@ class UltralyticsDetectionModel(DetectionModel):
     NCNN (.param or _ncnn_model/), and TorchScript (.torchscript) models.
     """
 
-    def __init__(self, *args: object, fuse: bool = False, task: str | None = None, **kwargs: object) -> None:
+    def __init__(self, *args: Any, fuse: bool = False, task: str | None = None, **kwargs: Any) -> None:
         """Initialize the Ultralytics detection model.
 
         Accepts all arguments from ``DetectionModel.__init__`` plus the
@@ -42,7 +42,7 @@ class UltralyticsDetectionModel(DetectionModel):
         self.task: str | None = task
         existing_packages = getattr(self, "required_packages", None) or []
         self.required_packages = [*list(existing_packages), "ultralytics"]
-        super().__init__(*args, **kwargs)  # type: ignore[misc, arg-type]
+        super().__init__(*args, **kwargs)
 
     def load_model(self) -> None:
         """Detection model is initialized and set to self.model."""

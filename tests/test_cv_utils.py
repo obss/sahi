@@ -263,7 +263,7 @@ class TestCvUtils:
 @pytest.mark.parametrize("frame_skip_interval", [0, 1, 3])
 def test_get_video_reader_frame_skip(tmp_path: Path, frame_skip_interval: int) -> None:
     source, fps, source_frames = tmp_path / "source.mp4", 30.0, 61
-    writer = cv2.VideoWriter(str(source), cv2.VideoWriter_fourcc(*"mp4v"), fps, (64, 64))  # type: ignore[attr-defined]  # pyright: ignore[reportAttributeAccessIssue]
+    writer = cv2.VideoWriter(str(source), cv2.VideoWriter.fourcc(*"mp4v"), fps, (64, 64))
     for i in range(source_frames):
         writer.write(np.full((64, 64, 3), i, dtype=np.uint8))
     writer.release()
@@ -296,6 +296,7 @@ def test_visualize_mask_matches_full_image_blend() -> None:
     color = (255, 0, 0)
 
     result = visualize_object_predictions(image, [prediction], color=color, hide_labels=True, rect_th=1)["image"]
+    assert prediction.mask is not None
 
     expected = cv2.addWeighted(image, 1, apply_color_mask(prediction.mask.bool_mask, color), 0.6, 0)
     x1, y1, x2, y2 = (int(v) for v in prediction.bbox.to_xyxy())

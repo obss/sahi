@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from sahi import AutoDetectionModel
+from sahi.models.roboflow import RoboflowDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction
 from sahi.utils.cv import read_image
 
@@ -60,6 +61,8 @@ def test_roboflow_universe_segmentation() -> None:
         confidence_threshold=0.5,
         device="cpu",
     )
+
+    assert isinstance(model, RoboflowDetectionModel)
 
     assert model.has_mask
 
@@ -143,6 +146,8 @@ def test_rfdetr_seg() -> None:
             device="cpu",
         )
 
+        assert isinstance(model, RoboflowDetectionModel)
+
         assert model.has_mask
 
         image_path = "tests/data/small-vehicles1.jpeg"
@@ -179,6 +184,8 @@ def test_rfdetr_seg_by_class_name() -> None:
         image_size=432,
         device="cpu",
     )
+
+    assert isinstance(model, RoboflowDetectionModel)
 
     assert model.has_mask
 

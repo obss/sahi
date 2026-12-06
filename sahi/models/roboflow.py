@@ -150,7 +150,7 @@ class RoboflowDetectionModel(DetectionModel):
             if isinstance(model, str) and model in model_names:
                 model = getattr(rfdetr.detr, model)
 
-            if hasattr(model, "__name__") and model.__name__ in model_names:
+            if isinstance(model, type) and model.__name__ in model_names:
                 model_params = dict(
                     device=self._device,
                     num_classes=len(self.category_mapping.keys()) if self.category_mapping else None,
@@ -160,7 +160,7 @@ class RoboflowDetectionModel(DetectionModel):
                     if self.image_size:
                         model_params["resolution"] = int(self.image_size)
 
-                model = model(**model_params)  # type: ignore[operator]
+                model = model(**model_params)
             elif isinstance(model, model_types):
                 model = model
             else:

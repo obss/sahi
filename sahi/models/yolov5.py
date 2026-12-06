@@ -20,11 +20,11 @@ class Yolov5DetectionModel(DetectionModel):
     Wraps Ultralytics YOLOv5 for fast object detection.
     """
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize YOLOv5 detection model."""
         existing_packages = getattr(self, "required_packages", None) or []
         self.required_packages = [*list(existing_packages), "yolov5", "torch"]
-        super().__init__(*args, **kwargs)  # type: ignore[misc, arg-type]
+        super().__init__(*args, **kwargs)
 
     def load_model(self) -> None:
         """Detection model is initialized and set to self.model."""
@@ -48,7 +48,7 @@ class Yolov5DetectionModel(DetectionModel):
         if model.__class__.__module__ not in ["yolov5.models.common", "models.common"]:
             raise Exception(f"Not a yolov5 model: {type(model)}")
 
-        model.conf = self.confidence_threshold  # type: ignore[attr-defined]
+        model.conf = self.confidence_threshold
         self.model = model
 
         # set category_mapping
@@ -120,7 +120,7 @@ class Yolov5DetectionModel(DetectionModel):
 
         # handle all predictions
         object_prediction_list_per_image = []
-        for image_ind, image_predictions_in_xyxy_format in enumerate(original_predictions.xyxy):  # type: ignore[attr-defined]
+        for image_ind, image_predictions_in_xyxy_format in enumerate(original_predictions.xyxy):
             shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
             full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
             object_prediction_list = []

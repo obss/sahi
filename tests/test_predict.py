@@ -26,7 +26,7 @@ def test_prediction_score() -> None:
     """Test PredictionScore value and comparison operations."""
     from sahi.prediction import PredictionScore
 
-    prediction_score = PredictionScore(np.array(0.6))  # type: ignore
+    prediction_score = PredictionScore(np.array(0.6))
     assert isinstance(prediction_score.value, float)
     assert prediction_score.is_greater_than_threshold(0.5) is True
     assert prediction_score.is_greater_than_threshold(0.7) is False
@@ -400,13 +400,13 @@ def test_confidence_threshold_override_yolo26() -> None:
     def boom(*_args: Any, **_kwargs: Any) -> None:
         raise RuntimeError("inference failure")
 
-    model.perform_inference = boom  # type: ignore[assignment]
+    model.perform_inference = boom
     try:
         with pytest.raises(RuntimeError):
             get_prediction(image=image_path, detection_model=model, confidence_threshold=0.123, postprocess=None)
         assert model.confidence_threshold == original
     finally:
-        model.perform_inference = original_perform_inference  # type: ignore[assignment]
+        model.perform_inference = original_perform_inference
 
 
 def test_get_sliced_prediction_batch_size() -> None:
@@ -699,9 +699,11 @@ def test_video_prediction_reads_source_as_video(tmp_path: Path, file_name: str) 
 
     # prepare a short video, opencv picks the reader from the content and not from the file name
     source = tmp_path / file_name
-    frame = cv2.resize(cv2.imread("tests/data/small-vehicles1.jpeg"), (320, 192))
+    image = cv2.imread("tests/data/small-vehicles1.jpeg")
+    assert image is not None
+    frame = cv2.resize(image, (320, 192))
     video_path = tmp_path / "frames.avi"
-    video_writer = cv2.VideoWriter(str(video_path), cv2.VideoWriter_fourcc(*"MJPG"), 10, (320, 192))
+    video_writer = cv2.VideoWriter(str(video_path), cv2.VideoWriter.fourcc(*"MJPG"), 10, (320, 192))
     for _ in range(3):
         video_writer.write(frame)
     video_writer.release()

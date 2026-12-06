@@ -203,6 +203,7 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
         shift_amount_list = fix_shift_amount_list(shift_amount_list)
         full_shape_list = fix_full_shape_list(full_shape_list)
 
+        assert self.category_mapping is not None
         object_prediction_list_per_image: list[list[ObjectPrediction]] = []
         for image_ind, output in enumerate(post_processed_outputs):
             scores, category_ids, segments = self._extract_segments(output)
