@@ -150,7 +150,8 @@ class RoboflowDetectionModel(DetectionModel):
             if isinstance(model, str) and model in model_names:
                 model = getattr(rfdetr.detr, model)
 
-            if isinstance(model, type) and model.__name__ in model_names:
+            # deprecated rfdetr classes are wrapped, so match by name rather than isinstance(model, type)
+            if callable(model) and getattr(model, "__name__", None) in model_names:
                 model_params = dict(
                     device=self._device,
                     num_classes=len(self.category_mapping.keys()) if self.category_mapping else None,
