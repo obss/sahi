@@ -43,7 +43,7 @@ with one API for Ultralytics, HuggingFace, Roboflow, MMDetection, TorchVision an
 <p>
   <a href="https://context7.com/obss/sahi"><img src="https://img.shields.io/badge/Context7_MCP-Indexed-blue" alt="Context7 MCP"></a>
   <a href="https://context7.com/obss/sahi/llms.txt"><img src="https://img.shields.io/badge/llms.txt-available-brightgreen" alt="llms.txt"></a>
-  <a href="https://deepwiki.com/obss/sahi"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
+  <a href="https://deepwiki.com/obss/sahi"><img src="https://img.shields.io/badge/DeepWiki-Ask_AI-1f6feb" alt="Ask DeepWiki"></a>
 </p>
 
 <p>
