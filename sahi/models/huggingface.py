@@ -170,7 +170,7 @@ class HuggingfaceDetectionModel(DetectionModel):
             and getattr(self.processor, "backend", None) == "torchvision"
             and getattr(self.processor, "resample", None) == Image.Resampling.BILINEAR
         ):
-            return self.perform_batch_inference
+            return lambda tiles, _: self.perform_batch_inference(tiles)
         return None
 
     def perform_batch_inference(self, images: list[np.ndarray]) -> None:

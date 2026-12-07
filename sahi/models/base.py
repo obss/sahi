@@ -161,7 +161,7 @@ class DetectionModel:
         raise NotImplementedError()
 
     def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
-        """Return an inference function accepting a list of CUDA HWC tile views, if supported."""
+        """Return an inference function accepting CUDA HWC views and their source tiles, if supported."""
         return None
 
     def perform_batch_inference(self, images: list[np.ndarray]) -> None:
@@ -340,5 +340,5 @@ def predict_slice_batches(
                 x, y = tile.starting_pixel
                 height, width = tile.image.shape[:2]
                 tensor_tiles.append(device_frame[y : y + height, x : x + width])
-            infer_tensors(tensor_tiles)
+            infer_tensors(tensor_tiles, batch)
         yield batch

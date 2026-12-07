@@ -5,7 +5,8 @@ instance segmentation, and oriented bounding box detection.
 """
 
 from collections.abc import Callable
-from typing import Any
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
@@ -15,6 +16,9 @@ from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
 from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
+
+if TYPE_CHECKING:
+    from sahi.slicing import SlicedImage
 
 
 class UltralyticsDetectionModel(DetectionModel):
@@ -154,7 +158,6 @@ class UltralyticsDetectionModel(DetectionModel):
             and type(self.model) is YOLO
             and predictor is not None
             and self.model.task in ("detect", "segment", "obb")
-            and type(predictor) is self.model.task_map[self.model.task]["predictor"]
             and getattr(predictor.model, "format", None) == "pt"
             and self.config_path is None
             and predictor.imgsz == list(tile_shape[:2])
@@ -169,23 +172,33 @@ class UltralyticsDetectionModel(DetectionModel):
                 for callback in callbacks
             )
         ):
-            return self._predict_tensor_tiles
+            from sahi.models._ultralytics_tiles import tile_predictor
+
+            standard = self.model.task_map[self.model.task]["predictor"]
+            prepared = tile_predictor(standard)
+            if type(predictor) in (standard, prepared):
+                return partial(self._predict_tensor_tiles, predictor=prepared)
         return None
 
-    def _predict_tensor_tiles(self, tiles: list) -> None:
-        """Stack exact-size RGB tiles in the layout and precision of the active predictor."""
-        import torch
+    def _predict_tensor_tiles(self, tiles: list, slices: list["SlicedImage"], *, predictor: type) -> None:
+        """Pass both the CUDA pixels and the original host views to the native task predictor."""
+        from sahi.models._ultralytics_tiles import TileSource
 
-        batch = torch.stack(tiles).permute(0, 3, 1, 2).to(dtype=torch.float32, memory_format=torch.contiguous_format)
-        batch.div_(255)
-        self._predict(batch, [tuple(tile.shape) for tile in tiles])
+        source = TileSource([tile.image[..., ::-1] for tile in slices], tiles)
+        self._predict(
+            source,
+            [tile.image.shape for tile in slices],
+            predictor=predictor,
+        )
 
-    def _predict(self, images: Any, shapes: list[tuple[int, ...]]) -> None:
+    def _predict(self, images: Any, shapes: list[tuple[int, ...]], *, predictor: type | None = None) -> None:
         """Run the configured predictor and retain the original HWC shapes."""
         if self.model is None:
             raise ValueError("Model is not loaded, load it by calling .load_model()")
 
-        kwargs = {"verbose": False, "conf": self.confidence_threshold, "device": self.device}
+        kwargs: dict[str, Any] = {"verbose": False, "conf": self.confidence_threshold, "device": self.device}
+        if predictor is not None:
+            kwargs["predictor"] = predictor
         if self.config_path is not None:
             kwargs["cfg"] = self.config_path
 

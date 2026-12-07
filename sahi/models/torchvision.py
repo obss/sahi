@@ -147,7 +147,7 @@ class TorchVisionDetectionModel(DetectionModel):
         import torch
 
         if type(self) is TorchVisionDetectionModel:
-            return lambda tiles: self._predict_tensor_batch(torch.stack(tiles))
+            return lambda tiles, _: self._predict_tensor_batch(torch.stack(tiles))
         return None
 
     @property
