@@ -187,7 +187,7 @@ Detaylı bilgiyi [Hata Analizi Grafikleri & Değerlendirme](https://github.com/o
 
 ### Etkileşimli Görselleştirme & İnceleme
 
-<img width="700" alt="sahi-fiftyone" src="https://user-images.githubusercontent.com/34196005/149321540-e6dd5f3-36dc-4267-8574-a985dd0c6578.gif">
+<img width="700" alt="sahi-fiftyone" src="https://user-images.githubusercontent.com/34196005/149321540-e6ddd5f3-36dc-4267-8574-a985dd0c6578.gif">
 
 Etkileşimli görselleştirme ve inceleme için [FiftyOne entegrasyonunu](fiftyone.md) inceleyin.
 

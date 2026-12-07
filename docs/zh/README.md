@@ -187,7 +187,7 @@ pip install inference>=0.51.5 rfdetr>=1.6.2
 
 ### 交互式结果可视化与检查
 
-<img width="700" alt="sahi-fiftyone" src="https://user-images.githubusercontent.com/34196005/149321540-e6dd5f3-36dc-4267-8574-a985dd0c6578.gif">
+<img width="700" alt="sahi-fiftyone" src="https://user-images.githubusercontent.com/34196005/149321540-e6ddd5f3-36dc-4267-8574-a985dd0c6578.gif">
 
 探索 [FiftyOne 集成](fiftyone.md) 以实现交互式可视化与检查。
 
