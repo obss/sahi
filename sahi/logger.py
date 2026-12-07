@@ -4,7 +4,7 @@ import logging
 import os
 import re
 from abc import ABC, abstractmethod
-from typing import ClassVar, Protocol, cast
+from typing import Any, ClassVar, Protocol, cast
 
 PKG_INFO_LEVEL = logging.INFO + 5
 logging.addLevelName(PKG_INFO_LEVEL, "PKG_INFO")
@@ -13,7 +13,7 @@ logging.addLevelName(PKG_INFO_LEVEL, "PKG_INFO")
 class SupportsPkgInfo(Protocol):
     """Protocol for loggers supporting pkg_info method."""
 
-    def pkg_info(self, message: str, *args: object, **kws: object) -> None:
+    def pkg_info(self, message: str, *args: object, **kws: Any) -> None:
         """Log a package info message."""
         ...  # pragma: no cover
 
@@ -22,7 +22,7 @@ class BaseSahiLogger(logging.Logger, ABC):
     """Base logger class for SAHI."""
 
     @abstractmethod
-    def pkg_info(self, message: str, *args: object, **kws: object) -> None:
+    def pkg_info(self, message: str, *args: object, **kws: Any) -> None:
         """Log a package info message at PKG_INFO level."""
         raise NotImplementedError
 
@@ -30,10 +30,10 @@ class BaseSahiLogger(logging.Logger, ABC):
 class SahiLogger(BaseSahiLogger):
     """SAHI logger implementation."""
 
-    def pkg_info(self, message: str, *args: object, **kws: object) -> None:
+    def pkg_info(self, message: str, *args: object, **kws: Any) -> None:
         """Log a package info message at PKG_INFO level."""
         if self.isEnabledFor(PKG_INFO_LEVEL):
-            self._log(PKG_INFO_LEVEL, message, args, **kws)  # type: ignore[arg-type]
+            self._log(PKG_INFO_LEVEL, message, args, **kws)
 
 
 # ensure subsequent getLogger returns SahiLogger instances
@@ -63,7 +63,7 @@ class SahiLoggerFormatter(logging.Formatter):
 
     pkg_info_pattern = re.compile(r"^(?P<name>\S+)\s+version\s+(?P<version>\S+)\s+(?P<rest>.*)$")
 
-    def format(self, record: logging.LogRecord) -> str:  # type: ignore[override]
+    def format(self, record: logging.LogRecord) -> str:
         if record.levelno == PKG_INFO_LEVEL:
             # Custom minimal line without timestamp/file info
             msg = record.getMessage()

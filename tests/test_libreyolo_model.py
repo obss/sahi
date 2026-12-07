@@ -3,6 +3,7 @@
 import pytest
 
 from sahi import AutoDetectionModel
+from sahi.models.libreyolo import LibreYoloDetectionModel
 from sahi.utils.cv import read_image
 
 pytest.importorskip("libreyolo")
@@ -20,6 +21,7 @@ def test_libreyolo_inference() -> None:
         device="cpu",
         image_size=640,
     )
+    assert isinstance(detection_model, LibreYoloDetectionModel)
     assert len(detection_model.category_names) == 80
 
     detection_model.perform_inference(read_image("tests/data/small-vehicles1.jpeg"))

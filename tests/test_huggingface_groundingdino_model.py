@@ -1,6 +1,7 @@
 """Tests for HuggingFace GroundingDINO zero-shot detection integration."""
 
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -59,7 +60,7 @@ class GroundingDinoProcessor:
         ]
 
 
-def _build_model(processor: object, **kwargs: object) -> HuggingfaceDetectionModel:
+def _build_model(processor: Any, **kwargs: Any) -> HuggingfaceDetectionModel:
     return HuggingfaceDetectionModel(
         model=GroundingDinoForObjectDetection(),
         processor=processor,

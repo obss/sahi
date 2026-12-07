@@ -85,7 +85,7 @@ def test_perform_inference_yolo26() -> None:
 
     # verify predictions
     assert len(detection_model.category_names) == 80
-    for box in boxes:  # type: ignore
+    for box in boxes:
         assert box[4].item() >= CONFIDENCE_THRESHOLD
 
 

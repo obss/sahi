@@ -1,9 +1,10 @@
 """Table formatting utilities."""
 
+from collections.abc import Sequence
 from typing import Any
 
 
-def create_ascii_table(data: list[list[Any]]) -> str:
+def create_ascii_table(data: Sequence[Sequence[Any]]) -> str:
     """Creates a clean, properly padded ASCII string grid from a list of lists.
 
     Args:

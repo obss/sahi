@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -12,28 +12,33 @@ pytest.importorskip("ultrafast_pycocotools")
 DATA = Path(__file__).parent / "data" / "coco_evaluate"
 
 
-def run(tmp_path: Path, result: Path, backend: str, dataset: Path = DATA / "dataset.json", **kwargs: Any) -> dict:
-    return evaluate(
+Backend = Literal["pycocotools", "ultrafast"]
+
+
+def run(tmp_path: Path, result: Path, backend: Backend, dataset: Path = DATA / "dataset.json", **kwargs: Any) -> dict:
+    output = evaluate(
         str(dataset),
         str(result),
         out_dir=str(tmp_path / backend),
         backend=backend,
         return_dict=True,
         **kwargs,
-    )["eval_results"]
+    )
+    assert output is not None
+    return output["eval_results"]
 
 
 @pytest.mark.parametrize("max_detections", [1, 500])
 @pytest.mark.parametrize("iou_thrs", [None, 0.5, [0.5, 0.75]])
 def test_backends_match(tmp_path: Path, max_detections: int, iou_thrs: float | list[float] | None) -> None:
-    kwargs = dict(max_detections=max_detections, iou_thrs=iou_thrs, classwise=True)
+    kwargs: dict[str, Any] = dict(max_detections=max_detections, iou_thrs=iou_thrs, classwise=True)
     assert run(tmp_path, DATA / "result.json", "pycocotools", **kwargs) == run(
         tmp_path, DATA / "result.json", "ultrafast", **kwargs
     )
 
 
 @pytest.mark.parametrize("backend", ["pycocotools", "ultrafast"])
-def test_empty_results(tmp_path: Path, backend: str) -> None:
+def test_empty_results(tmp_path: Path, backend: Backend) -> None:
     result = tmp_path / "result.json"
     result.write_text("[]")
     assert run(tmp_path, result, backend) == {}
@@ -50,7 +55,7 @@ def test_segm_backends_match(tmp_path: Path) -> None:
         paths.append(tmp_path / name)
         paths[-1].write_text(json.dumps(data))
     dataset, result = paths
-    kwargs = dict(dataset=dataset, type="segm", classwise=True)
+    kwargs: dict[str, Any] = dict(dataset=dataset, type="segm", classwise=True)
     assert run(tmp_path, result, "pycocotools", **kwargs) == run(tmp_path, result, "ultrafast", **kwargs)
 
 

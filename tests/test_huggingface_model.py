@@ -1,5 +1,7 @@
 """Tests for HuggingFace detection model integration."""
 
+from typing import Any, cast
+
 from sahi.logger import logger
 from sahi.models.huggingface import HuggingfaceDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction
@@ -11,8 +13,7 @@ from tests.utils.huggingface import HuggingfaceConstants
 try:
     from transformers import AutoModelForObjectDetection, AutoProcessor
 except ImportError:
-    AutoModelForObjectDetection = None
-    AutoProcessor = None
+    AutoModelForObjectDetection = AutoProcessor = cast(Any, None)
 
 MODEL_DEVICE = "cpu"
 CONFIDENCE_THRESHOLD = 0.5
@@ -74,6 +75,7 @@ def test_perform_inference() -> None:
     )
 
     # find box of first car detection with conf greater than 0.5
+    assert huggingface_detection_model.category_mapping is not None
     for i, box in enumerate(boxes):
         if huggingface_detection_model.category_mapping[cat_ids[i].item()] == "car":  # if category car
             break

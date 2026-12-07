@@ -4,8 +4,9 @@ Contains classes for handling bounding boxes, categories, masks, and annotations
 """
 
 import copy
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -22,7 +23,7 @@ try:
 
     ImaneticsAnnotationType = imantics.annotation.Annotation
 except ImportError:
-    ImaneticsAnnotationType = object  # type: ignore[misc, assignment]
+    ImaneticsAnnotationType = object
 
 
 @dataclass(frozen=True)
@@ -218,7 +219,7 @@ class Mask:
 
     def __init__(
         self,
-        segmentation: list[list[float]] | np.ndarray,
+        segmentation: Sequence[Sequence[float]] | np.ndarray,
         full_shape: list[int] | list[int | float] | None,
         shift_amount: list[int] | list[int | float] = [0, 0],
     ) -> None:
@@ -234,7 +235,7 @@ class Mask:
         if isinstance(segmentation, np.ndarray):
             self.segmentation: list[list[float]] = segmentation.tolist()
         else:
-            self.segmentation = segmentation
+            self.segmentation = cast(list[list[float]], segmentation)
 
     @classmethod
     def from_float_mask(
@@ -338,8 +339,8 @@ class ObjectAnnotation:
 
     def __init__(
         self,
-        bbox: list[float] | None = None,
-        segmentation: np.ndarray | list[list[float]] | None = None,
+        bbox: Sequence[float] | np.ndarray | None = None,
+        segmentation: np.ndarray | list[list[float]] | list[list[int]] | None = None,
         category_id: int | None = None,
         category_name: str | None = None,
         shift_amount: list[int] | list[int | float] | None = None,
@@ -384,7 +385,7 @@ class ObjectAnnotation:
             )
             # Convert to list if ndarray for get_bbox_from_coco_segmentation
             seg_for_bbox = segmentation if not isinstance(segmentation, np.ndarray) else segmentation.tolist()
-            bbox_from_segmentation = get_bbox_from_coco_segmentation(seg_for_bbox)  # type: ignore[arg-type]
+            bbox_from_segmentation = get_bbox_from_coco_segmentation(seg_for_bbox)
             # https://github.com/obss/sahi/issues/235
             if bbox_from_segmentation is not None:
                 bbox = bbox_from_segmentation
@@ -451,7 +452,7 @@ class ObjectAnnotation:
         segmentation = get_coco_segmentation_from_bool_mask(bool_mask)
         return cls(
             category_id=category_id,
-            segmentation=segmentation,  # type: ignore[arg-type]
+            segmentation=segmentation,
             category_name=category_name,
             shift_amount=shift_amount,
             full_shape=full_shape,
@@ -494,7 +495,7 @@ class ObjectAnnotation:
         """
         return cls(
             category_id=category_id,
-            segmentation=segmentation,  # type: ignore[arg-type]
+            segmentation=segmentation,
             category_name=category_name,
             shift_amount=shift_amount,
             full_shape=full_shape,
@@ -603,7 +604,7 @@ class ObjectAnnotation:
         """
         return cls(
             category_id=category_id,
-            segmentation=annotation.to_coco_segmentation(),  # type: ignore[arg-type]
+            segmentation=annotation.to_coco_segmentation(),
             category_name=category_name,
             shift_amount=shift_amount,
             full_shape=full_shape,
@@ -640,13 +641,13 @@ class ObjectAnnotation:
         """Convert to sahi.utils.coco.CocoAnnotation representation."""
         if self.mask:
             coco_annotation = CocoAnnotation.from_coco_segmentation(
-                segmentation=self.mask.segmentation,  # type: ignore[arg-type]
+                segmentation=self.mask.segmentation,
                 category_id=self.category.id,
                 category_name=self.category.name,
             )
         else:
             coco_annotation = CocoAnnotation.from_coco_bbox(
-                bbox=self.bbox.to_xywh(),  # type: ignore[arg-type]
+                bbox=self.bbox.to_xywh(),
                 category_id=self.category.id,
                 category_name=self.category.name,
             )
@@ -656,14 +657,14 @@ class ObjectAnnotation:
         """Convert to sahi.utils.coco.CocoPrediction representation."""
         if self.mask:
             coco_prediction = CocoPrediction.from_coco_segmentation(
-                segmentation=self.mask.segmentation,  # type: ignore[arg-type]
+                segmentation=self.mask.segmentation,
                 category_id=self.category.id,
                 category_name=self.category.name,
                 score=1,
             )
         else:
             coco_prediction = CocoPrediction.from_coco_bbox(
-                bbox=self.bbox.to_xywh(),  # type: ignore[arg-type]
+                bbox=self.bbox.to_xywh(),
                 category_id=self.category.id,
                 category_name=self.category.name,
                 score=1,
@@ -674,11 +675,11 @@ class ObjectAnnotation:
         """Convert to sahi.utils.shapely.ShapelyAnnotation representation."""
         if self.mask:
             shapely_annotation = ShapelyAnnotation.from_coco_segmentation(
-                segmentation=self.mask.segmentation,  # type: ignore[arg-type]
+                segmentation=self.mask.segmentation,
             )
         else:
             shapely_annotation = ShapelyAnnotation.from_coco_bbox(
-                bbox=self.bbox.to_xywh(),  # type: ignore[arg-type]
+                bbox=self.bbox.to_xywh(),
             )
         return shapely_annotation
 

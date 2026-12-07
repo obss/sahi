@@ -200,13 +200,13 @@ class MmdetDetectionModel(DetectionModel):
             )
 
         # Access the dataset from the configuration
-        dataset_config = self.model.cfg["train_dataloader"]["dataset"]  # type: ignore[attr-defined]
+        dataset_config = self.model.cfg["train_dataloader"]["dataset"]
         return check_dataset_for_mask(dataset_config)
 
     @property
     def category_names(self) -> tuple | list:
         """Return category names from model metadata."""
-        classes = self.model.model.dataset_meta["classes"]  # type: ignore[attr-defined]
+        classes = self.model.model.dataset_meta["classes"]
         if isinstance(classes, str):
             # https://github.com/open-mmlab/mmdetection/pull/4973
             return (classes,)

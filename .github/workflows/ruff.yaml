@@ -31,6 +31,8 @@ jobs:
         run: |
           uv venv --python 3.10
           uv sync --group dev
+      - name: Check types
+        run: uv run ty check
       - name: Check code formatting
         id: ruff_check
         run: |

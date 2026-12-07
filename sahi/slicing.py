@@ -4,7 +4,7 @@ import concurrent.futures
 import os
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, overload
 
 import numpy as np
 from PIL import Image
@@ -289,7 +289,13 @@ class SliceImageResult:
             filenames.append(sliced_image.coco_image.file_name)
         return filenames
 
-    def __getitem__(self, i: int | slice | list | tuple) -> dict | list:
+    @overload
+    def __getitem__(self, i: int) -> dict: ...
+
+    @overload
+    def __getitem__(self, i: slice | list | tuple | np.ndarray) -> list[dict]: ...
+
+    def __getitem__(self, i: int | slice | list | tuple | np.ndarray) -> dict | list[dict]:
         """Get sliced image(s) by index or slice."""
 
         def _prepare_ith_dict(i: int) -> dict:
@@ -402,7 +408,7 @@ def slice_image(
         Path(output_dir).mkdir(parents=True, exist_ok=True)
 
     # read as an array, so no full-size PIL copy is held alongside it
-    image_arr: np.ndarray = read_image_as_pil(image, exif_fix=exif_fix, return_arr=True)  # type: ignore[assignment]
+    image_arr: np.ndarray = read_image_as_pil(image, exif_fix=exif_fix, return_arr=True)
     image_height, image_width = image_arr.shape[:2]
     verboselog("image.shape: " + str((image_width, image_height)))
 
@@ -535,7 +541,7 @@ def slice_coco(
             Path to the saved coco file
     """
     # read coco file
-    coco_dict: dict = load_json(coco_annotation_file_path)  # type: ignore[assignment]
+    coco_dict: dict = load_json(coco_annotation_file_path)
     # create image_id_to_annotation_list mapping
     coco = Coco.from_coco_dict_or_path(coco_dict)
     # init sliced coco_utils.CocoImage list
@@ -752,17 +758,17 @@ def shift_bboxes(bboxes: Any, offset: Sequence[int]) -> Any:
     # Assert bboxes is iterable
     assert hasattr(bboxes, "__iter__"), "bboxes must be iterable"
 
-    for bbox in bboxes:  # type: ignore[union-attr]
+    for bbox in bboxes:
         if bboxes_is_torch_tensor or isinstance(bbox, np.ndarray):
             bbox = bbox.tolist()
-        bbox = BoundingBox(bbox, shift_amount=tuple(offset[:2]))  # type: ignore[arg-type]
+        bbox = BoundingBox(bbox, shift_amount=(offset[0], offset[1]))
         bbox = bbox.get_shifted_box()
         shifted_bboxes.append(bbox.to_xyxy())
 
     if isinstance(bboxes, np.ndarray):
         return np.stack(shifted_bboxes, axis=0)
     elif bboxes_is_torch_tensor:
-        return bboxes.new_tensor(shifted_bboxes)  # type: ignore[attr-defined]
+        return bboxes.new_tensor(shifted_bboxes)
     else:
         return shifted_bboxes
 

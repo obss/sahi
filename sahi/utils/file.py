@@ -8,6 +8,7 @@ import pickle
 import re
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -54,19 +55,19 @@ def save_json(data: object, save_path: str | Path, indent: int | None = None) ->
 class NumpyEncoder(json.JSONEncoder):
     """JSON encoder for numpy types."""
 
-    def default(self, obj: object) -> object:
+    def default(self, o: object) -> object:
         """Encode numpy types as JSON-serializable Python types."""
-        if isinstance(obj, np.integer):
-            return int(obj)
-        elif isinstance(obj, np.floating):
-            return float(obj)
-        elif isinstance(obj, np.ndarray):
-            return obj.tolist()
+        if isinstance(o, np.integer):
+            return int(o)
+        elif isinstance(o, np.floating):
+            return float(o)
+        elif isinstance(o, np.ndarray):
+            return o.tolist()
         else:
-            return super().default(obj)
+            return super().default(o)
 
 
-def load_json(load_path: str, encoding: str = "utf-8") -> object:
+def load_json(load_path: str, encoding: str = "utf-8") -> Any:
     """Load JSON formatted data from file.
 
     Encoding type can be specified with 'encoding' argument.
