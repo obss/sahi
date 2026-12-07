@@ -5,9 +5,11 @@ and instance segmentation models like DETR variants.
 """
 
 import os
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
+from PIL import Image
 
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
@@ -160,6 +162,17 @@ class HuggingfaceDetectionModel(DetectionModel):
         self._original_shapes = [img.shape for img in images]
         self._original_predictions = outputs
 
+    def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
+        """Use device inputs for the bilinear torchvision processor."""
+        if (
+            type(self) is HuggingfaceDetectionModel
+            and not self._is_zero_shot_model
+            and getattr(self.processor, "backend", None) == "torchvision"
+            and getattr(self.processor, "resample", None) == Image.Resampling.BILINEAR
+        ):
+            return self.perform_batch_inference
+        return None
+
     def perform_batch_inference(self, images: list[np.ndarray]) -> None:
         """Native batch inference: process all images in a single processor + model call.
 
@@ -238,21 +251,12 @@ class HuggingfaceDetectionModel(DetectionModel):
             cat_ids: torch.Tensor
             boxes: torch.Tensor
         """
-        import torch
-
-        if self._uses_sigmoid_cls:
-            # RT-DETR family: per-class sigmoid, logits shape (Q, num_classes) -- no background class
-            probs = logits.sigmoid()
-            scores, cat_ids = probs.max(-1)
-            valid_mask = scores >= self.confidence_threshold
-        else:
-            # DETR family: softmax over (num_classes + 1), last index is no-object/background
-            probs = logits.softmax(-1)
-            scores = probs.max(-1).values
-            cat_ids = probs.argmax(-1)
-            valid_detections = torch.where(cat_ids < self.num_categories, 1, 0)
-            valid_confidences = torch.where(scores >= self.confidence_threshold, 1, 0)
-            valid_mask = valid_detections.logical_and(valid_confidences).bool()
+        sigmoid = self._uses_sigmoid_cls
+        probs = logits.sigmoid() if sigmoid else logits.softmax(-1)
+        scores, cat_ids = probs.max(-1)
+        valid_mask = scores >= self.confidence_threshold
+        if not sigmoid:
+            valid_mask &= cat_ids < self.num_categories  # DETR puts its background class last
 
         scores = scores[valid_mask]
         cat_ids = cat_ids[valid_mask]
@@ -309,9 +313,8 @@ class HuggingfaceDetectionModel(DetectionModel):
                 shift_amount_list_typed, full_shape_list_typed, image_ind
             )
 
-            for ind in range(len(boxes)):
-                category_id = cat_ids[ind].item()
-                bbox = yolo_bbox_to_voc_bbox(boxes[ind].tolist(), image_width=image_width, image_height=image_height)
+            for box, category_id, score in zip(boxes.tolist(), cat_ids.tolist(), scores.tolist()):
+                bbox = yolo_bbox_to_voc_bbox(box, image_width=image_width, image_height=image_height)
                 bbox = self._clamp_bbox(bbox, image_width, image_height)
 
                 object_prediction = ObjectPrediction(
@@ -320,7 +323,7 @@ class HuggingfaceDetectionModel(DetectionModel):
                     category_id=category_id,
                     category_name=self.category_mapping[category_id] if self.category_mapping else "",
                     shift_amount=shift_amount,
-                    score=scores[ind].item(),
+                    score=score,
                     full_shape=full_shape,
                 )
                 object_prediction_list.append(object_prediction)

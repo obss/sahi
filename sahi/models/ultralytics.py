@@ -4,6 +4,7 @@ Provides integration with Ultralytics YOLO models for object detection,
 instance segmentation, and oriented bounding box detection.
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import cv2
@@ -141,6 +142,46 @@ class UltralyticsDetectionModel(DetectionModel):
             images: list[np.ndarray]
                 List of numpy arrays (H, W, C) in RGB order.
         """
+        self._predict([rgb_to_bgr(img) for img in images], [img.shape for img in images])
+
+    def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
+        """Use tensor input only for native YOLO tiles that need no letterbox or channel conversion."""
+        from ultralytics import YOLO
+
+        predictor = getattr(self.model, "predictor", None)
+        if (
+            type(self) is UltralyticsDetectionModel
+            and type(self.model) is YOLO
+            and predictor is not None
+            and self.model.task in ("detect", "segment", "obb")
+            and type(predictor) is self.model.task_map[self.model.task]["predictor"]
+            and getattr(predictor.model, "format", None) == "pt"
+            and self.config_path is None
+            and predictor.imgsz == list(tile_shape[:2])
+            and tile_shape == (self.image_size, self.image_size, 3)
+            and tile_shape[0] % max(32, int(predictor.model.stride)) == 0
+            and getattr(predictor.model, "channels", 3) == 3
+            and not any(self.model.overrides.get(key) for key in ("tile", "visualize", "embed"))
+            and all(
+                getattr(callback, "__module__", "").startswith("ultralytics.utils.")
+                for event, callbacks in self.model.callbacks.items()
+                if event.startswith("on_predict")
+                for callback in callbacks
+            )
+        ):
+            return self._predict_tensor_tiles
+        return None
+
+    def _predict_tensor_tiles(self, tiles: list) -> None:
+        """Stack exact-size RGB tiles in the layout and precision of the active predictor."""
+        import torch
+
+        batch = torch.stack(tiles).permute(0, 3, 1, 2).to(dtype=torch.float32, memory_format=torch.contiguous_format)
+        batch.div_(255)
+        self._predict(batch, [tuple(tile.shape) for tile in tiles])
+
+    def _predict(self, images: Any, shapes: list[tuple[int, ...]]) -> None:
+        """Run the configured predictor and retain the original HWC shapes."""
         if self.model is None:
             raise ValueError("Model is not loaded, load it by calling .load_model()")
 
@@ -151,12 +192,8 @@ class UltralyticsDetectionModel(DetectionModel):
         if self.image_size is not None:
             kwargs = {"imgsz": self.image_size, **kwargs}
 
-        # YOLO expects BGR -- convert in one pass cleanly on both contiguous and strided slice views
-        images_bgr = [rgb_to_bgr(img) for img in images]
-        prediction_result = self.model(images_bgr, **kwargs)
-
-        self._original_predictions = self._extract_predictions(prediction_result)
-        self._original_shapes = [img.shape for img in images]
+        self._original_predictions = self._extract_predictions(self.model(images, **kwargs))
+        self._original_shapes = shapes
 
     @property
     def category_names(self) -> list:

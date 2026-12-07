@@ -13,7 +13,7 @@ from tqdm import tqdm
 from sahi.annotation import ObjectAnnotation
 from sahi.auto_model import AutoDetectionModel
 from sahi.logger import logger
-from sahi.models.base import DetectionModel
+from sahi.models.base import DetectionModel, predict_slice_batches
 from sahi.postprocess.combine import (
     GreedyNMMPostprocess,
     LSNMSPostprocess,
@@ -376,24 +376,11 @@ def get_sliced_prediction(
         ]
         object_prediction_list = []
         slices_processed = 0
-        # These properties build a new list on each access, so read them once
-        slice_images = slice_image_result.images
-        slice_starting_pixels = slice_image_result.starting_pixels
-        needs_contiguous = getattr(detection_model, "requires_contiguous_input", True)
         excluded_names = set(exclude_classes_by_name) if exclude_classes_by_name else None
         excluded_ids = set(exclude_classes_by_id) if exclude_classes_by_id else None
-        for batch_ind in slice_iterator:
-            batch_start = batch_ind * batch_size
-            batch_end = min(batch_start + batch_size, num_slices)
-            batch_images = slice_images[batch_start:batch_end]
-            batch_shifts: list[list[int | float]] = [
-                list(starting_pixel) for starting_pixel in slice_starting_pixels[batch_start:batch_end]
-            ]
-            current_batch_size = len(batch_images)
-
-            if needs_contiguous:
-                batch_images = [np.ascontiguousarray(img) for img in batch_images]
-            detection_model.perform_batch_inference(batch_images)
+        for slices in predict_slice_batches(detection_model, slice_image_result, batch_size, slice_iterator):
+            batch_shifts: list[list[int | float]] = [list(tile.starting_pixel) for tile in slices]
+            current_batch_size = len(slices)
             detection_model.convert_original_predictions(
                 shift_amount=batch_shifts,
                 full_shape=[full_shape] * current_batch_size,
@@ -422,10 +409,7 @@ def get_sliced_prediction(
                 image=slice_image_result.original_image if slice_image_result.original_image is not None else image,
                 detection_model=detection_model,
                 shift_amount=[0, 0],
-                full_shape=[
-                    slice_image_result.original_image_height,
-                    slice_image_result.original_image_width,
-                ],
+                full_shape=[slice_image_result.original_image_height, slice_image_result.original_image_width],
                 postprocess=None,
                 exclude_classes_by_name=exclude_classes_by_name,
                 exclude_classes_by_id=exclude_classes_by_id,
