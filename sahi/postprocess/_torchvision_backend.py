@@ -5,11 +5,14 @@ For IOS and NMM, computes the IoU/IoS matrix on GPU via torch
 and runs the merge logic on CPU via shared functions.
 """
 
+from functools import lru_cache
+
 import numpy as np
 import torch
 import torchvision
 
 from sahi.postprocess._numpy_backend import (
+    _prepare_matrix,
     _score_tiebreak_order,
     greedy_nmm_from_matrix,
     greedy_nmm_match_all,
@@ -25,7 +28,10 @@ from sahi.postprocess._numpy_backend import (
 from sahi.postprocess._sparse_backend import should_use_sparse
 from sahi.utils.torch_utils import select_device
 
+_GPU_MATRIX_MIN_BOXES = 1024
 
+
+@lru_cache(maxsize=1)
 def _get_device() -> str:
     """Get the best available torch device."""
     return str(select_device())
@@ -47,16 +53,18 @@ def _compute_metric_matrix_torch(predictions: np.ndarray, match_metric: str) -> 
 
     if match_metric == "IOU":
         union = areas[:, None] + areas[None, :] - inter
-        matrix = torch.where(union > 0, inter / union, torch.zeros_like(inter))
+        matrix = torch.where(union > 0, inter / union, 0.0)
     else:  # IOS
         smaller = torch.minimum(areas[:, None], areas[None, :])
-        matrix = torch.where(smaller > 0, inter / smaller, torch.zeros_like(inter))
+        matrix = torch.where(smaller > 0, inter / smaller, 0.0)
 
-    return matrix.cpu().numpy().astype(np.float32)
+    return matrix.cpu().numpy()
 
 
 def _prepare_matrix_torch(predictions: np.ndarray, match_metric: str) -> tuple[np.ndarray, np.ndarray]:
-    """Compute metric matrix on GPU and sort indices. Shared prep for all functions."""
+    """Compute metric matrix on CPU below crossover and GPU above, plus tiebreak order."""
+    if len(predictions) < _GPU_MATRIX_MIN_BOXES:
+        return _prepare_matrix(predictions, match_metric)
     matrix = _compute_metric_matrix_torch(predictions, match_metric)
     boxes = predictions[:, :4]
     scores = predictions[:, 4]
@@ -82,8 +90,7 @@ def nms_torchvision(
         return nms_match_all(predictions)
 
     if match_metric == "IOU":
-        # Use torchvision's native CUDA NMS kernel
-        device = _get_device()
+        device = "cpu" if len(predictions) < _GPU_MATRIX_MIN_BOXES else _get_device()
         boxes = torch.tensor(predictions[:, :4], dtype=torch.float32, device=device)
         scores = torch.tensor(predictions[:, 4], dtype=torch.float32, device=device)
         keep = torchvision.ops.nms(boxes, scores, match_threshold)

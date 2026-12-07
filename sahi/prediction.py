@@ -115,7 +115,7 @@ class ObjectPrediction(ObjectAnnotation):
         if self.mask:
             shifted_mask = self.mask.get_shifted_mask()
             return ObjectPrediction(
-                bbox=self.bbox.get_shifted_box().to_xyxy(),
+                bbox=None,
                 category_id=self.category.id,
                 score=self.score.value,
                 segmentation=shifted_mask.segmentation,
@@ -125,7 +125,7 @@ class ObjectPrediction(ObjectAnnotation):
             )
         else:
             return ObjectPrediction(
-                bbox=self.bbox.get_shifted_box().to_xyxy(),
+                bbox=self.bbox.to_shifted_xyxy(),
                 category_id=self.category.id,
                 score=self.score.value,
                 segmentation=None,

@@ -7,6 +7,8 @@ Usage:
     set_postprocess_backend("auto")    # auto-detect best available
 """
 
+import sys
+
 from sahi.utils.import_utils import is_available
 
 VALID_BACKENDS = ("auto", "numpy", "numba", "torchvision")
@@ -36,6 +38,9 @@ def set_postprocess_backend(name: str) -> None:
         _dispatch_cache.clear()
     except ImportError:
         pass
+    tv_backend = sys.modules.get("sahi.postprocess._torchvision_backend")
+    if tv_backend is not None:
+        tv_backend._get_device.cache_clear()
 
 
 def get_postprocess_backend() -> str:

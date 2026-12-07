@@ -1,6 +1,7 @@
 """Tests for TorchVision detection model integration."""
 
 import numpy as np
+import pytest
 import torchvision
 from torchvision.models.detection.faster_rcnn import RoIHeads
 from torchvision.models.detection.ssd import SSDHead
@@ -241,7 +242,8 @@ class TestTorchVisionDetectionModel:
             object_prediction_list[0].bbox.to_xywh(), [320.74, 319.55, 59.17, 46.51], decimal=1
         )
 
-    def test_get_sliced_prediction_torchvision(self) -> None:
+    @pytest.mark.parametrize("batch_size", [1, 4])
+    def test_get_sliced_prediction_torchvision(self, batch_size: int) -> None:
         """Test sliced prediction with TorchVision model."""
         # init model
         torchvision_detection_model = TorchVisionDetectionModel(
@@ -273,6 +275,7 @@ class TestTorchVisionDetectionModel:
         prediction_result = get_sliced_prediction(
             image=image_path,
             detection_model=torchvision_detection_model,
+            batch_size=batch_size,
             slice_height=slice_height,
             slice_width=slice_width,
             overlap_height_ratio=overlap_height_ratio,
@@ -315,3 +318,35 @@ def test_convert_original_predictions_keeps_every_image() -> None:
     assert len(per_image) == 2
     assert list(per_image[0][0].bbox.shift_amount) == [0, 0]
     assert list(per_image[1][0].bbox.shift_amount) == [100, 50]
+
+
+def test_sliced_prediction_preserves_custom_inference() -> None:
+    """Dispatch every tile through a subclass's custom single-image predictor."""
+    import torch
+
+    class TileDetector(TorchVisionDetectionModel):
+        """Predict tile coordinates through the single-image extension point."""
+
+        def perform_inference(self, image: np.ndarray, image_size: int | None = None) -> None:
+            """Emit one known local box per tile."""
+            assert image.flags.c_contiguous
+            self._original_predictions = [
+                {
+                    "boxes": torch.tensor([[1, 1, 3, 3]]),
+                    "scores": torch.tensor([1.0]),
+                    "labels": torch.tensor([1]),
+                }
+            ]
+
+    model = TileDetector(load_at_init=False, device="cpu", category_mapping={"1": "object"})
+    result = get_sliced_prediction(
+        np.zeros((16, 32, 3), dtype=np.uint8),
+        model,
+        slice_height=16,
+        slice_width=16,
+        overlap_width_ratio=0,
+        batch_size=2,
+        perform_standard_pred=False,
+        verbose=0,
+    )
+    assert sorted(p.bbox.to_xyxy() for p in result.object_prediction_list) == [[1, 1, 3, 3], [17, 1, 19, 3]]
