@@ -4,11 +4,14 @@ Provides integration with Facebook's Detectron2 framework for object detection
 and instance segmentation.
 """
 
+from typing import Any
+
 import numpy as np
 
 from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
+from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bool_mask, rgb_to_bgr
 
 
@@ -18,7 +21,7 @@ class Detectron2DetectionModel(DetectionModel):
     Wraps Detectron2's DefaultPredictor for detection and instance segmentation.
     """
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize Detectron2 detection model.
 
         Args:
@@ -27,7 +30,7 @@ class Detectron2DetectionModel(DetectionModel):
         """
         existing_packages = getattr(self, "required_packages", None) or []
         self.required_packages = [*list(existing_packages), "torch", "detectron2"]
-        super().__init__(*args, **kwargs)  # type: ignore[misc, arg-type]
+        super().__init__(*args, **kwargs)
 
     def load_model(self) -> None:
         """Load Detectron2 model from configuration."""
@@ -51,7 +54,7 @@ class Detectron2DetectionModel(DetectionModel):
             cfg.MODEL.WEIGHTS = self.model_path
 
         # set model device
-        cfg.MODEL.DEVICE = self.device.type if hasattr(self.device, "type") else str(self.device)  # type: ignore[union-attr]
+        cfg.MODEL.DEVICE = self.device.type if hasattr(self.device, "type") else str(self.device)
         # set input image size
         if self.image_size is not None:
             cfg.INPUT.MIN_SIZE_TEST = self.image_size
@@ -131,10 +134,8 @@ class Detectron2DetectionModel(DetectionModel):
         original_predictions = self._original_predictions
 
         # compatilibty for sahi v0.8.15
-        if shift_amount_list is not None and isinstance(shift_amount_list[0], int):
-            shift_amount_list = [shift_amount_list]  # type: ignore[list-item]
-        if full_shape_list is not None and isinstance(full_shape_list[0], int):
-            full_shape_list = [full_shape_list]  # type: ignore[list-item]
+        shift_amount_list = fix_shift_amount_list(shift_amount_list)
+        full_shape_list = fix_full_shape_list(full_shape_list)
 
         # detectron2 DefaultPredictor supports single image
         shift_amount = shift_amount_list[0] if shift_amount_list else [0, 0]
@@ -166,7 +167,7 @@ class Detectron2DetectionModel(DetectionModel):
                         get_coco_segmentation_from_bool_mask(mask.detach().cpu().numpy()) if mask is not None else None
                     ),
                     category_id=category_id.item(),
-                    category_name=self.category_mapping[str(category_id.item())] if self.category_mapping else "",  # type: ignore[index]
+                    category_name=self.category_mapping[str(category_id.item())] if self.category_mapping else "",
                     shift_amount=shift_amount,
                     score=score.item(),
                     full_shape=full_shape,
@@ -187,7 +188,7 @@ class Detectron2DetectionModel(DetectionModel):
                     bbox=box.tolist(),
                     segmentation=None,
                     category_id=category_id.item(),
-                    category_name=self.category_mapping[str(category_id.item())] if self.category_mapping else "",  # type: ignore[index]
+                    category_name=self.category_mapping[str(category_id.item())] if self.category_mapping else "",
                     shift_amount=shift_amount,
                     score=score.item(),
                     full_shape=full_shape,

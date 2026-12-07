@@ -3,12 +3,14 @@
 import copy
 import json
 import os
+from collections.abc import Iterable
 from multiprocessing import Pool
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import fire
 import matplotlib
+import matplotlib.axes
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -21,8 +23,7 @@ try:
     has_pycocotools = True
 except ImportError:
     has_pycocotools = False
-    COCO = Any  # type: ignore[assignment,misc]
-    COCOeval = Any  # type: ignore[assignment,misc]
+    COCO = COCOeval = cast(Any, None)
 
 try:
     import matplotlib.pyplot as plt
@@ -96,7 +97,7 @@ def _makeplot(rs: np.ndarray, ps: np.ndarray, outDir: str | Path, class_name: st
     return export_path_list
 
 
-def _autolabel(ax: matplotlib.axes.Axes, rects: list[Any], is_percent: bool = True) -> None:
+def _autolabel(ax: matplotlib.axes.Axes, rects: Iterable[Any], is_percent: bool = True) -> None:
     """Attach a text label above each bar in *rects*, displaying its height."""
     for rect in rects:
         height = rect.get_height()
@@ -212,6 +213,7 @@ def _make_gt_area_group_numbers_plot(cocoEval: COCOeval, outDir: str, verbose: i
 
 def _make_gt_area_histogram_plot(cocoEval: COCOeval, outDir: str) -> str:
     n_bins = 100
+    assert cocoEval.cocoGt is not None
     areas = [ann["area"] for ann in cocoEval.cocoGt.anns.values()]
 
     # init figure
@@ -265,7 +267,8 @@ def _analyze_individual_category(
             gt.dataset["annotations"][idx]["ignore"] = 1
             gt.dataset["annotations"][idx]["iscrowd"] = 1
             gt.dataset["annotations"][idx]["category_id"] = catId
-    cocoEval = COCOeval(gt, copy.deepcopy(dt), iou_type)
+    # pycocotools types params and eval loosely, so keep the evaluator untyped here
+    cocoEval: Any = COCOeval(gt, copy.deepcopy(dt), iou_type)
     cocoEval.params.imgIds = imgIds
     cocoEval.params.maxDets = [max_detections]
     cocoEval.params.iouThrs = [0.1]
@@ -290,7 +293,7 @@ def _analyze_individual_category(
             gt.dataset["annotations"][idx]["ignore"] = 1
             gt.dataset["annotations"][idx]["iscrowd"] = 1
             gt.dataset["annotations"][idx]["category_id"] = catId
-    cocoEval = COCOeval(gt, copy.deepcopy(dt), iou_type)
+    cocoEval = cast(Any, COCOeval(gt, copy.deepcopy(dt), iou_type))
     cocoEval.params.imgIds = imgIds
     cocoEval.params.maxDets = [max_detections]
     cocoEval.params.iouThrs = [0.1]
@@ -326,8 +329,7 @@ def _analyse_results(
             raise ValueError("3 integers should be specified as areas, representing 3 area regions")
 
     if out_dir is None:
-        out_dir = Path(res_file).parent
-        out_dir = str(out_dir / "coco_error_analysis")
+        out_dir = str(Path(res_file).parent / "coco_error_analysis")
 
     directory = os.path.dirname(out_dir + "/")
     if not os.path.exists(directory):
@@ -360,7 +362,8 @@ def _analyse_results(
                 print(f"-------------create {res_out_dir}-----------------")
                 os.makedirs(res_directory)
             iou_type = res_type
-            cocoEval = COCOeval(copy.deepcopy(cocoGt), copy.deepcopy(cocoDt), iou_type)
+            # pycocotools types params and eval loosely, so keep the evaluator untyped here
+            cocoEval: Any = COCOeval(copy.deepcopy(cocoGt), copy.deepcopy(cocoDt), iou_type)
             cocoEval.params.imgIds = imgIds
             cocoEval.params.iouThrs = [0.75, 0.5, 0.1]
             cocoEval.params.maxDets = [max_detections]

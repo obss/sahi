@@ -13,12 +13,12 @@ class TestAnnotation:
         from sahi.annotation import BoundingBox
 
         bbox_minmax = [30.0, 30.0, 100.0, 150.0]
-        shift_amount = [50, 40]
+        shift_amount = (50, 40)
 
         bbox = BoundingBox(bbox_minmax)
         expanded_bbox = bbox.get_expanded_box(ratio=0.1)
 
-        bbox = BoundingBox(bbox_minmax, shift_amount=shift_amount)  # type: ignore[arg-type]
+        bbox = BoundingBox(bbox_minmax, shift_amount=shift_amount)
         shifted_bbox = bbox.get_shifted_box()
 
         # compare
@@ -37,19 +37,19 @@ class TestAnnotation:
 
         # Attempt to mutate the box tuple directly
         with pytest.raises(TypeError):
-            bbox.box[0] = 99.0  # type: ignore[index, call-overload]
+            bbox.box[0] = 99.0  # ty: ignore[invalid-assignment]
 
         # Attempt to mutate the shift_amount tuple directly
         with pytest.raises(TypeError):
-            bbox.shift_amount[0] = 99  # type: ignore[index]
+            bbox.shift_amount[0] = 99  # ty: ignore[invalid-assignment]
 
         # Attempt to assign a new value to an attribute
         with pytest.raises(dataclasses.FrozenInstanceError):
-            bbox.box = (1.0, 2.0, 3.0, 4.0)  # type: ignore[misc]
+            bbox.box = (1.0, 2.0, 3.0, 4.0)  # ty: ignore[invalid-assignment]
 
         # Attempt to assign a new value to a property
         with pytest.raises(dataclasses.FrozenInstanceError):
-            bbox.minx = 123.0  # type: ignore[misc]
+            bbox.minx = 123.0  # ty: ignore[invalid-assignment]
 
         # Confirm the values remain unchanged
         assert bbox.box == bbox_tuple
@@ -67,11 +67,11 @@ class TestAnnotation:
 
         # id must be int
         with pytest.raises(TypeError):
-            Category(id="not-an-int", name="car")  # type: ignore[arg-type]
+            Category(id="not-an-int", name="car")  # ty: ignore[invalid-argument-type]
 
         # name must be str
         with pytest.raises(TypeError):
-            Category(id=1, name=123)  # type: ignore[arg-type]
+            Category(id=1, name=123)  # ty: ignore[invalid-argument-type]
 
     def test_category_immutability(self) -> None:
         """Test that Category instances are immutable."""
@@ -83,11 +83,11 @@ class TestAnnotation:
 
         # Attempt to mutate the id directly
         with pytest.raises(dataclasses.FrozenInstanceError):
-            category.id = 10  # type: ignore[misc]
+            category.id = 10  # ty: ignore[invalid-assignment]
 
         # Attempt to mutate the name directly
         with pytest.raises(dataclasses.FrozenInstanceError):
-            category.name = "cat"  # type: ignore[misc]
+            category.name = "cat"  # ty: ignore[invalid-assignment]
 
         # Confirm the values remain unchanged
         assert category.id == 5
@@ -122,7 +122,7 @@ class TestAnnotation:
         full_shape = [image_height, image_width]
 
         object_annotation1 = ObjectAnnotation(
-            bbox=bbox,  # type: ignore[arg-type]
+            bbox=bbox,
             category_id=category_id,
             category_name=category_name,
             shift_amount=shift_amount,
@@ -137,7 +137,7 @@ class TestAnnotation:
         )
 
         object_annotation3 = ObjectAnnotation.from_coco_bbox(
-            bbox=coco_bbox,  # type: ignore[arg-type]
+            bbox=coco_bbox,
             category_id=category_id,
             category_name=category_name,
             full_shape=full_shape,
@@ -178,7 +178,7 @@ class TestAnnotation:
         """Boxes reaching past an image edge stay the right way round after clamping."""
         from sahi.annotation import ObjectAnnotation
 
-        annotation = ObjectAnnotation(bbox=bbox, category_id=0, full_shape=[600, 800])  # type: ignore[arg-type]
+        annotation = ObjectAnnotation(bbox=bbox, category_id=0, full_shape=[600, 800])
 
         assert annotation.bbox.to_xyxy() == expected
         assert annotation.bbox.area >= 0
@@ -198,4 +198,5 @@ class TestAnnotation:
         coco_annotation = annotation.to_coco_annotation()
         assert coco_annotation.bbox == [5, 10, 25, 10]
         assert coco_annotation.area == 250
-        np.testing.assert_array_equal(annotation.mask.bool_mask, bool_mask)  # type: ignore[union-attr]
+        assert annotation.mask is not None
+        np.testing.assert_array_equal(annotation.mask.bool_mask, bool_mask)

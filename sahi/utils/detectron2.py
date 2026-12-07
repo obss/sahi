@@ -1,6 +1,7 @@
 """Detectron2 model utilities and constants."""
 
 from pathlib import Path
+from typing import Any
 
 
 class Detectron2TestConstants:
@@ -11,7 +12,7 @@ class Detectron2TestConstants:
     MASKRCNN_MODEL_ZOO_NAME = "COCO-InstanceSegmentation/mask_rcnn_R_50_FPN_3x.yaml"
 
 
-def export_cfg_as_yaml(cfg: object, export_path: str = "config.yaml") -> None:
+def export_cfg_as_yaml(cfg: Any, export_path: str = "config.yaml") -> None:
     """Export Detectron2 config object to YAML format.
 
     Args:
@@ -22,4 +23,4 @@ def export_cfg_as_yaml(cfg: object, export_path: str = "config.yaml") -> None:
     Path(export_path).parent.mkdir(exist_ok=True, parents=True)
 
     with open(export_path, "w") as f:
-        f.write(cfg.dump())  # type: ignore[attr-defined]
+        f.write(cfg.dump())

@@ -13,6 +13,7 @@ from sahi.constants import COCO_CLASSES
 from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
+from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask
 from sahi.utils.torchvision import MODEL_NAME_TO_CONSTRUCTOR
 
@@ -23,11 +24,11 @@ class TorchVisionDetectionModel(DetectionModel):
     Supports various TorchVision detection models like Faster R-CNN, Mask R-CNN, etc.
     """
 
-    def __init__(self, *args: object, **kwargs: object) -> None:
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize TorchVision detection model."""
         existing_packages = getattr(self, "required_packages", None) or []
         self.required_packages = [*list(existing_packages), "torch", "torchvision"]
-        super().__init__(*args, **kwargs)  # type: ignore[misc, arg-type]
+        super().__init__(*args, **kwargs)
 
     def load_model(self) -> None:
         """Load TorchVision model from config and weights."""
@@ -81,8 +82,8 @@ class TorchVisionDetectionModel(DetectionModel):
             **kwargs: Any
                 Additional keyword arguments for model setup.
         """
-        model.eval()  # type: ignore[attr-defined]
-        self.model = model.to(self.device)  # type: ignore[attr-defined]
+        model.eval()
+        self.model = model.to(self.device)
 
         # set category_mapping
 
@@ -127,7 +128,7 @@ class TorchVisionDetectionModel(DetectionModel):
     @property
     def has_mask(self) -> bool:
         """Returns if model output contains segmentation mask."""
-        return hasattr(self.model, "roi_heads") and hasattr(self.model.roi_heads, "mask_predictor")  # type: ignore[attr-defined]
+        return hasattr(self.model, "roi_heads") and hasattr(self.model.roi_heads, "mask_predictor")
 
     @property
     def category_names(self) -> list:
@@ -155,11 +156,9 @@ class TorchVisionDetectionModel(DetectionModel):
         """
         original_predictions = self._original_predictions
 
-        # compatilibty for sahi v0.8.20
-        if shift_amount_list is not None and isinstance(shift_amount_list[0], int):
-            shift_amount_list = [shift_amount_list]  # type: ignore[list-item]
-        if full_shape_list is not None and isinstance(full_shape_list[0], int):
-            full_shape_list = [full_shape_list]  # type: ignore[list-item]
+        # compatilibty for sahi v0.8.15
+        shift_amount_list = fix_shift_amount_list(shift_amount_list)
+        full_shape_list = fix_full_shape_list(full_shape_list)
 
         object_prediction_list_per_image = []
         for image_ind, image_predictions in enumerate(original_predictions):
@@ -197,7 +196,7 @@ class TorchVisionDetectionModel(DetectionModel):
                     bbox=boxes[ind],
                     segmentation=segmentation,
                     category_id=int(category_ids[ind]),
-                    category_name=self.category_mapping[str(int(category_ids[ind]))] if self.category_mapping else "",  # type: ignore[index]
+                    category_name=self.category_mapping[str(int(category_ids[ind]))] if self.category_mapping else "",
                     shift_amount=shift_amount,
                     score=scores[ind],
                     full_shape=full_shape,

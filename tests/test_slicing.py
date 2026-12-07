@@ -1,6 +1,7 @@
 """Tests for image slicing functionality."""
 
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -52,7 +53,7 @@ class TestSlicing:
         assert slice_image_result.coco_images[15].annotations[1].bbox == [17, 186, 48, 152]
         assert isinstance(slice_image_result[0], dict)
         assert slice_image_result[0]["image"].shape == (512, 512, 3)
-        assert slice_image_result[3]["starting_pixel"] == [924, 0]  # type: ignore[call-overload]
+        assert slice_image_result[3]["starting_pixel"] == [924, 0]
         assert isinstance(slice_image_result[0:4], list)
         assert len(slice_image_result[0:4]) == 4
 
@@ -228,12 +229,12 @@ class TestSlicing:
     def test_slice_image_from_path_matches_array_input(self) -> None:
         """Slicing a path gives the same slices, and the same png export suffix, as slicing its array."""
         image_path = "tests/data/coco_utils/terrain1.jpg"
-        kwargs = dict(
+        kwargs: dict[str, Any] = dict(
             slice_height=512, slice_width=512, overlap_height_ratio=0.2, overlap_width_ratio=0.2, verbose=False
         )
 
-        from_path = slice_image(image=image_path, **kwargs)  # type: ignore[arg-type]
-        from_array = slice_image(image=read_image(image_path), **kwargs)  # type: ignore[arg-type]
+        from_path = slice_image(image=image_path, **kwargs)
+        from_array = slice_image(image=read_image(image_path), **kwargs)
 
         assert len(from_path) == len(from_array)
         for path_slice, array_slice in zip(from_path.images, from_array.images):

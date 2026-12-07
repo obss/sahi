@@ -13,6 +13,12 @@ from sahi.utils.torch_utils import empty_cuda_cache, select_device, to_float_ten
 MPS_AVAILABLE = torch.backends.mps.is_available()
 
 
+def _device_type(device: str | torch.device) -> str:
+    """Return the device type, select_device gives a torch.device when torch is installed."""
+    assert isinstance(device, torch.device)
+    return device.type
+
+
 @pytest.fixture
 def keep_cuda_visible_devices() -> Iterator[None]:
     """Restore CUDA_VISIBLE_DEVICES, which select_device sets as a side effect."""
@@ -57,27 +63,27 @@ class TestSelectDevice:
     def test_auto_prefers_cuda(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """CUDA wins over MPS when both are available."""
         patch_availability(monkeypatch, cuda=True, mps=True)
-        assert select_device().type == "cuda"
+        assert _device_type(select_device()) == "cuda"
 
     def test_auto_falls_back_to_mps(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """MPS is picked when CUDA is missing."""
         patch_availability(monkeypatch, cuda=False, mps=True)
-        assert select_device().type == "mps"
+        assert _device_type(select_device()) == "mps"
 
     def test_auto_falls_back_to_cpu(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """CPU is the last resort."""
         patch_availability(monkeypatch, cuda=False, mps=False)
-        assert select_device().type == "cpu"
+        assert _device_type(select_device()) == "cpu"
 
     def test_explicit_cpu(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """An explicit request is never overridden by auto-detection."""
         patch_availability(monkeypatch, cuda=True, mps=True)
-        assert select_device("cpu").type == "cpu"
+        assert _device_type(select_device("cpu")) == "cpu"
 
     def test_explicit_mps_without_mps_falls_back(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Asking for MPS on a machine without it returns CPU rather than raising."""
         patch_availability(monkeypatch, cuda=False, mps=False)
-        assert select_device("mps").type == "cpu"
+        assert _device_type(select_device("mps")) == "cpu"
 
     def test_does_not_use_deprecated_has_mps(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """torch.has_mps warns on every access and is gone in newer torch."""
@@ -95,11 +101,11 @@ class TestMPS:
 
     def test_auto_selects_mps(self) -> None:
         """On a Mac without CUDA, auto-detection lands on MPS."""
-        assert select_device().type == "mps"
+        assert _device_type(select_device()) == "mps"
 
     def test_explicit_mps(self) -> None:
         """An explicit "mps" request is honoured."""
-        assert select_device("mps").type == "mps"
+        assert _device_type(select_device("mps")) == "mps"
 
     def test_tensor_roundtrip_on_mps(self) -> None:
         """Tensors actually run on the selected device."""

@@ -105,7 +105,11 @@ class CocoAnnotation:
 
     @classmethod
     def from_coco_bbox(
-        cls: type[_TCocoAnnotation], bbox: list[int], category_id: int, category_name: str, iscrowd: int = 0
+        cls: type[_TCocoAnnotation],
+        bbox: list[float] | list[int],
+        category_id: int,
+        category_name: str,
+        iscrowd: int = 0,
     ) -> _TCocoAnnotation:
         """Create CocoAnnotation object using coco bbox.
 
@@ -190,8 +194,8 @@ class CocoAnnotation:
             category_name=category_name,
             iscrowd=iscrowd,
         )
-        coco_annotation._segmentation = shapely_annotation.to_coco_segmentation()  # type: ignore[attr-defined, assignment]
-        coco_annotation._shapely_annotation = shapely_annotation  # type: ignore[attr-defined]
+        coco_annotation._segmentation = shapely_annotation.to_coco_segmentation()
+        coco_annotation._shapely_annotation = shapely_annotation
         return coco_annotation
 
     def __init__(
@@ -199,7 +203,7 @@ class CocoAnnotation:
         category_id: int,
         category_name: str | None = None,
         segmentation: list[list[float]] | list[list[int]] | None = None,
-        bbox: list[int] | None = None,
+        bbox: list[float] | list[int] | None = None,
         image_id: int | None = None,
         iscrowd: int = 0,
     ) -> None:
@@ -338,7 +342,7 @@ class CocoPrediction(CocoAnnotation):
     """Class for handling predictions in coco format."""
 
     @classmethod
-    def from_coco_segmentation(  # type: ignore[override]
+    def from_coco_segmentation(  # ty: ignore[incompatible-method-override]
         cls: type[_TCocoPrediction],
         segmentation: list[list[float]] | list[list[int]],
         category_id: int,
@@ -372,9 +376,9 @@ class CocoPrediction(CocoAnnotation):
         )
 
     @classmethod
-    def from_coco_bbox(  # type: ignore[override]
+    def from_coco_bbox(  # ty: ignore[incompatible-method-override]
         cls: type[_TCocoPrediction],
-        bbox: list[int],
+        bbox: list[float] | list[int],
         category_id: int,
         category_name: str,
         score: float,
@@ -406,7 +410,7 @@ class CocoPrediction(CocoAnnotation):
         )
 
     @classmethod
-    def from_coco_annotation_dict(  # type: ignore[override]
+    def from_coco_annotation_dict(  # ty: ignore[incompatible-method-override]
         cls: type[_TCocoPrediction],
         category_name: str,
         annotation_dict: dict,
@@ -446,7 +450,7 @@ class CocoPrediction(CocoAnnotation):
     def __init__(
         self,
         segmentation: list[list[float]] | list[list[int]] | None = None,
-        bbox: list[int] | None = None,
+        bbox: list[float] | list[int] | None = None,
         category_id: int = 0,
         category_name: str = "",
         image_id: int | None = None,
@@ -518,7 +522,7 @@ class CocoVidAnnotation(CocoAnnotation):
         self,
         category_id: int,
         category_name: str,
-        bbox: list[int],
+        bbox: list[float] | list[int],
         image_id: int | None = None,
         instance_id: int | None = None,
         iscrowd: int = 0,
@@ -661,6 +665,8 @@ class CocoVidImage(CocoImage):
     https://github.com/open-mmlab/mmtracking/blob/master/docs/tutorials/customize_dataset.md#the-cocovid-annotation-file
     """
 
+    annotations: list[CocoVidAnnotation]  # ty: ignore[incompatible-attribute-override]
+
     def __init__(
         self,
         file_name: str,
@@ -712,7 +718,7 @@ class CocoVidImage(CocoImage):
             frame_id=frame_id,
         )
 
-    def add_annotation(self, annotation: CocoVidAnnotation) -> None:  # type: ignore[override]
+    def add_annotation(self, annotation: CocoVidAnnotation) -> None:  # ty: ignore[incompatible-method-override]
         """Add annotation to this CocoImage instance.
 
         Args:
@@ -1356,12 +1362,8 @@ class Coco:
             )
             train_coco = result["train_coco"]
             val_coco = result["val_coco"]
-        elif split_mode == "TRAIN":
-            train_coco = self
-            val_coco = None
-        elif split_mode == "VAL":
-            train_coco = None
-            val_coco = self
+        else:
+            train_coco = val_coco = self
 
         # create train val image dirs
         train_dir: Path | str = ""
@@ -1527,7 +1529,7 @@ class Coco:
                     bbox = ShapelyAnnotation.to_xywh(shapely_ann._shapely_annotation)
                     coco_ann_from_shapely = CocoAnnotation(
                         segmentation=shapely_ann.segmentation if coco_ann.segmentation else None,
-                        bbox=[int(x) for x in bbox],  # type: ignore[list-item]
+                        bbox=[int(x) for x in bbox],
                         category_id=coco_ann.category_id,
                         category_name=coco_ann.category_name,
                         image_id=coco_ann.image_id,
@@ -2184,7 +2186,7 @@ class CocoVid:
             category: CocoCategory
         """
         if not isinstance(category, CocoCategory):
-            raise TypeError("category must be a CocoCategory instance")  # type: ignore
+            raise TypeError("category must be a CocoCategory instance")
         self.categories.append(category)
 
     @property
@@ -2210,7 +2212,7 @@ class CocoVid:
             video: CocoVideo
         """
         if not isinstance(video, CocoVideo):
-            raise TypeError("video must be a CocoVideo instance")  # type: ignore
+            raise TypeError("video must be a CocoVideo instance")
         self.videos.append(video)
 
     @property
@@ -2239,11 +2241,11 @@ class CocoVid:
                 coco_dict["images"].append(cocovid_image.json)
 
                 for cocovid_annotation in cocovid_image.annotations:
-                    if cocovid_annotation.instance_id is not None:  # type: ignore[attr-defined]
-                        instance_id_set.add(cocovid_annotation.instance_id)  # type: ignore[attr-defined]
-                        cocovid_annotation.instance_id += global_instance_id  # type: ignore[attr-defined]
+                    if cocovid_annotation.instance_id is not None:
+                        instance_id_set.add(cocovid_annotation.instance_id)
+                        cocovid_annotation.instance_id += global_instance_id
 
-                    cocovid_annotation.id = annotation_id  # type: ignore[attr-defined]
+                    cocovid_annotation.id = annotation_id
                     cocovid_annotation.image_id = cocovid_image.id
                     coco_dict["annotations"].append(cocovid_annotation.json)
 
@@ -2276,7 +2278,7 @@ def remove_invalid_coco_results(
     elif isinstance(result_list_or_path, list):
         result_list = result_list_or_path
     else:
-        raise TypeError('incorrect type for "result_list_or_path"')  # type: ignore
+        raise TypeError('incorrect type for "result_list_or_path"')
 
     # prepare image info from coco dataset
     if dataset_dict_or_path is not None:
@@ -2285,7 +2287,7 @@ def remove_invalid_coco_results(
         elif isinstance(dataset_dict_or_path, dict):
             dataset_dict = dataset_dict_or_path
         else:
-            raise TypeError('incorrect type for "dataset_dict"')  # type: ignore
+            raise TypeError('incorrect type for "dataset_dict"')
         image_id_to_height: dict[Any, Any] = {}
         image_id_to_width: dict[Any, Any] = {}
         for coco_image in dataset_dict["images"]:

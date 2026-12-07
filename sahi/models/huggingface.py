@@ -41,7 +41,7 @@ class HuggingfaceDetectionModel(DetectionModel):
     ) -> None:
         """Initialize HuggingFace detection model."""
         self._processor = processor
-        self._original_shapes: list[tuple[int, ...]] = []
+        self._original_shapes = []
         self._token = token
         self.text_prompt = text_prompt
         self.text_labels = text_labels
@@ -74,14 +74,15 @@ class HuggingfaceDetectionModel(DetectionModel):
     def image_shapes(self) -> list:
         """Return original image shapes."""
         # TODO: remove this property in a future release; use _original_shapes directly
-        return self._original_shapes
+        return self._original_shapes or []
 
     @property
     def num_categories(self) -> int:
         """Returns number of categories."""
         if self._is_zero_shot_model:
+            assert self.category_mapping is not None
             return len(self.category_mapping)
-        return self.model.config.num_labels  # type: ignore[attr-defined]
+        return self.model.config.num_labels
 
     def load_model(self) -> None:
         """Load model from HuggingFace."""
@@ -124,13 +125,13 @@ class HuggingfaceDetectionModel(DetectionModel):
                 "Given 'model' is not an ObjectDetectionModel or 'processor' is not a valid ImageProcessor."
             )
         self.model = model
-        self.model.to(self.device)  # type: ignore[attr-defined]
+        self.model.to(self.device)
         self._processor = processor
         if self._is_zero_shot_model:
             self.category_mapping = {i: name for i, name in enumerate(self.text_labels or [])}
             self._category_name_to_id = {name: i for i, name in self.category_mapping.items()}
         else:
-            self.category_mapping = self.model.config.id2label  # type: ignore[attr-defined]
+            self.category_mapping = self.model.config.id2label
 
     def perform_inference(self, image: list | np.ndarray) -> None:
         """Prediction is performed using self.model and the prediction result is set to self._original_predictions.
@@ -219,6 +220,7 @@ class HuggingfaceDetectionModel(DetectionModel):
     def _get_zero_shot_category_id(self, category_name: str) -> int:
         """Return a stable category id for a zero-shot label, assigning a new one for unseen phrases."""
         if category_name not in self._category_name_to_id:
+            assert self.category_mapping is not None
             new_id = len(self.category_mapping)
             self._category_name_to_id[category_name] = new_id
             self.category_mapping[new_id] = category_name
@@ -316,7 +318,7 @@ class HuggingfaceDetectionModel(DetectionModel):
                     bbox=bbox,
                     segmentation=None,
                     category_id=category_id,
-                    category_name=self.category_mapping[category_id] if self.category_mapping else "",  # type: ignore[index]
+                    category_name=self.category_mapping[category_id] if self.category_mapping else "",
                     shift_amount=shift_amount,
                     score=scores[ind].item(),
                     full_shape=full_shape,
