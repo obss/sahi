@@ -1,94 +1,134 @@
 <div align="center">
-<img width="90" alt="SAHI logo" src="https://raw.githubusercontent.com/obss/sahi/main/docs/images/sahi-logo.svg">
-<h1>
-  SAHI: Slicing Aided Hyper Inference
-</h1>
 
-<h4>
-  A lightweight vision library for performing large scale object detection & instance segmentation
-</h4>
+<img width="110" alt="SAHI logo" src="https://raw.githubusercontent.com/obss/sahi/main/docs/images/sahi-logo.svg">
 
-<h4>
-    <img width="700" alt="teaser" src="https://raw.githubusercontent.com/obss/sahi/main/resources/sahi-sliced-inference-overview.avif">
-</h4>
+<h1>SAHI: Slicing Aided Hyper Inference</h1>
 
-<!-- Downloads & Version -->
-<div>
-  <a href="https://pepy.tech/project/sahi"><img src="https://pepy.tech/badge/sahi" alt="Total Downloads"></a>
-  <a href="https://pepy.tech/project/sahi"><img src="https://pepy.tech/badge/sahi/month" alt="Monthly Downloads"></a>
-  <a href="https://badge.fury.io/py/sahi"><img src="https://badge.fury.io/py/sahi.svg" alt="PyPI Version"></a>
-  <a href="https://anaconda.org/conda-forge/sahi"><img src="https://anaconda.org/conda-forge/sahi/badges/version.svg" alt="Conda Version"></a>
+<p><b>Find the small objects your detector misses.</b><br>
+A lightweight vision library for large scale object detection and instance segmentation,<br>
+with one API for Ultralytics, HuggingFace, Roboflow, MMDetection, TorchVision and more.</p>
+
+<p>
+  <a href="https://pypi.org/project/sahi"><img src="https://img.shields.io/pypi/v/sahi?logo=pypi&logoColor=white&label=PyPI" alt="PyPI Version"></a>
+  <a href="https://anaconda.org/conda-forge/sahi"><img src="https://img.shields.io/conda/vn/conda-forge/sahi?logo=anaconda&logoColor=white&label=conda-forge" alt="Conda Version"></a>
+  <a href="https://pypi.org/project/sahi"><img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python Versions"></a>
+  <a href="https://pepy.tech/project/sahi"><img src="https://static.pepy.tech/badge/sahi" alt="Total Downloads"></a>
   <a href="https://github.com/obss/sahi/blob/main/LICENSE"><img src="https://img.shields.io/pypi/l/sahi" alt="License"></a>
-</div>
-
-<!-- CI & Quality -->
-<div>
-  <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://github.com/obss/sahi/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://security.snyk.io/package/pip/sahi"><img src="https://img.shields.io/badge/Snyk_security-monitored-8A2BE2" alt="Known Vulnerabilities"></a>
-  <a href="https://www.codefactor.io/repository/github/onuralpszr/sahi"><img src="https://www.codefactor.io/repository/github/onuralpszr/sahi/badge" alt="CodeFactor"></a>
-  <a href="https://ieeexplore.ieee.org/document/9897990"><img src="https://img.shields.io/badge/DOI-10.1109%2FICIP46576.2022.9897990-orange.svg" alt="DOI"></a>
-</div>
-
-<!-- AI & Docs -->
-<div>
-  <a href="https://context7.com/obss/sahi"><img src="https://img.shields.io/badge/Context7%20MCP-Indexed-blue" alt="Context7 MCP"></a>
-  <a href="https://context7.com/obss/sahi/llms.txt"><img src="https://img.shields.io/badge/llms.txt-✓-brightgreen" alt="llms.txt"></a>
-  <a href="https://deepwiki.com/obss/sahi"><img src="https://img.shields.io/badge/DeepWiki-obss%2Fsahi-blue.svg?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAyCAYAAAAnWDnqAAAAAXNSR0IArs4c6QAAA05JREFUaEPtmUtyEzEQhtWTQyQLHNak2AB7ZnyXZMEjXMGeK/AIi+QuHrMnbChYY7MIh8g01fJoopFb0uhhEqqcbWTp06/uv1saEDv4O3n3dV60RfP947Mm9/SQc0ICFQgzfc4CYZoTPAswgSJCCUJUnAAoRHOAUOcATwbmVLWdGoH//PB8mnKqScAhsD0kYP3j/Yt5LPQe2KvcXmGvRHcDnpxfL2zOYJ1mFwrryWTz0advv1Ut4CJgf5uhDuDj5eUcAUoahrdY/56ebRWeraTjMt/00Sh3UDtjgHtQNHwcRGOC98BJEAEymycmYcWwOprTgcB6VZ5JK5TAJ+fXGLBm3FDAmn6oPPjR4rKCAoJCal2eAiQp2x0vxTPB3ALO2CRkwmDy5WohzBDwSEFKRwPbknEggCPB/imwrycgxX2NzoMCHhPkDwqYMr9tRcP5qNrMZHkVnOjRMWwLCcr8ohBVb1OMjxLwGCvjTikrsBOiA6fNyCrm8V1rP93iVPpwaE+gO0SsWmPiXB+jikdf6SizrT5qKasx5j8ABbHpFTx+vFXp9EnYQmLx02h1QTTrl6eDqxLnGjporxl3NL3agEvXdT0WmEost648sQOYAeJS9Q7bfUVoMGnjo4AZdUMQku50McDcMWcBPvr0SzbTAFDfvJqwLzgxwATnCgnp4wDl6Aa+Ax283gghmj+vj7feE2KBBRMW3FzOpLOADl0Isb5587h/U4gGvkt5v60Z1VLG8BhYjbzRwyQZemwAd6cCR5/XFWLYZRIMpX39AR0tjaGGiGzLVyhse5C9RKC6ai42ppWPKiBagOvaYk8lO7DajerabOZP46Lby5wKjw1HCRx7p9sVMOWGzb/vA1hwiWc6jm3MvQDTogQkiqIhJV0nBQBTU+3okKCFDy9WwferkHjtxib7t3xIUQtHxnIwtx4mpg26/HfwVNVDb4oI9RHmx5WGelRVlrtiw43zboCLaxv46AZeB3IlTkwouebTr1y2NjSpHz68WNFjHvupy3q8TFn3Hos2IAk4Ju5dCo8B3wP7VPr/FGaKiG+T+v+TQqIrOqMTL1VdWV1DdmcbO8KXBz6esmYWYKPwDL5b5FA1a0hwapHiom0r/cKaoqr+27/XcrS5UwSMbQAAAABJRU5ErkJggg==" alt="DeepWiki"></a>
+  <a href="https://ieeexplore.ieee.org/document/9897990"><img src="https://img.shields.io/badge/ICIP_2022-Paper-orange?logo=ieee&logoColor=white" alt="ICIP 2022 Paper"></a>
+  <a href="https://scholar.google.com/scholar?cites=14065474760484865747"><img src="https://img.shields.io/badge/Citations-1200%2B-blue?logo=googlescholar&logoColor=white" alt="Citations"></a>
+  <a href="https://github.com/obss/sahi/stargazers"><img src="https://img.shields.io/github/stars/obss/sahi?style=flat&logo=github" alt="GitHub Stars"></a>
   <a href="https://huggingface.co/spaces/fcakyon/sahi-yolox"><img src="https://raw.githubusercontent.com/obss/sahi/main/resources/hf_spaces_badge.svg" alt="HuggingFace Spaces"></a>
-</div>
+  <br>
+  <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a>
+  <a href="https://github.com/obss/sahi/actions/workflows/publish_docs.yml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/publish_docs.yml?branch=main&label=docs&logo=materialformkdocs&logoColor=white" alt="Docs"></a>
+  <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
+  <a href="https://github.com/astral-sh/ty"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json" alt="ty"></a>
+  <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></a>
+  <a href="https://github.com/j178/prek"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/j178/prek/master/docs/assets/badge-v0.json" alt="prek"></a>
+  <a href="https://security.snyk.io/package/pip/sahi"><img src="https://img.shields.io/badge/Snyk-monitored-8A2BE2" alt="Known Vulnerabilities"></a>
+  <a href="https://www.codefactor.io/repository/github/onuralpszr/sahi"><img src="https://www.codefactor.io/repository/github/onuralpszr/sahi/badge" alt="CodeFactor"></a>
+  <a href="https://deepwiki.com/obss/sahi"><img src="https://img.shields.io/badge/DeepWiki-Ask_AI-1f6feb" alt="Ask DeepWiki"></a>
+</p>
 
-</div>
-
-## <div align="center">Overview</div>
-
-SAHI helps developers overcome real-world challenges in object detection by
-enabling **sliced inference** for detecting small objects in large images. It
-supports various popular detection models and provides easy-to-use APIs.
-
-<div align="center">
+<p>
+  <a href="https://obss.github.io/sahi/"><b>Documentation</b></a> ·
+  <a href="#-quick-start"><b>Quick Start</b></a> ·
+  <a href="docs/cli.md"><b>CLI</b></a> ·
+  <a href="#-supported-frameworks"><b>Frameworks</b></a> ·
+  <a href="https://ieeexplore.ieee.org/document/9897990"><b>Paper</b></a> ·
+  <a href="https://github.com/obss/sahi/discussions"><b>Discussions</b></a>
+</p>
 
 🌐 [English](README.md) | 🇨🇳 [简体中文](docs/zh/README.md) | 🇹🇷 [Türkçe](docs/tr/README.md)
 
+<img width="760" alt="SAHI sliced inference overview" src="https://raw.githubusercontent.com/obss/sahi/main/resources/sahi-sliced-inference-overview.avif">
+
 </div>
 
-| Command                                                                                               | Description                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [predict](https://github.com/obss/sahi/blob/main/docs/cli.md#predict-command-usage)                   | Perform sliced/standard video/image prediction using any [ultralytics](https://github.com/ultralytics/ultralytics) / [mmdet](https://github.com/open-mmlab/mmdetection) / [huggingface](https://huggingface.co/models?pipeline_tag=object-detection&sort=downloads) / [torchvision](https://pytorch.org/vision/stable/models.html#object-detection) model, see [CLI guide](docs/cli.md#predict-command-usage) |
-| [predict-fiftyone](https://github.com/obss/sahi/blob/main/docs/cli.md#predict-fiftyone-command-usage) | Perform sliced/standard prediction using any supported model and explore results in [fiftyone app](https://github.com/voxel51/fiftyone), [learn more](docs/fiftyone.md)                                                                                                                                                                                                                                       |
-| [coco slice](https://github.com/obss/sahi/blob/main/docs/cli.md#coco-slice-command-usage)             | Automatically slice COCO annotation and image files, see [slicing utilities](docs/slicing.md)                                                                                                                                                                                                                                                                                                                 |
-| [coco fiftyone](https://github.com/obss/sahi/blob/main/docs/cli.md#coco-fiftyone-command-usage)       | Explore multiple prediction results on your COCO dataset with [fiftyone ui](https://github.com/voxel51/fiftyone) ordered by number of misdetections                                                                                                                                                                                                                                                           |
-| [coco evaluate](https://github.com/obss/sahi/blob/main/docs/cli.md#coco-evaluate-command-usage)       | Evaluate classwise COCO AP and AR for given predictions and ground truth, check [COCO utilities](docs/coco.md)                                                                                                                                                                                                                                                                                                |
-| [coco analyse](https://github.com/obss/sahi/blob/main/docs/cli.md#coco-analyse-command-usage)         | Calculate and export many error analysis plots, see the [complete guide](docs/index.md)                                                                                                                                                                                                                                                                                                                       |
-| [coco yolo](https://github.com/obss/sahi/blob/main/docs/cli.md#coco-yolo-command-usage)               | Automatically convert any COCO dataset to [ultralytics](https://github.com/ultralytics/ultralytics) format                                                                                                                                                                                                                                                                                                    |
+## ✨ Why SAHI?
 
-### Approved by the Community
+Object detectors are trained on images a few hundred pixels wide. Feed them a drone shot, a satellite tile or
+a 4K camera frame and small objects shrink to a handful of pixels and vanish. SAHI fixes that **without
+retraining**: it cuts the image into overlapping slices, runs your model on each one, and merges the results
+back into clean full image predictions.
 
-[📜 List of publications that cite SAHI (currently 600+)](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>🔍 Small object detection</h4>
+      Sliced inference finds objects that full image inference misses, with automatic slice sizes and smart
+      merging (GREEDYNMM, NMM, NMS, LSNMS) across slice borders.
+    </td>
+    <td width="50%" valign="top">
+      <h4>🧩 One API, many frameworks</h4>
+      Swap between YOLO26, RT-DETR, RF-DETR, GroundingDINO, MMDetection, Detectron2, TorchVision and more by
+      changing a single <code>model_type</code> argument.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>📊 COCO toolkit</h4>
+      Slice, merge, split, filter and convert datasets, evaluate classwise AP and AR, and export error
+      analysis plots in one command.
+    </td>
+    <td width="50%" valign="top">
+      <h4>⚡ Built for production</h4>
+      Batched slice inference, GPU accelerated postprocessing backends, video support, FiftyOne
+      integration and a fully typed codebase.
+    </td>
+  </tr>
+</table>
 
-[🏆 List of competition winners that used SAHI](https://github.com/obss/sahi/discussions/688)
+## 🚀 Quick Start
 
-### Approved by AI Tools
-
-SAHI's documentation is
-[indexed in Context7 MCP](https://context7.com/obss/sahi), providing AI coding
-assistants with up-to-date, version-specific code examples and API references.
-We also provide an [llms.txt](https://context7.com/obss/sahi/llms.txt) file
-following the emerging standard for AI-readable documentation. To integrate SAHI
-docs with your AI development workflow, check out the
-[Context7 MCP installation guide](https://github.com/upstash/context7#%EF%B8%8F-installation).
-
-## <div align="center">Installation</div>
-
-### Basic Installation
+### Install
 
 ```bash
 pip install sahi
 ```
 
-<details closed>
-<summary>
-<big><b>Detailed Installation (Click to open)</b></big>
-</summary>
+Add your detection framework, for example with an extra:
+
+```bash
+pip install "sahi[ultralytics]"   # or transformers, roboflow, torchvision, all
+```
+
+### Sliced prediction in a few lines
+
+```python
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+
+model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.pt",
+    confidence_threshold=0.3,
+    device="cuda:0",  # or "cpu", "mps"
+)
+
+result = get_sliced_prediction(
+    "demo/demo_data/small-vehicles1.jpeg",
+    model,
+    slice_height=512,
+    slice_width=512,
+    overlap_height_ratio=0.2,
+    overlap_width_ratio=0.2,
+)
+
+result.export_visuals(export_dir="outputs/")
+coco_predictions = result.to_coco_predictions(image_id=1)
+```
+
+### Or straight from the command line
+
+```bash
+sahi predict --model_type ultralytics --model_path yolo26n.pt --source images/ --slice_height 512 --slice_width 512
+```
+
+<details>
+<summary><b>Detailed installation per framework</b></summary>
+
+<br>
 
 - Install your desired version of pytorch and torchvision:
 
@@ -102,32 +142,32 @@ pip install torch==2.13.0 torchvision==0.28.0 --index-url https://download.pytor
 pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorch.org/whl/cu121
 ```
 
-- Install your desired detection framework (ultralytics):
+- Ultralytics:
 
 ```console
 pip install ultralytics>=8.3.161
 ```
 
-- Install your desired detection framework (huggingface):
+- HuggingFace:
 
 ```console
 pip install transformers>=4.49.0 timm
 ```
 
-- Install your desired detection framework (yolov5):
+- YOLOv5:
 
 ```console
 pip install yolov5==7.0.14 sahi==0.12.1
 ```
 
-- Install your desired detection framework (mmdet):
+- MMDetection:
 
 ```console
 pip install mim
 mim install mmdet==3.3.0
 ```
 
-- Install your desired detection framework (roboflow):
+- Roboflow:
 
 ```console
 pip install inference>=0.51.5 rfdetr>=1.6.2
@@ -135,9 +175,74 @@ pip install inference>=0.51.5 rfdetr>=1.6.2
 
 </details>
 
-## <div align="center">Quick Start</div>
+## 🧩 Supported Frameworks
 
-### Learning Resources
+Every framework uses the same `AutoDetectionModel.from_pretrained()` call, only `model_type` changes.
+
+| Framework          | `model_type`               | Notebook                                                                                                                                                                              |
+| ------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| YOLO26 / YOLO11    | `ultralytics`              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)       |
+| YOLO26-SEG         | `ultralytics`              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)       |
+| YOLO26-OBB         | `ultralytics`              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)       |
+| YOLOE              | `yoloe`                    | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics_yoloe.ipynb) |
+| Roboflow / RF-DETR | `roboflow`                 | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_roboflow.ipynb)          |
+| RT-DETR v2         | `huggingface`              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_huggingface.ipynb)       |
+| RT-DETR            | `rtdetr`                   | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_rtdetr.ipynb)            |
+| HuggingFace        | `huggingface`              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_huggingface.ipynb)       |
+| GroundingDINO      | `huggingface`              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_groundingdino.ipynb)     |
+| YOLOv5             | `yolov5`                   | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_yolov5.ipynb)            |
+| MMDetection        | `mmdet`                    | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_mmdetection.ipynb)       |
+| Detectron2         | `detectron2`               | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_detectron2.ipynb)        |
+| TorchVision        | `torchvision`              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_torchvision.ipynb)       |
+| YOLOX              | Demo                       | [![HuggingFace Spaces](https://raw.githubusercontent.com/obss/sahi/main/resources/hf_spaces_badge.svg)](https://huggingface.co/spaces/fcakyon/sahi-yolox)                             |
+
+Also available: `yolo-world`, `libreyolo` and `huggingface_segmentation`. See the [models guide](docs/guides/models.md).
+
+## 🎬 See It in Action
+
+<table>
+  <tr>
+    <th>Sliced prediction</th>
+    <th>Error analysis</th>
+    <th>Interactive inspection</th>
+  </tr>
+  <tr>
+    <td><img width="300" alt="sahi predict" src="https://user-images.githubusercontent.com/34196005/149310540-e32f504c-6c9e-4691-8afd-59f3a1a457f0.gif"></td>
+    <td><img width="300" alt="sahi analyse" src="https://user-images.githubusercontent.com/34196005/149537858-22b2e274-04e8-4e10-8139-6bdcea32feab.gif"></td>
+    <td><img width="300" alt="sahi fiftyone" src="https://user-images.githubusercontent.com/34196005/149321540-e6ddd5f3-36dc-4267-8574-a985dd0c6578.gif"></td>
+  </tr>
+  <tr>
+    <td>Framework agnostic sliced or standard prediction on images and <a href="https://github.com/obss/sahi/discussions/626">videos</a>. See the <a href="docs/predict.md">prediction API</a>.</td>
+    <td>Classwise COCO metrics and <a href="https://github.com/obss/sahi/discussions/622">error analysis plots</a> by object size and error type.</td>
+    <td>Explore and sort predictions by false positives with the <a href="docs/fiftyone.md">FiftyOne integration</a>.</td>
+  </tr>
+</table>
+
+<div align="center">
+  <a href="https://huggingface.co/spaces/fcakyon/sahi-yolox"><img width="600" src="https://user-images.githubusercontent.com/34196005/144092739-c1d9bade-a128-4346-947f-424ce00e5c4f.gif" alt="sahi-yolox demo"></a>
+</div>
+
+## 🛠️ Command Line Tools
+
+| Command                                                      | What it does                                                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| [`sahi predict`](docs/cli.md#predict-command-usage)          | Sliced or standard prediction on images and videos with any supported model                      |
+| [`sahi predict-fiftyone`](docs/cli.md#predict-fiftyone-command-usage) | Predict and explore the results in the [FiftyOne app](https://github.com/voxel51/fiftyone) |
+| [`sahi coco slice`](docs/cli.md#coco-slice-command-usage)    | Slice COCO images and annotations, see [slicing utilities](docs/slicing.md)                      |
+| [`sahi coco fiftyone`](docs/cli.md#coco-fiftyone-command-usage) | Compare several prediction results on a COCO dataset, ordered by misdetections               |
+| [`sahi coco evaluate`](docs/cli.md#coco-evaluate-command-usage) | Classwise COCO AP and AR, see [COCO utilities](docs/coco.md)                                  |
+| [`sahi coco analyse`](docs/cli.md#coco-analyse-command-usage) | Export error analysis plots                                                                     |
+| [`sahi coco yolo`](docs/cli.md#coco-yolo-command-usage)      | Convert a COCO dataset to [Ultralytics](https://github.com/ultralytics/ultralytics) YOLO format |
+
+Need more control? The [COCO utilities guide](docs/coco.md) covers YOLO conversion, slicing, subsampling,
+filtering, merging and splitting, and the [slicing guide](docs/slicing.md) covers every slicing parameter.
+
+## 📚 Learning Resources
+
+<details>
+<summary><b>Tutorials, papers, articles and notebooks</b></summary>
+
+<br>
 
 | Resource                                                                                                                                            | Type       |
 | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
@@ -158,62 +263,19 @@ pip install inference>=0.51.5 rfdetr>=1.6.2
 | [Slicing Operation Notebook](demo/slicing.ipynb)                                                                                                    | Notebook   |
 | [Complete Documentation](docs/index.md)                                                                                                             | Docs       |
 
-### Notebooks & Demos
+</details>
 
-| Framework          | Notebook                                                                                                                                                                              | Demo                                                                                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| YOLO26             | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)       | -                                                                                                                                                         |
-| YOLO26-SEG         | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)       | -                                                                                                                                                         |
-| YOLO26-OBB         | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)       | -                                                                                                                                                         |
-| YOLOE              | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics_yoloe.ipynb) | -                                                                                                                                                         |
-| Roboflow / RF-DETR | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_roboflow.ipynb)          | -                                                                                                                                                         |
-| RT-DETR v2         | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_huggingface.ipynb)       | -                                                                                                                                                         |
-| RT-DETR            | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_rtdetr.ipynb)            | -                                                                                                                                                         |
-| HuggingFace        | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_huggingface.ipynb)       | -                                                                                                                                                         |
-| GroundingDINO      | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_groundingdino.ipynb)     | -                                                                                                                                                         |
-| YOLOv5             | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_yolov5.ipynb)            | -                                                                                                                                                         |
-| MMDetection        | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_mmdetection.ipynb)       | -                                                                                                                                                         |
-| Detectron2         | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_detectron2.ipynb)        | -                                                                                                                                                         |
-| TorchVision        | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_torchvision.ipynb)       | -                                                                                                                                                         |
-| YOLOX              | -                                                                                                                                                                                     | [![HuggingFace Spaces](https://raw.githubusercontent.com/obss/sahi/main/resources/hf_spaces_badge.svg)](https://huggingface.co/spaces/fcakyon/sahi-yolox) |
+## 🏆 Trusted by the Community
 
-<a href="https://huggingface.co/spaces/fcakyon/sahi-yolox"><img width="600" src="https://user-images.githubusercontent.com/34196005/144092739-c1d9bade-a128-4346-947f-424ce00e5c4f.gif" alt="sahi-yolox"></a>
+- 📜 Cited by **1200+ publications**, see the [list on Google Scholar](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
+- 🥇 Used by [competition winners](https://github.com/obss/sahi/discussions/688)
+- 🤖 Ready for AI assistants: the docs are [indexed in Context7 MCP](https://context7.com/obss/sahi), ship an
+  [llms.txt](https://context7.com/obss/sahi/llms.txt) and can be explored on [DeepWiki](https://deepwiki.com/obss/sahi).
+  Add them to your workflow with the [Context7 MCP installation guide](https://github.com/upstash/context7#%EF%B8%8F-installation).
 
-### Framework Agnostic Sliced/Standard Prediction
+## 📖 Citation
 
-<img width="700" alt="sahi-predict" src="https://user-images.githubusercontent.com/34196005/149310540-e32f504c-6c9e-4691-8afd-59f3a1a457f0.gif">
-
-Find detailed info on using `sahi predict` command in the
-[CLI documentation](docs/cli.md#predict-command-usage) and explore the
-[prediction API](docs/predict.md) for advanced usage.
-
-Find detailed info on video inference at
-[video inference tutorial](https://github.com/obss/sahi/discussions/626).
-
-### Error Analysis Plots & Evaluation
-
-<img width="700" alt="sahi-analyse" src="https://user-images.githubusercontent.com/34196005/149537858-22b2e274-04e8-4e10-8139-6bdcea32feab.gif">
-
-Find detailed info at
-[Error Analysis Plots & Evaluation](https://github.com/obss/sahi/discussions/622).
-
-### Interactive Visualization & Inspection
-
-<img width="700" alt="sahi-fiftyone" src="https://user-images.githubusercontent.com/34196005/149321540-e6dd5f3-36dc-4267-8574-a985dd0c6578.gif">
-
-Explore [FiftyOne integration](docs/fiftyone.md) for interactive visualization
-and inspection.
-
-### Other Utilities
-
-Check the [comprehensive COCO utilities guide](docs/coco.md) for YOLO
-conversion, dataset slicing, subsampling, filtering, merging, and splitting
-operations. Learn more about the [slicing utilities](docs/slicing.md) for
-detailed control over image and dataset slicing parameters.
-
-## <div align="center">Citation</div>
-
-If you use this package in your work, please cite as:
+If you use SAHI in your work, please cite:
 
 ```bibtex
 @article{akyon2022sahi,
@@ -225,6 +287,9 @@ If you use this package in your work, please cite as:
   year={2022}
 }
 ```
+
+<details>
+<summary><b>Software citation (Zenodo)</b></summary>
 
 ```bibtex
 @software{obss2021sahi,
@@ -238,13 +303,24 @@ If you use this package in your work, please cite as:
 }
 ```
 
-## <div align="center">Contributing</div>
+</details>
 
-We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md)
-to get started. Thank you 🙏 to all our contributors!
+## 🤝 Contributing
+
+Contributions are welcome! Read the [Contributing Guide](CONTRIBUTING.md) to get started. Thank you 🙏 to
+everyone who has helped build SAHI.
 
 <p align="center">
-    <a href="https://github.com/obss/sahi/graphs/contributors">
-      <img src="https://contrib.rocks/image?repo=obss/sahi" />
-    </a>
+  <a href="https://github.com/obss/sahi/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=obss/sahi" alt="Contributors">
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://star-history.com/#obss/sahi&Date">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=obss/sahi&type=Date&theme=dark">
+      <img width="600" alt="Star History Chart" src="https://api.star-history.com/svg?repos=obss/sahi&type=Date">
+    </picture>
+  </a>
 </p>
