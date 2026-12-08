@@ -52,7 +52,10 @@ def _safe_ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
     return np.divide(
         numerator,
         denominator,
-        out=np.zeros(np.broadcast(numerator, denominator).shape, dtype=np.result_type(numerator, denominator)),
+        out=np.zeros(
+            np.broadcast(numerator, denominator).shape,
+            dtype=np.result_type(numerator, denominator, np.float32),
+        ),
         where=denominator > 0,
     )
 

@@ -4,7 +4,9 @@ Provides integration with Ultralytics YOLO models for object detection,
 instance segmentation, and oriented bounding box detection.
 """
 
-from typing import Any
+from collections.abc import Callable
+from functools import partial
+from typing import TYPE_CHECKING, Any
 
 import cv2
 import numpy as np
@@ -13,7 +15,10 @@ from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
 from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
-from sahi.utils.cv import get_coco_segmentation_from_bool_mask
+from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
+
+if TYPE_CHECKING:
+    from sahi.slicing import SlicedImage
 
 
 class UltralyticsDetectionModel(DetectionModel):
@@ -22,6 +27,8 @@ class UltralyticsDetectionModel(DetectionModel):
     Supports PyTorch (.pt), ONNX (.onnx), OpenVINO (.xml or _openvino_model/),
     NCNN (.param or _ncnn_model/), and TorchScript (.torchscript) models.
     """
+
+    requires_contiguous_input: bool = False
 
     def __init__(self, *args: Any, fuse: bool = False, task: str | None = None, **kwargs: Any) -> None:
         """Initialize the Ultralytics detection model.
@@ -139,22 +146,67 @@ class UltralyticsDetectionModel(DetectionModel):
             images: list[np.ndarray]
                 List of numpy arrays (H, W, C) in RGB order.
         """
+        self._predict([rgb_to_bgr(img) for img in images], [img.shape for img in images])
+
+    def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
+        """Use tensor input only for native YOLO tiles that need no letterbox or channel conversion."""
+        from ultralytics import YOLO
+
+        predictor = getattr(self.model, "predictor", None)
+        if (
+            type(self) is UltralyticsDetectionModel
+            and type(self.model) is YOLO
+            and predictor is not None
+            and self.model.task in ("detect", "segment", "obb")
+            and getattr(predictor.model, "format", None) == "pt"
+            and self.config_path is None
+            and predictor.imgsz == list(tile_shape[:2])
+            and tile_shape == (self.image_size, self.image_size, 3)
+            and tile_shape[0] % max(32, int(predictor.model.stride)) == 0
+            and getattr(predictor.model, "channels", 3) == 3
+            and not any(self.model.overrides.get(key) for key in ("tile", "visualize", "embed"))
+            and all(
+                getattr(callback, "__module__", "").startswith("ultralytics.utils.")
+                for event, callbacks in self.model.callbacks.items()
+                if event.startswith("on_predict")
+                for callback in callbacks
+            )
+        ):
+            from sahi.models._ultralytics_tiles import tile_predictor
+
+            standard = self.model.task_map[self.model.task]["predictor"]
+            prepared = tile_predictor(standard)
+            if type(predictor) in (standard, prepared):
+                return partial(self._predict_tensor_tiles, predictor=prepared)
+        return None
+
+    def _predict_tensor_tiles(self, tiles: list, slices: list["SlicedImage"], *, predictor: type) -> None:
+        """Pass both the CUDA pixels and the original host views to the native task predictor."""
+        from sahi.models._ultralytics_tiles import TileSource
+
+        source = TileSource([tile.image[..., ::-1] for tile in slices], tiles)
+        self._predict(
+            source,
+            [tile.image.shape for tile in slices],
+            predictor=predictor,
+        )
+
+    def _predict(self, images: Any, shapes: list[tuple[int, ...]], *, predictor: type | None = None) -> None:
+        """Run the configured predictor and retain the original HWC shapes."""
         if self.model is None:
             raise ValueError("Model is not loaded, load it by calling .load_model()")
 
-        kwargs = {"verbose": False, "conf": self.confidence_threshold, "device": self.device}
+        kwargs: dict[str, Any] = {"verbose": False, "conf": self.confidence_threshold, "device": self.device}
+        if predictor is not None:
+            kwargs["predictor"] = predictor
         if self.config_path is not None:
             kwargs["cfg"] = self.config_path
 
         if self.image_size is not None:
             kwargs = {"imgsz": self.image_size, **kwargs}
 
-        # YOLO expects BGR -- convert each image and pass the list for native batch inference
-        images_bgr = [img[:, :, ::-1] for img in images]
-        prediction_result = self.model(images_bgr, **kwargs)
-
-        self._original_predictions = self._extract_predictions(prediction_result)
-        self._original_shapes = [img.shape for img in images]
+        self._original_predictions = self._extract_predictions(self.model(images, **kwargs))
+        self._original_shapes = shapes
 
     @property
     def category_names(self) -> list:
@@ -247,38 +299,43 @@ class UltralyticsDetectionModel(DetectionModel):
         full_shape_list_typed: list[list[int | float]] | None = fix_full_shape_list(full_shape_list)
 
         # handle all predictions
-        object_prediction_list_per_image = []
+        has_mask = self.has_mask
+        is_obb = self.is_obb
+        category_mapping = self.category_mapping
+        assert category_mapping is not None
+        object_prediction_list_per_image: list[list[ObjectPrediction]] = []
 
         for image_ind, image_predictions in enumerate(original_predictions):
+            box_tensor = image_predictions[0] if (has_mask or is_obb) else image_predictions.data
+            if hasattr(box_tensor, "shape") and not box_tensor.shape[0]:
+                object_prediction_list_per_image.append([])
+                continue
+
+            boxes = box_tensor.cpu().detach().numpy()
+            masks_or_points = image_predictions[1].cpu().detach().numpy() if (has_mask or is_obb) else None
             shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
             full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
+            max_h, max_w = full_shape if full_shape is not None else (None, None)
             image_shape = self._original_shapes[image_ind]
-            object_prediction_list = []
-
-            # Extract boxes and optional masks/obb
-            if self.has_mask or self.is_obb:
-                boxes = image_predictions[0].cpu().detach().numpy()
-                masks_or_points = image_predictions[1].cpu().detach().numpy()
-            else:
-                boxes = image_predictions.data.cpu().detach().numpy()
-                masks_or_points = None
+            object_prediction_list: list[ObjectPrediction] = []
 
             # Process each prediction
-            for pred_ind, prediction in enumerate(boxes):
-                # Get bbox coordinates
-                bbox = prediction[:4].tolist()
+            for pred_ind, prediction in enumerate(boxes.tolist()):
+                x1, y1, x2, y2 = prediction[:4]
                 score = prediction[4]
                 category_id = int(prediction[5])
-                assert self.category_mapping is not None
-                category_name = self.category_mapping[str(category_id)]
+                category_name = category_mapping[str(category_id)]
 
                 # Fix box coordinates
-                bbox = [max(0, coord) for coord in bbox]
-                if full_shape is not None:
-                    bbox[0] = min(full_shape[1], bbox[0])
-                    bbox[1] = min(full_shape[0], bbox[1])
-                    bbox[2] = min(full_shape[1], bbox[2])
-                    bbox[3] = min(full_shape[0], bbox[3])
+                if max_w is not None and max_h is not None:
+                    bbox = [
+                        min(max_w, max(0, x1)),
+                        min(max_h, max(0, y1)),
+                        min(max_w, max(0, x2)),
+                        min(max_h, max(0, y2)),
+                    ]
+                else:
+                    bbox = [max(0, x1), max(0, y1), max(0, x2), max(0, y2)]
 
                 # Ignore invalid predictions
                 if not (bbox[0] < bbox[2]) or not (bbox[1] < bbox[3]):
@@ -288,7 +345,7 @@ class UltralyticsDetectionModel(DetectionModel):
                 # Get segmentation or OBB points
                 segmentation = None
                 if masks_or_points is not None:
-                    if self.has_mask:
+                    if has_mask:
                         bool_mask = masks_or_points[pred_ind]
                         # The mask is in the letterboxed model input frame, cut the padding off first
                         mask_height, mask_width = bool_mask.shape[:2]

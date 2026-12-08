@@ -4,7 +4,8 @@ Provides integration with PyTorch's TorchVision library for object detection
 and instance segmentation models.
 """
 
-from typing import Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import yaml
@@ -17,12 +18,17 @@ from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask
 from sahi.utils.torchvision import MODEL_NAME_TO_CONSTRUCTOR
 
+if TYPE_CHECKING:
+    import torch
+
 
 class TorchVisionDetectionModel(DetectionModel):
     """TorchVision object detection model.
 
     Supports various TorchVision detection models like Faster R-CNN, Mask R-CNN, etc.
     """
+
+    requires_contiguous_input = False
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize TorchVision detection model."""
@@ -100,24 +106,49 @@ class TorchVisionDetectionModel(DetectionModel):
             image_size: int
                 Inference input size.
         """
-        from sahi.utils.torch_utils import to_float_tensor
+        import torch
 
-        # arrange model input size
+        self._predict_tensor_batch(
+            torch.from_numpy(np.require(image, requirements=["C", "W"])).unsqueeze(0).to(self.device)
+        )
+
+    def perform_batch_inference(self, images: list[np.ndarray]) -> None:
+        """Run equally sized tiles together, preserving per-image resizing and padding for mixed shapes."""
+        import torch
+
+        if (
+            type(self).perform_inference is not TorchVisionDetectionModel.perform_inference
+            or not images
+            or any(image.shape != images[0].shape for image in images)
+        ):
+            super().perform_batch_inference(images)
+            return
+        self._predict_tensor_batch(torch.from_numpy(np.stack(images)).to(self.device))
+
+    def _predict_tensor_batch(self, batch: "torch.Tensor") -> None:
+        """Normalize the tile intensities independently and run one forward pass."""
+        import torch
+
+        self._original_shapes = [tuple(batch.shape[1:])] * len(batch)
+        self._batch_images = None
         assert self.model is not None
         if self.image_size is not None:
-            # get min and max of image height and width
-            min_shape, max_shape = min(image.shape[:2]), max(image.shape[:2])
-            # torchvision resize transform scales the shorter dimension to the target size
-            # we want to scale the longer dimension to the target size
-            image_size = self.image_size * min_shape / max_shape
-            self.model.transform.min_size = (image_size,)  # default is (800,)
-            self.model.transform.max_size = self.image_size  # default is 1333
+            height, width = batch.shape[1:3]
+            self.model.transform.min_size = (self.image_size * min(height, width) / max(height, width),)
+            self.model.transform.max_size = self.image_size
 
-        image_tensor = to_float_tensor(image)
-        image_tensor = image_tensor.to(self.device)
-        prediction_result = self.model([image_tensor])
+        with torch.no_grad():
+            batch = batch.permute(0, 3, 1, 2).float()
+            scale = torch.where(batch.amax(dim=(1, 2, 3), keepdim=True) > 1, 255.0, 1.0)
+            self._original_predictions = self.model(list((batch / scale).unbind()))
 
-        self._original_predictions = prediction_result
+    def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
+        """Run a batch of same-sized RGB views without copying each tile from the host."""
+        import torch
+
+        if type(self) is TorchVisionDetectionModel:
+            return lambda tiles, _: self._predict_tensor_batch(torch.stack(tiles))
+        return None
 
     @property
     def num_categories(self) -> int:

@@ -4,8 +4,8 @@ Provides a unified interface for loading, inference, and prediction conversion
 across different detection frameworks.
 """
 
-from collections.abc import Sequence
-from typing import Any
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -15,6 +15,9 @@ from sahi.prediction import ObjectPrediction
 from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.import_utils import check_requirements
 from sahi.utils.torch_utils import empty_cuda_cache, select_device
+
+if TYPE_CHECKING:
+    from sahi.slicing import SlicedImage, SliceImageResult
 
 
 class DetectionModel:
@@ -27,6 +30,16 @@ class DetectionModel:
     """
 
     required_packages: list[str] | None = None
+    requires_contiguous_input: bool = True
+
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Give a new inference implementation contiguous images unless it explicitly opts out."""
+        super().__init_subclass__(**kwargs)
+        if (
+            "requires_contiguous_input" not in vars(cls)
+            and {"perform_inference", "perform_batch_inference"} & vars(cls).keys()
+        ):
+            cls.requires_contiguous_input = True
 
     def __init__(
         self,
@@ -147,6 +160,10 @@ class DetectionModel:
         """
         raise NotImplementedError()
 
+    def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
+        """Return an inference function accepting CUDA HWC views and their source tiles, if supported."""
+        return None
+
     def perform_batch_inference(self, images: list[np.ndarray]) -> None:
         """Performs inference on a batch of images.
 
@@ -235,7 +252,7 @@ class DetectionModel:
         if batch_images is not None:
             all_preds: list[list[ObjectPrediction]] = []
             for i, image in enumerate(batch_images):
-                self.perform_inference(np.ascontiguousarray(image))
+                self.perform_inference(np.ascontiguousarray(image) if self.requires_contiguous_input else image)
                 sa: list[list[int | float]] = [shift_amount_list[i]] if shift_amount_list else [[0, 0]]
                 fs: list[list[int | float]] | None = [full_shape_list[i]] if full_shape_list else None
                 self._create_object_prediction_list_from_original_predictions(
@@ -287,3 +304,41 @@ class DetectionModel:
         ``perform_batch_inference``.
         """
         return self._original_predictions
+
+
+def predict_slice_batches(
+    model: DetectionModel, result: "SliceImageResult", batch_size: int, indices: Iterable[int]
+) -> Iterator[list["SlicedImage"]]:
+    """Run inference for each batch and release any device frame before the full-image pass."""
+    frame = result.original_image
+    tiles = result.sliced_image_list
+    infer_tensors = None
+    prepare = getattr(model, "_tensor_slice_predictor", None)
+    if (
+        prepare is not None
+        and batch_size > 1
+        and len(tiles) > 1
+        and str(model.device).startswith("cuda")
+        and frame is not None
+        and frame.dtype == np.uint8
+        and frame.nbytes <= 2 * batch_size * tiles[0].image.nbytes
+    ):
+        # Keep the optional full-frame upload within two input batches, even on very large images.
+        infer_tensors = prepare(tiles[0].image.shape)
+    if infer_tensors is not None:
+        import torch
+
+        device_frame = torch.from_numpy(np.require(frame, requirements=["C", "W"])).to(model.device)
+    contiguous = getattr(model, "requires_contiguous_input", True)
+    for i in indices:
+        batch = tiles[i * batch_size : (i + 1) * batch_size]
+        if infer_tensors is None:
+            model.perform_batch_inference([np.ascontiguousarray(t.image) if contiguous else t.image for t in batch])
+        else:
+            tensor_tiles = []
+            for tile in batch:
+                x, y = tile.starting_pixel
+                height, width = tile.image.shape[:2]
+                tensor_tiles.append(device_frame[y : y + height, x : x + width])
+            infer_tensors(tensor_tiles, batch)
+        yield batch

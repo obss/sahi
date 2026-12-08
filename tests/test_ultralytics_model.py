@@ -220,3 +220,31 @@ def test_yolo26_obb() -> None:
         # Verify segmentation is a list of points
         assert isinstance(coco_segmentation, list)
         assert len(coco_segmentation) > 0
+
+
+def test_paired_tile_results_keep_original_pixels() -> None:
+    """Keep the corresponding BGR originals for paired tiles and subsequent ordinary predictions."""
+    import numpy as np
+    import torch
+
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.slicing import slice_image
+
+    download_yolo26n_model()
+    adapter = UltralyticsDetectionModel(model_path=UltralyticsConstants.YOLO26N_MODEL_PATH, device="cpu", image_size=64)
+    rgb = np.empty((64, 128, 3), np.uint8)
+    rgb[:, :64], rgb[:, 64:] = (24, 119, 200), (211, 12, 69)
+    tiles = slice_image(rgb, slice_height=64, slice_width=64, overlap_width_ratio=0).sliced_image_list
+    adapter.perform_inference(tiles[0].image)
+    infer = adapter._tensor_slice_predictor(tiles[0].image.shape)
+    if infer is None:
+        pytest.skip("installed predictor does not support exact-size tensor tiles")
+    infer([torch.from_numpy(tile.image) for tile in tiles], tiles)
+    results = adapter.model.predictor.results
+    assert len(results) == len(tiles) == 2
+    for result, tile in zip(results, tiles):
+        assert np.shares_memory(result.orig_img, tile.image)
+        np.testing.assert_array_equal(result.orig_img, tile.image[..., ::-1])
+    next_image = np.zeros((32, 64, 3), np.uint8)
+    adapter.perform_inference(next_image)
+    np.testing.assert_array_equal(adapter.model.predictor.results[0].orig_img, next_image)

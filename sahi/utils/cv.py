@@ -229,6 +229,13 @@ def _to_hwc(arr: np.ndarray) -> np.ndarray:
     return a
 
 
+def rgb_to_bgr(image: np.ndarray) -> np.ndarray:
+    """Convert an HWC RGB array to a contiguous BGR array in one pass."""
+    if image.ndim == 3 and image.shape[2] == 3 and image.dtype in (np.uint8, np.uint16, np.float32):
+        return cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
+    return np.ascontiguousarray(image[:, :, ::-1])
+
+
 # EXIF orientation tag; values 5-8 rotate by a quarter turn and so swap width and height.
 _EXIF_ORIENTATION_TAG = 0x0112
 _EXIF_QUARTER_TURNS = frozenset({5, 6, 7, 8})
