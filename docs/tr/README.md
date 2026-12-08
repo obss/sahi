@@ -283,7 +283,7 @@ filtreleme, birleştirme ve bölmeyi; [dilimleme kılavuzu](slicing.md) ise tüm
 
 ## 🏆 Topluluk Tarafından Güveniliyor
 
-- 📜 **600+ yayında** atıf aldı, bkz. [Google Scholar listesi](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
+- 📜 **1200+ yayında** atıf aldı, bkz. [Google Scholar listesi](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
 - 🥇 [Yarışma kazananları](https://github.com/obss/sahi/discussions/688) tarafından kullanılıyor
 - 🤖 Yapay zeka asistanlarına hazır: dokümantasyon [Context7 MCP'de indekslendi](https://context7.com/obss/sahi), bir
   [llms.txt](https://context7.com/obss/sahi/llms.txt) sunuyor ve [DeepWiki](https://deepwiki.com/obss/sahi) üzerinde keşfedilebilir.
