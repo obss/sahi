@@ -34,7 +34,7 @@ Ultralytics, HuggingFace, Roboflow, MMDetection, TorchVision ve daha fazlasÄ± iÃ
 <p>
   <a href="https://ieeexplore.ieee.org/document/9897990"><img src="https://img.shields.io/badge/ICIP_2022-Paper-orange?logo=ieee&logoColor=white" alt="ICIP 2022 Paper"></a>
   <a href="https://doi.org/10.5281/zenodo.5718950"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.5718950.svg" alt="Zenodo DOI"></a>
-  <a href="https://scholar.google.com/scholar?cites=14065474760484865747"><img src="https://img.shields.io/badge/Citations-600%2B-blue?logo=googlescholar&logoColor=white" alt="Citations"></a>
+  <a href="https://scholar.google.com/scholar?cites=14065474760484865747"><img src="https://img.shields.io/badge/Citations-1200%2B-blue?logo=googlescholar&logoColor=white" alt="Citations"></a>
   <a href="https://github.com/obss/sahi/stargazers"><img src="https://img.shields.io/github/stars/obss/sahi?style=flat&logo=github" alt="GitHub Stars"></a>
   <a href="https://huggingface.co/spaces/fcakyon/sahi-yolox"><img src="https://raw.githubusercontent.com/obss/sahi/main/resources/hf_spaces_badge.svg" alt="HuggingFace Spaces"></a>
 </p>
