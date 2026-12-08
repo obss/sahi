@@ -283,7 +283,7 @@ filtering, merging and splitting, and the [slicing guide](docs/slicing.md) cover
 
 ## 🏆 Trusted by the Community
 
-- 📜 Cited by **600+ publications**, see the [list on Google Scholar](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
+- 📜 Cited by **1200+ publications**, see the [list on Google Scholar](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
 - 🥇 Used by [competition winners](https://github.com/obss/sahi/discussions/688)
 - 🤖 Ready for AI assistants: the docs are [indexed in Context7 MCP](https://context7.com/obss/sahi), ship an
   [llms.txt](https://context7.com/obss/sahi/llms.txt) and can be explored on [DeepWiki](https://deepwiki.com/obss/sahi).
