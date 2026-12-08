@@ -230,8 +230,10 @@ def test_paired_tile_results_keep_original_pixels() -> None:
     from sahi.models.ultralytics import UltralyticsDetectionModel
     from sahi.slicing import slice_image
 
-    download_yolo26n_model()
-    adapter = UltralyticsDetectionModel(model_path=UltralyticsConstants.YOLO26N_MODEL_PATH, device="cpu", image_size=64)
+    download_yolo26n_seg_model()
+    adapter = UltralyticsDetectionModel(
+        model_path=UltralyticsConstants.YOLO26N_SEG_MODEL_PATH, device="cpu", image_size=64
+    )
     rgb = np.empty((64, 128, 3), np.uint8)
     rgb[:, :64], rgb[:, 64:] = (24, 119, 200), (211, 12, 69)
     tiles = slice_image(rgb, slice_height=64, slice_width=64, overlap_width_ratio=0).sliced_image_list
@@ -248,3 +250,90 @@ def test_paired_tile_results_keep_original_pixels() -> None:
     next_image = np.zeros((32, 64, 3), np.uint8)
     adapter.perform_inference(next_image)
     np.testing.assert_array_equal(adapter.model.predictor.results[0].orig_img, next_image)
+
+
+@pytest.mark.parametrize("model_path", ["yolo11n.pt", UltralyticsConstants.YOLO26N_MODEL_PATH])
+def test_detection_tiles_match_predictor(model_path: str) -> None:
+    """Return the same boxes from the direct tile path as from the native detection predictor."""
+    from functools import partial
+
+    import numpy as np
+    import torch
+
+    from sahi.models._ultralytics_tiles import tile_predictor
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.slicing import slice_image
+    from sahi.utils.cv import read_image
+
+    download_yolo26n_model()
+    image = read_image("tests/data/small-vehicles1.jpeg")
+    tiles = slice_image(image, slice_height=320, slice_width=320).sliced_image_list[:4]
+    adapter = UltralyticsDetectionModel(model_path=model_path, confidence_threshold=0.1, device="cpu", image_size=320)
+    adapter.perform_inference(tiles[0].image)
+    direct = adapter._tensor_slice_predictor(tiles[0].image.shape)
+    if direct is None:
+        pytest.skip("installed predictor does not support exact-size tensor tiles")
+    assert isinstance(direct, partial) and direct.func == adapter._detect_tensor_tiles
+    tensors = [torch.from_numpy(np.ascontiguousarray(tile.image)) for tile in tiles]
+    direct(tensors, tiles)
+    expected = adapter.original_predictions
+    paired = partial(
+        adapter._predict_tensor_tiles, predictor=tile_predictor(adapter.model.task_map["detect"]["predictor"])
+    )
+    paired(tensors, tiles)
+    assert sum(len(boxes) for boxes in expected) > 0
+    for got, want in zip(expected, adapter.original_predictions):
+        torch.testing.assert_close(got, want, rtol=0, atol=0)
+
+
+def test_speed_overrides_follow_device() -> None:
+    """Ask for FP16 and channels last only on CUDA, and pass the compile mode through."""
+    from ultralytics.cfg import DEFAULT_CFG_DICT
+
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    adapter = UltralyticsDetectionModel(device="cpu", load_at_init=False, half=True, compile="reduce-overhead")
+    cpu = adapter._speed_overrides()
+    assert "quantize" not in cpu and "half" not in cpu and "channels_last" not in cpu
+    if "compile" in DEFAULT_CFG_DICT:
+        assert cpu["compile"] == "reduce-overhead"
+
+    adapter.device = "cuda:0"
+    cuda = adapter._speed_overrides()
+    assert cuda.get("quantize") == 16 or cuda.get("half") is True
+    if "channels_last" in DEFAULT_CFG_DICT:
+        assert cuda["channels_last"] is True
+    assert UltralyticsDetectionModel(device="cpu", load_at_init=False)._speed_overrides() == {}
+
+
+@pytest.mark.skipif(not __import__("torch").cuda.is_available(), reason="needs CUDA")
+@pytest.mark.parametrize("batch_size", [2, 64])
+def test_device_tiles_match_host_tiles(batch_size: int) -> None:
+    """Crop the same pixels on device whether the frame is uploaded whole or one band of rows per batch."""
+    from collections.abc import Callable
+    from typing import cast
+
+    import numpy as np
+
+    from sahi.models.base import DetectionModel, predict_slice_batches
+    from sahi.slicing import slice_image
+
+    class Recorder:
+        device = "cuda:0"
+        requires_contiguous_input = False
+
+        def __init__(self) -> None:
+            self.seen: list[tuple] = []
+
+        def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable:
+            return lambda tensors, batch: self.seen.extend(zip(tensors, batch))
+
+    rng = np.random.default_rng(0)
+    frame = rng.integers(0, 255, (700, 900, 3), dtype=np.uint8)
+    result = slice_image(frame, slice_height=128, slice_width=160, overlap_height_ratio=0.2, overlap_width_ratio=0.2)
+    model = Recorder()
+    num_batches = (len(result) + batch_size - 1) // batch_size
+    batches = list(predict_slice_batches(cast(DetectionModel, model), result, batch_size, range(num_batches)))
+    assert sum(len(b) for b in batches) == len(result) == len(model.seen)
+    for tensor, tile in model.seen:
+        np.testing.assert_array_equal(tensor.cpu().numpy(), tile.image)

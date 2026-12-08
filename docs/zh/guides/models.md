@@ -56,6 +56,33 @@ result = get_sliced_prediction(
 )
 ```
 
+在 NVIDIA GPU 上，FP16 和编译后的网络可让切片推理比 FP32 默认设置快数倍。将
+`image_size` 设为切片大小，切片就会直接在 GPU 上从图像中裁剪：
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.pt",
+    confidence_threshold=0.25,
+    device="cuda:0",
+    image_size=640,
+    half=True,  # FP16，并使用 channels last 内存布局
+    compile=True,  # 首次调用时运行 torch.compile，耗时较长
+)
+
+result = get_sliced_prediction(
+    "large_image.jpg",
+    detection_model,
+    slice_height=640,
+    slice_width=640,
+    perform_standard_pred=False,
+    batch_size=8,
+)
+```
+
+使用 `yolo export format=engine half=True dynamic=True batch=16` 导出的 TensorRT
+引擎也可作为 `model_path`，`batch_size` 不应超过导出时的 batch。
+
 [![在 Colab 中打开](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)
 
 ---

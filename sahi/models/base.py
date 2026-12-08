@@ -321,24 +321,43 @@ def predict_slice_batches(
         and str(model.device).startswith("cuda")
         and frame is not None
         and frame.dtype == np.uint8
-        and frame.nbytes <= 2 * batch_size * tiles[0].image.nbytes
     ):
-        # Keep the optional full-frame upload within two input batches, even on very large images.
         infer_tensors = prepare(tiles[0].image.shape)
-    if infer_tensors is not None:
-        import torch
-
-        device_frame = torch.from_numpy(np.require(frame, requirements=["C", "W"])).to(model.device)
     contiguous = getattr(model, "requires_contiguous_input", True)
+    if infer_tensors is None:
+        for i in indices:
+            batch = tiles[i * batch_size : (i + 1) * batch_size]
+            model.perform_batch_inference([np.ascontiguousarray(t.image) if contiguous else t.image for t in batch])
+            yield batch
+        return
+
+    import torch
+
+    frame = np.require(frame, requirements=["C", "W"])
+    # Upload the whole frame once when it is no larger than two input batches. A larger frame is
+    # uploaded one band of rows per batch, so device memory stays bounded on very large images.
+    whole = frame.nbytes <= 2 * batch_size * tiles[0].image.nbytes
+    device_frame = torch.from_numpy(frame).to(model.device) if whole else None
+    # Bands go through their own stream: a copy from pageable memory on the compute stream would
+    # first wait for the previous batch to finish, so the next batch could not be queued meanwhile.
+    upload_stream = None if whole else torch.cuda.Stream(device=model.device)
     for i in indices:
         batch = tiles[i * batch_size : (i + 1) * batch_size]
-        if infer_tensors is None:
-            model.perform_batch_inference([np.ascontiguousarray(t.image) if contiguous else t.image for t in batch])
-        else:
-            tensor_tiles = []
-            for tile in batch:
-                x, y = tile.starting_pixel
-                height, width = tile.image.shape[:2]
-                tensor_tiles.append(device_frame[y : y + height, x : x + width])
-            infer_tensors(tensor_tiles, batch)
+        top = 0
+        source = device_frame
+        if source is None:
+            top = min(tile.starting_pixel[1] for tile in batch)
+            bottom = max(tile.starting_pixel[1] + tile.image.shape[0] for tile in batch)
+            assert upload_stream is not None
+            with torch.cuda.stream(upload_stream):
+                source = torch.from_numpy(frame[top:bottom]).to(model.device)
+            compute_stream = torch.cuda.current_stream(model.device)
+            compute_stream.wait_stream(upload_stream)
+            source.record_stream(compute_stream)
+        tensor_tiles = []
+        for tile in batch:
+            x, y = tile.starting_pixel
+            height, width = tile.image.shape[:2]
+            tensor_tiles.append(source[y - top : y - top + height, x : x + width])
+        infer_tensors(tensor_tiles, batch)
         yield batch

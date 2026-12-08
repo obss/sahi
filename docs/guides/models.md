@@ -62,6 +62,34 @@ result = get_sliced_prediction(
 )
 ```
 
+On an NVIDIA GPU, FP16 and a compiled network make sliced inference several times
+faster than the FP32 default. Set `image_size` to the slice size so slices are cut
+from the image on the GPU:
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.pt",
+    confidence_threshold=0.25,
+    device="cuda:0",
+    image_size=640,
+    half=True,  # FP16 with channels last layout
+    compile=True,  # torch.compile on the first call, which takes longer
+)
+
+result = get_sliced_prediction(
+    "large_image.jpg",
+    detection_model,
+    slice_height=640,
+    slice_width=640,
+    perform_standard_pred=False,
+    batch_size=8,
+)
+```
+
+A TensorRT engine exported with `yolo export format=engine half=True dynamic=True batch=16`
+also works as `model_path`, with `batch_size` up to its export batch.
+
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)
 
 ---
