@@ -8,41 +8,25 @@
 Geniş ölçekli object detection ve instance segmentation için hafif bir bilgisayarlı görü kütüphanesi,<br>
 Ultralytics, HuggingFace, Roboflow, MMDetection, TorchVision ve daha fazlası için tek bir API ile.</p>
 
-<!-- Package -->
 <p>
   <a href="https://pypi.org/project/sahi"><img src="https://img.shields.io/pypi/v/sahi?logo=pypi&logoColor=white&label=PyPI" alt="PyPI Version"></a>
   <a href="https://anaconda.org/conda-forge/sahi"><img src="https://img.shields.io/conda/vn/conda-forge/sahi?logo=anaconda&logoColor=white&label=conda-forge" alt="Conda Version"></a>
-  <a href="https://pypi.org/project/sahi"><img src="https://img.shields.io/pypi/pyversions/sahi?logo=python&logoColor=white" alt="Python Versions"></a>
+  <a href="https://pypi.org/project/sahi"><img src="https://img.shields.io/badge/python-3.10%2B-blue?logo=python&logoColor=white" alt="Python Versions"></a>
   <a href="https://pepy.tech/project/sahi"><img src="https://static.pepy.tech/badge/sahi" alt="Total Downloads"></a>
-  <a href="https://pepy.tech/project/sahi"><img src="https://static.pepy.tech/badge/sahi/month" alt="Monthly Downloads"></a>
   <a href="https://github.com/obss/sahi/blob/main/LICENSE"><img src="https://img.shields.io/pypi/l/sahi" alt="License"></a>
-</p>
-
-<!-- Quality -->
-<p>
-  <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://github.com/obss/sahi/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/obss/sahi/actions/workflows/publish_docs.yml"><img src="https://github.com/obss/sahi/actions/workflows/publish_docs.yml/badge.svg" alt="Docs"></a>
+  <a href="https://ieeexplore.ieee.org/document/9897990"><img src="https://img.shields.io/badge/ICIP_2022-Paper-orange?logo=ieee&logoColor=white" alt="ICIP 2022 Paper"></a>
+  <a href="https://scholar.google.com/scholar?cites=14065474760484865747"><img src="https://img.shields.io/badge/Citations-1200%2B-blue?logo=googlescholar&logoColor=white" alt="Citations"></a>
+  <a href="https://github.com/obss/sahi/stargazers"><img src="https://img.shields.io/github/stars/obss/sahi?style=flat&logo=github" alt="GitHub Stars"></a>
+  <a href="https://huggingface.co/spaces/fcakyon/sahi-yolox"><img src="https://raw.githubusercontent.com/obss/sahi/main/resources/hf_spaces_badge.svg" alt="HuggingFace Spaces"></a>
+  <br>
+  <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a>
+  <a href="https://github.com/obss/sahi/actions/workflows/publish_docs.yml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/publish_docs.yml?branch=main&label=docs&logo=materialformkdocs&logoColor=white" alt="Docs"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
   <a href="https://github.com/astral-sh/ty"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json" alt="ty"></a>
   <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json" alt="uv"></a>
   <a href="https://github.com/j178/prek"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/j178/prek/master/docs/assets/badge-v0.json" alt="prek"></a>
-  <a href="https://security.snyk.io/package/pip/sahi"><img src="https://img.shields.io/badge/Snyk_security-monitored-8A2BE2" alt="Known Vulnerabilities"></a>
+  <a href="https://security.snyk.io/package/pip/sahi"><img src="https://img.shields.io/badge/Snyk-monitored-8A2BE2" alt="Known Vulnerabilities"></a>
   <a href="https://www.codefactor.io/repository/github/onuralpszr/sahi"><img src="https://www.codefactor.io/repository/github/onuralpszr/sahi/badge" alt="CodeFactor"></a>
-</p>
-
-<!-- Research & Community -->
-<p>
-  <a href="https://ieeexplore.ieee.org/document/9897990"><img src="https://img.shields.io/badge/ICIP_2022-Paper-orange?logo=ieee&logoColor=white" alt="ICIP 2022 Paper"></a>
-  <a href="https://doi.org/10.5281/zenodo.5718950"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.5718950.svg" alt="Zenodo DOI"></a>
-  <a href="https://scholar.google.com/scholar?cites=14065474760484865747"><img src="https://img.shields.io/badge/Citations-1200%2B-blue?logo=googlescholar&logoColor=white" alt="Citations"></a>
-  <a href="https://github.com/obss/sahi/stargazers"><img src="https://img.shields.io/github/stars/obss/sahi?style=flat&logo=github" alt="GitHub Stars"></a>
-  <a href="https://huggingface.co/spaces/fcakyon/sahi-yolox"><img src="https://raw.githubusercontent.com/obss/sahi/main/resources/hf_spaces_badge.svg" alt="HuggingFace Spaces"></a>
-</p>
-
-<!-- AI Tools -->
-<p>
-  <a href="https://context7.com/obss/sahi"><img src="https://img.shields.io/badge/Context7_MCP-Indexed-blue" alt="Context7 MCP"></a>
-  <a href="https://context7.com/obss/sahi/llms.txt"><img src="https://img.shields.io/badge/llms.txt-available-brightgreen" alt="llms.txt"></a>
   <a href="https://deepwiki.com/obss/sahi"><img src="https://img.shields.io/badge/DeepWiki-Ask_AI-1f6feb" alt="Ask DeepWiki"></a>
 </p>
 
