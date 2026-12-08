@@ -276,7 +276,7 @@ pip install inference>=0.51.5 rfdetr>=1.6.2
 
 ## 🏆 社区认可
 
-- 📜 被 **600+ 篇论文**引用，参见 [Google Scholar 列表](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
+- 📜 被 **1200+ 篇论文**引用，参见 [Google Scholar 列表](https://scholar.google.com/scholar?hl=en&as_sdt=2005&sciodt=0,5&cites=14065474760484865747&scipsc=&q=&scisbd=1)
 - 🥇 被[竞赛获奖者](https://github.com/obss/sahi/discussions/688)使用
 - 🤖 为 AI 助手做好准备：文档已在 [Context7 MCP 中建立索引](https://context7.com/obss/sahi)，提供
   [llms.txt](https://context7.com/obss/sahi/llms.txt)，并可在 [DeepWiki](https://deepwiki.com/obss/sahi) 上探索。
