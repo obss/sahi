@@ -932,6 +932,29 @@ class TestCocoUtils:
         assert coco_with_clipped_bboxes.images[1] is not None
         assert len(coco_with_clipped_bboxes.images[1].annotations) == 0
 
+    def test_bbox_clipping_keeps_subpixel_coordinates(self) -> None:
+        """Test that clipping keeps float box coordinates instead of truncating them to ints."""
+        from sahi.utils.coco import Coco
+
+        coco_dict = {
+            "images": [{"id": 1, "file_name": "a.jpg", "height": 100, "width": 100}],
+            "categories": [{"id": 1, "name": "person"}],
+            "annotations": [
+                {"id": 1, "image_id": 1, "category_id": 1, "bbox": [10.6, 20.4, 30.9, 40.8], "segmentation": []},
+                {"id": 2, "image_id": 1, "category_id": 1, "bbox": [70.5, 50.5, 40.0, 0.8], "segmentation": []},
+            ],
+        }
+
+        coco = Coco.from_coco_dict_or_path(coco_dict)
+        clipped_coco = Coco.from_coco_dict_or_path(coco_dict, clip_bboxes_to_img_dims=True)
+        inside, overflowing = clipped_coco.images[0].annotations
+
+        assert inside.bbox == pytest.approx([10.6, 20.4, 30.9, 40.8])
+        assert inside.area == coco.images[0].annotations[0].area
+        # a thin box cut at the image border keeps its sub-pixel height instead of collapsing to zero area
+        assert overflowing.bbox == pytest.approx([70.5, 50.5, 29.5, 0.8])
+        assert overflowing.area == int(29.5 * 0.8)
+
     def test_derived_coco_keeps_remapped_categories(self) -> None:
         """Test that derived Coco objects do not apply remapping_dict to already remapped categories."""
         from sahi.utils.coco import Coco
