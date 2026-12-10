@@ -37,6 +37,29 @@ class TestFileUtils:
         assert len(relative_filepath_list) == 7
         assert len(abs_filepath_list) == 7
 
+    @pytest.mark.parametrize(
+        "suffix, expected",
+        [
+            ("", ["/train/images/a.json", "/val/b.json"]),
+            ("/", ["train/images/a.json", "val/b.json"]),
+        ],
+    )
+    def test_list_files_recursively_relative_paths(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, suffix: str, expected: list[str]
+    ) -> None:
+        """Relative paths drop only the leading directory, even when its name repeats further down."""
+        from sahi.utils.file import list_files_recursively
+
+        for name in ["images/train/images/a.json", "images/val/b.json"]:
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text("{}")
+        monkeypatch.chdir(tmp_path)
+
+        relative_filepath_list, abs_filepath_list = list_files_recursively("images" + suffix, verbose=False)
+
+        assert sorted(relative_filepath_list) == expected
+        assert sorted(abs_filepath_list) == ["images/train/images/a.json", "images/val/b.json"]
+
     def test_increment_path(self) -> None:
         """Test path incrementing for duplicate filenames."""
         from sahi.utils.file import increment_path
