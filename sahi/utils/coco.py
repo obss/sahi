@@ -11,7 +11,6 @@ from pathlib import Path
 from threading import Lock, Thread
 from typing import Any, Literal, TypeVar, cast
 
-import numpy as np
 import shapely
 from tqdm import tqdm
 
@@ -1791,8 +1790,9 @@ def merge(coco_dict1: dict, coco_dict2: dict, desired_name2id: dict | None = Non
         temp_coco_dict2 = update_categories(desired_name2id, temp_coco_dict2)
 
     # calculate first image and annotation index of the second coco file
-    max_image_id = np.array([image["id"] for image in coco_dict1["images"]]).max()
-    max_annotation_id = np.array([annotation["id"] for annotation in coco_dict1["annotations"]]).max()
+    # the first coco may have no images or no annotations to continue the ids from
+    max_image_id = max((image["id"] for image in coco_dict1["images"]), default=0)
+    max_annotation_id = max((annotation["id"] for annotation in coco_dict1["annotations"]), default=0)
 
     merged_coco_dict = temp_coco_dict1
 
