@@ -930,11 +930,6 @@ def get_bbox_from_bool_mask(bool_mask: np.ndarray) -> list[int] | None:
 
     ymin, ymax = np.where(rows)[0][[0, -1]]
     xmin, xmax = np.where(cols)[0][[0, -1]]
-    width = xmax - xmin
-    height = ymax - ymin
-
-    if width == 0 or height == 0:
-        return None
 
     return [xmin, ymin, xmax, ymax]
 
