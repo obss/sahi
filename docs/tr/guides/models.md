@@ -56,6 +56,35 @@ result = get_sliced_prediction(
 )
 ```
 
+NVIDIA GPU üzerinde FP16 ve derlenmiş ağ, dilimli çıkarımı FP32 varsayılanından
+birkaç kat hızlandırır. Dilimlerin görüntüden GPU üzerinde kesilmesi için
+`image_size` değerini dilim boyutuna eşitleyin:
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.pt",
+    confidence_threshold=0.25,
+    device="cuda:0",
+    image_size=640,
+    half=True,  # channels last düzeniyle FP16
+    compile=True,  # ilk çağrıda torch.compile, bu çağrı daha uzun sürer
+)
+
+result = get_sliced_prediction(
+    "large_image.jpg",
+    detection_model,
+    slice_height=640,
+    slice_width=640,
+    perform_standard_pred=False,
+    batch_size=8,
+)
+```
+
+`yolo export format=engine half=True dynamic=True batch=16` ile dışa aktarılan bir
+TensorRT motoru da `model_path` olarak çalışır; `batch_size` dışa aktarma batch
+değerini geçmemelidir.
+
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_ultralytics.ipynb)
 
 ---

@@ -5,6 +5,7 @@ instance segmentation, and oriented bounding box detection.
 """
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from functools import partial
 from typing import TYPE_CHECKING, Any
 
@@ -30,7 +31,15 @@ class UltralyticsDetectionModel(DetectionModel):
 
     requires_contiguous_input: bool = False
 
-    def __init__(self, *args: Any, fuse: bool = False, task: str | None = None, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        *args: Any,
+        fuse: bool = False,
+        task: str | None = None,
+        half: bool = False,
+        compile: bool | str = False,
+        **kwargs: Any,
+    ) -> None:
         """Initialize the Ultralytics detection model.
 
         Accepts all arguments from ``DetectionModel.__init__`` plus the
@@ -43,10 +52,21 @@ class UltralyticsDetectionModel(DetectionModel):
             task: Ultralytics task type (e.g. ``"detect"``, ``"segment"``,
                 ``"obb"``). When None, the task is inferred from the model.
                 Default: None.
+            half: If True, run PyTorch weights in FP16 on CUDA, with channels last
+                memory layout. About twice as fast as FP32 on most NVIDIA GPUs, with
+                scores that can differ slightly. Default: False.
+            compile: Compile the network with ``torch.compile``: True, or a mode such
+                as ``"reduce-overhead"``. Detection compiles it once for slice batches
+                cut on a CUDA device, other tasks pass it to Ultralytics. The first
+                calls take longer while it compiles. Default: False.
             **kwargs: Arbitrary keyword arguments passed to DetectionModel.
         """
         self.fuse: bool = fuse
         self.task: str | None = task
+        self.half: bool = half
+        self.compile: bool | str = compile
+        self._compiled_batch = 0
+        self._compiled: Any = None
         existing_packages = getattr(self, "required_packages", None) or []
         self.required_packages = [*list(existing_packages), "ultralytics"]
         super().__init__(*args, **kwargs)
@@ -149,7 +169,7 @@ class UltralyticsDetectionModel(DetectionModel):
         self._predict([rgb_to_bgr(img) for img in images], [img.shape for img in images])
 
     def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
-        """Use tensor input only for native YOLO tiles that need no letterbox or channel conversion."""
+        """Use tensor input only for PyTorch or TensorRT YOLO tiles that need no letterbox or channel conversion."""
         from ultralytics import YOLO
 
         predictor = getattr(self.model, "predictor", None)
@@ -158,7 +178,7 @@ class UltralyticsDetectionModel(DetectionModel):
             and type(self.model) is YOLO
             and predictor is not None
             and self.model.task in ("detect", "segment", "obb")
-            and getattr(predictor.model, "format", None) == "pt"
+            and getattr(predictor.model, "format", None) in ("pt", "engine")
             and self.config_path is None
             and predictor.imgsz == list(tile_shape[:2])
             and tile_shape == (self.image_size, self.image_size, 3)
@@ -177,14 +197,76 @@ class UltralyticsDetectionModel(DetectionModel):
             standard = self.model.task_map[self.model.task]["predictor"]
             prepared = tile_predictor(standard)
             if type(predictor) in (standard, prepared):
+                if self.model.task == "detect" and not predictor.args.augment:
+                    return partial(self._detect_tensor_tiles, predictor=predictor)
                 return partial(self._predict_tensor_tiles, predictor=prepared)
         return None
 
+    def _detect_tensor_tiles(self, tiles: list, slices: list["SlicedImage"], *, predictor: Any) -> None:
+        """Run the predictor's network and NMS on CUDA tiles without its per-batch source, timing and Results steps.
+
+        The network, NMS arguments and box clipping are the ones the detection predictor uses, so the boxes match
+        its output, while each batch avoids the predictor's device syncs and result objects.
+        """
+        import torch
+        from ultralytics.utils import nms, ops
+
+        from sahi.models._ultralytics_tiles import tile_batch
+
+        backend = predictor.model
+        args = predictor.args
+        count = len(tiles)
+        network = self._tile_network(backend)
+        if network is not backend and count < self._compiled_batch:
+            # A compiled network keeps one input shape, so a short last batch is filled with blank tiles
+            tiles = tiles + [torch.zeros_like(tiles[0])] * (self._compiled_batch - count)
+        self._compiled_batch = max(self._compiled_batch, count)
+        with getattr(predictor, "_lock", nullcontext()), torch.inference_mode():
+            batch = tile_batch(
+                tiles,
+                torch.float16 if getattr(backend, "fp16", False) else torch.float32,
+                channels_last=backend.format == "pt",
+            )
+            try:
+                preds = network(batch)
+            except Exception as error:  # a compiler or toolchain problem must not stop inference
+                if network is backend:
+                    raise
+                logger.warning(f"torch.compile failed, running the network uncompiled: {error}")
+                self._compiled = False
+                preds = backend(batch)
+            if len(tiles) > count:
+                preds = preds[0][:count] if isinstance(preds, (list, tuple)) else preds[:count]
+            detections = nms.non_max_suppression(
+                preds,
+                self.confidence_threshold,
+                args.iou,
+                args.classes,
+                args.agnostic_nms,
+                max_det=args.max_det,
+                nc=0,
+                end2end=getattr(backend, "end2end", False),
+            )
+            shapes = [tile.image.shape for tile in slices]
+            for detection, shape in zip(detections, shapes):
+                detection[:, :4] = ops.scale_boxes((batch.shape[2], batch.shape[3]), detection[:, :4], shape)
+        self._original_predictions = [detection[:, :6] for detection in detections]
+        self._original_shapes = shapes
+
     def _predict_tensor_tiles(self, tiles: list, slices: list["SlicedImage"], *, predictor: type) -> None:
         """Pass both the CUDA pixels and the original host views to the native task predictor."""
+        import torch
+
         from sahi.models._ultralytics_tiles import TileSource
 
-        source = TileSource([tile.image[..., ::-1] for tile in slices], tiles)
+        backend = self.model.predictor.model
+        source = TileSource(
+            [tile.image[..., ::-1] for tile in slices],
+            tiles,
+            torch.float16 if getattr(backend, "fp16", False) else torch.float32,
+            # TensorRT reads the input buffer directly, so it needs the dense layout
+            channels_last=backend.format == "pt",
+        )
         self._predict(
             source,
             [tile.image.shape for tile in slices],
@@ -204,9 +286,39 @@ class UltralyticsDetectionModel(DetectionModel):
 
         if self.image_size is not None:
             kwargs = {"imgsz": self.image_size, **kwargs}
+        kwargs.update(self._speed_overrides())
 
         self._original_predictions = self._extract_predictions(self.model(images, **kwargs))
         self._original_shapes = shapes
+
+    def _speed_overrides(self) -> dict[str, Any]:
+        """Predictor arguments for FP16, channels last and compiling, in the names this Ultralytics release uses."""
+        from ultralytics.cfg import DEFAULT_CFG_DICT
+
+        overrides: dict[str, Any] = {}
+        if self.half and str(self.device).startswith("cuda"):
+            if "quantize" in DEFAULT_CFG_DICT:
+                overrides["quantize"] = 16
+            else:
+                overrides["half"] = True
+            if "channels_last" in DEFAULT_CFG_DICT:
+                overrides["channels_last"] = True
+        # Detection tiles compile the network in SAHI as one static graph; other tasks use Ultralytics' compile
+        if self.compile and "compile" in DEFAULT_CFG_DICT and getattr(self.model, "task", None) != "detect":
+            overrides["compile"] = self.compile
+        return overrides
+
+    def _tile_network(self, backend: Any) -> Callable:
+        """The network that runs detection tiles: the PyTorch model compiled once with static shapes, if asked."""
+        if not self.compile or backend.format != "pt" or self._compiled is False:
+            return backend
+        net = backend.backend.model
+        if self._compiled is None or self._compiled[0] is not net:
+            import torch
+
+            mode = "default" if self.compile is True else self.compile
+            self._compiled = (net, torch.compile(net, mode=mode, dynamic=False))
+        return self._compiled[1]
 
     @property
     def category_names(self) -> list:
