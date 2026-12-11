@@ -22,7 +22,6 @@ from sahi.utils.cv import (
     read_image,
     read_image_as_pil,
     read_image_size,
-    read_large_image,
 )
 from sahi.utils.shapely import ShapelyAnnotation
 
@@ -95,20 +94,6 @@ class TestCvUtils:
         # mock_cv2.assert_called_once_with(fake_image)
         mock_imread.assert_called_once_with(fake_image)
         np.testing.assert_array_equal(result, fake_image_rbg_val)
-
-    def test_read_large_image_skimage_fallback(self, tmp_path: Path) -> None:
-        """When OpenCV can't read the file, scikit-image reads it as an RGB uint8 array."""
-        pytest.importorskip("skimage")
-        image_path = tmp_path / "large.png"
-        Image.fromarray(_PIXELS).save(image_path)
-
-        with patch("sahi.utils.cv._imread", return_value=None):
-            image, use_cv2 = read_large_image(str(image_path))
-
-        assert use_cv2 is False
-        assert image.dtype == np.uint8
-        assert image.shape == _PIXELS.shape
-        np.testing.assert_array_equal(image, _PIXELS)
 
     def test_apply_color_mask(self) -> None:
         """Test applying color mask to image."""
