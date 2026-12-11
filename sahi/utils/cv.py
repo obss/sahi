@@ -178,7 +178,7 @@ def read_large_image(image_path: str) -> tuple[np.ndarray, bool]:
         # convert to rgb (cv2 reads in bgr)
         img_cv2 = _imread(image_path, 1)
         assert img_cv2 is not None, f"Failed to read image: {image_path}"
-        image0 = cv2.cvtColor(img_cv2, cv2.COLOR_BGR2RGB)
+        img = cv2.cvtColor(img_cv2, cv2.COLOR_BGR2RGB)
     except Exception as e:
         logger.error(f"OpenCV failed reading image with error {e}, trying skimage instead")
         try:
@@ -187,9 +187,9 @@ def read_large_image(image_path: str) -> tuple[np.ndarray, bool]:
             raise ImportError(
                 'Please run "pip install -U scikit-image" to install scikit-image first for large image handling.'
             )
-        image0 = skimage.io.imread(image_path, as_grey=False).astype(np.uint8)  # [::-1]
+        img = skimage.io.imread(image_path).astype(np.uint8)
         use_cv2 = False
-    return image0, use_cv2
+    return img, use_cv2
 
 
 def read_image(image_path: str) -> np.ndarray:
