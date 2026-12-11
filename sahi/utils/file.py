@@ -154,7 +154,7 @@ def list_files_recursively(
             if any(strtocheck in file.lower() for strtocheck in contains):
                 abs_filepath = os.path.join(r, file)
                 abs_filepath_list.append(abs_filepath)
-                relative_filepath = abs_filepath.split(directory)[-1]
+                relative_filepath = abs_filepath[len(directory) :]
                 relative_filepath_list.append(relative_filepath)
 
     number_of_files = len(relative_filepath_list)
