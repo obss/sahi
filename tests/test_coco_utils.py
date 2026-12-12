@@ -412,6 +412,25 @@ class TestCocoUtils:
         assert result["val_coco"].stats["num_images"] == len(result["val_coco"].images)
         assert result["val_coco"].stats["num_annotations"] == len(result["val_coco"].json["annotations"])
 
+    def test_split_and_subsample_keep_export_settings(self) -> None:
+        """Test that derived Coco objects keep ignore_negative_samples and manual image ids."""
+        from sahi.utils.coco import Coco, CocoAnnotation, CocoCategory, CocoImage
+
+        coco = Coco(name="dataset", ignore_negative_samples=True, image_id_setting="manual")
+        coco.add_category(CocoCategory(id=1, name="a"))
+        for i in range(4):
+            coco_image = CocoImage(file_name=f"{i}.jpg", height=10, width=10, id=100 + i)
+            if i % 2 == 0:
+                coco_image.add_annotation(CocoAnnotation(bbox=[1, 1, 3, 3], category_id=1, category_name="a"))
+            coco.add_image(coco_image)
+
+        derived = [*coco.split_coco_as_train_val(train_split_rate=0.5).values(), coco.get_subsampled_coco(1)]
+        for derived_coco in derived:
+            assert derived_coco.ignore_negative_samples
+            assert derived_coco.image_id_setting == "manual"
+            assert all(image["id"] >= 100 for image in derived_coco.json["images"])
+            assert len(derived_coco.json["images"]) == sum(len(image.annotations) > 0 for image in derived_coco.images)
+
     def test_coco2yolo(self) -> None:
         """Test exporting COCO format to YOLO format."""
         from sahi.utils.coco import Coco

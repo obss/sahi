@@ -919,6 +919,8 @@ class Coco:
             image_dir=self.image_dir,
             remapping_dict=self.remapping_dict,
             ignore_negative_samples=self.ignore_negative_samples,
+            clip_bboxes_to_img_dims=self.clip_bboxes_to_img_dims,
+            image_id_setting=self.image_id_setting,
         )
         # create category id mapping (currentid2desiredid_mapping)
         for coco_category in self.categories:
@@ -1302,16 +1304,13 @@ class Coco:
         val_images = shuffled_images[num_train:]
 
         # form train val coco objects
-        train_coco = Coco(
-            name=self.name if self.name else "split" + "_train",
-            image_dir=self.image_dir,
-        )
+        train_coco = self._copy_without_images()
+        train_coco.name = self.name if self.name else "split" + "_train"
         train_coco.images = train_images
-        train_coco.categories = self.categories
 
-        val_coco = Coco(name=self.name if self.name else "split" + "_val", image_dir=self.image_dir)
+        val_coco = self._copy_without_images()
+        val_coco.name = self.name if self.name else "split" + "_val"
         val_coco.images = val_images
-        val_coco.categories = self.categories
 
         # return result
         return {
@@ -1411,6 +1410,8 @@ class Coco:
             image_dir=self.image_dir,
             remapping_dict=self.remapping_dict,
             ignore_negative_samples=self.ignore_negative_samples,
+            clip_bboxes_to_img_dims=self.clip_bboxes_to_img_dims,
+            image_id_setting=self.image_id_setting,
         )
         # categories are already remapped, copy them instead of remapping again
         coco.categories = copy.deepcopy(self.categories)
