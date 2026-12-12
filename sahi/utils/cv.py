@@ -845,8 +845,9 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
     covering columns 0 to 9 gives a polygon from x=0 to x=10 with the same area and bbox as the mask.
     """
     # Generate polygons from mask
-    mask = np.squeeze(bool_mask)
-    mask = mask.astype(np.uint8)
+    # squeeze only the batch or channel axes, a mask that is one row or one column tall stays 2D
+    extra_axes = [axis for axis, size in enumerate(bool_mask.shape) if size == 1][: max(bool_mask.ndim - 2, 0)]
+    mask = np.squeeze(bool_mask, axis=tuple(extra_axes)).astype(np.uint8)
     rows = np.flatnonzero(mask.any(axis=1))
     cols = np.flatnonzero(mask.any(axis=0))
     if len(rows) == 0:
