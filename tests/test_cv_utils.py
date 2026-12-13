@@ -128,15 +128,21 @@ class TestCvUtils:
         result = get_coco_segmentation_from_bool_mask(mask)
         assert len(result) == 2
 
-    @pytest.mark.parametrize("shape", [(1, 5), (5, 1), (1, 1)])
-    def test_get_coco_segmentation_from_bool_mask_one_pixel_wide_array(self, shape: tuple[int, int]) -> None:
-        """A mask array that is itself one row or one column must not be squeezed to 1D."""
+    @pytest.mark.parametrize(
+        ("shape", "height", "width"),
+        [
+            ((1, 5), 1, 5),
+            ((5, 1), 5, 1),
+            ((1, 1), 1, 1),
+            ((1, 1, 5), 1, 5),
+            ((1, 5, 1), 5, 1),
+            ((3, 4, 1), 3, 4),
+        ],
+    )
+    def test_get_coco_segmentation_from_bool_mask_keeps_2d(self, shape: tuple, height: int, width: int) -> None:
+        """Batch and channel axes are squeezed, a one row or one column mask stays 2D."""
         mask = np.ones(shape, dtype=bool)
-        height, width = shape
-        expected = [[0, 0, 0, height, width, height, width, 0]]
-        assert get_coco_segmentation_from_bool_mask(mask) == expected
-        assert get_coco_segmentation_from_bool_mask(mask[None]) == expected
-        assert get_coco_segmentation_from_bool_mask(np.ones((3, 4, 1), dtype=bool)) == [[0, 0, 0, 3, 4, 3, 4, 0]]
+        assert get_coco_segmentation_from_bool_mask(mask) == [[0, 0, 0, height, width, height, width, 0]]
 
     def test_get_bool_mask_from_coco_segmentation(self) -> None:
         """Test boolean mask from COCO segmentation."""

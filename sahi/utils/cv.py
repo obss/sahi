@@ -845,16 +845,17 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
     covering columns 0 to 9 gives a polygon from x=0 to x=10 with the same area and bbox as the mask.
     """
     # Generate polygons from mask
-    # squeeze only the batch or channel axes, a mask that is one row or one column tall stays 2D
-    extra_axes = [axis for axis, size in enumerate(bool_mask.shape) if size == 1][: max(bool_mask.ndim - 2, 0)]
-    mask = np.squeeze(bool_mask, axis=tuple(extra_axes)).astype(np.uint8)
+    # drop batch or channel axes only, so a mask that is one row or one column tall stays 2D
+    mask = bool_mask
+    while mask.ndim > 2 and 1 in mask.shape:
+        mask = mask.squeeze(axis=mask.shape.index(1))
     rows = np.flatnonzero(mask.any(axis=1))
     cols = np.flatnonzero(mask.any(axis=0))
     if len(rows) == 0:
         return []
     # OpenCV traces the centers of the border pixels. At twice the size every pixel is split in
     # two, so each traced point lies on one side of a pixel edge and maps back onto that edge.
-    mask = mask[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+    mask = mask[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1].astype(np.uint8)
     mask = cv2.resize(mask, (mask.shape[1] * 2, mask.shape[0] * 2), interpolation=cv2.INTER_NEAREST)
     mask = cv2.copyMakeBorder(mask, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=(0, 0, 0))
     offset = (2 * int(cols[0]) - 1, 2 * int(rows[0]) - 1)
