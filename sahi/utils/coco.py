@@ -2233,7 +2233,8 @@ class CocoVid:
             coco_dict["videos"].append(coco_video.json)
 
             frame_id = 0
-            instance_id_set = set()
+            # instance ids are unique within their video only, number them over the whole dataset
+            instance_id_to_global_id: dict[int, int] = {}
             for cocovid_image in coco_video.images:
                 cocovid_image.id = image_id
                 cocovid_image.frame_id = frame_id
@@ -2241,22 +2242,25 @@ class CocoVid:
                 coco_dict["images"].append(cocovid_image.json)
 
                 for cocovid_annotation in cocovid_image.annotations:
-                    if cocovid_annotation.instance_id is not None:
-                        instance_id_set.add(cocovid_annotation.instance_id)
-                        cocovid_annotation.instance_id += global_instance_id
-
                     cocovid_annotation.id = annotation_id
                     cocovid_annotation.image_id = cocovid_image.id
-                    coco_dict["annotations"].append(cocovid_annotation.json)
+                    annotation_json = cocovid_annotation.json
+
+                    instance_id = cocovid_annotation.instance_id
+                    if instance_id is not None:
+                        if instance_id not in instance_id_to_global_id:
+                            instance_id_to_global_id[instance_id] = global_instance_id
+                            global_instance_id += 1
+                        annotation_json["instance_id"] = instance_id_to_global_id[instance_id]
+                    coco_dict["annotations"].append(annotation_json)
 
                     # increment annotation_id
                     annotation_id = copy.deepcopy(annotation_id + 1)
                 # increment image_id and frame_id
                 image_id = copy.deepcopy(image_id + 1)
                 frame_id = copy.deepcopy(frame_id + 1)
-            # increment video_id and global_instance_id
+            # increment video_id
             video_id = copy.deepcopy(video_id + 1)
-            global_instance_id += len(instance_id_set)
 
         return coco_dict
 

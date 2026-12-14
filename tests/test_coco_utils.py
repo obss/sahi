@@ -878,10 +878,32 @@ class TestCocoUtils:
         export_coco_as_yolo(output_dir=output_dir, train_coco=coco, val_coco=coco, numpy_seed=0)
 
     def test_cocovid(self) -> None:
-        """Test CocoVid class (placeholder)."""
-        # from sahi.utils.coco import CocoVid
-        # TODO
-        pass
+        """Number instances over all videos, the same way every time the json is read."""
+        from sahi.utils.coco import CocoCategory, CocoVid, CocoVidAnnotation, CocoVideo, CocoVidImage
+
+        cocovid = CocoVid()
+        cocovid.add_category(CocoCategory(id=0, name="car"))
+        # the tracks of each frame, per video
+        for name, frames in {"a": [[5, 9], [9, None]], "b": [[7], [5, 7]]}.items():
+            video = CocoVideo(name=name, height=100, width=100)
+            for frame_id, instance_ids in enumerate(frames):
+                image = CocoVidImage(file_name=f"{name}{frame_id}.jpg", height=100, width=100)
+                for instance_id in instance_ids:
+                    image.add_annotation(
+                        CocoVidAnnotation(
+                            category_id=0, category_name="car", bbox=[1, 2, 30, 40], instance_id=instance_id
+                        )
+                    )
+                video.add_cocovidimage(image)
+            cocovid.add_video(video)
+
+        coco_dict = cocovid.json
+
+        assert [annotation["instance_id"] for annotation in coco_dict["annotations"]] == [1, 2, 2, None, 3, 4, 3]
+        assert [image["video_id"] for image in coco_dict["images"]] == [1, 1, 2, 2]
+        assert [image["frame_id"] for image in coco_dict["images"]] == [0, 1, 0, 1]
+        assert cocovid.json == coco_dict
+        assert cocovid.videos[0].images[0].annotations[0].instance_id == 5
 
     def test_bbox_clipping(self) -> None:
         """Test bounding box clipping to image boundaries."""
