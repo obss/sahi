@@ -265,3 +265,21 @@ class TestSlicing:
         expected = np.zeros((2, 100, 100), dtype=bool)
         expected[:, shift_y : shift_y + 30, shift_x : shift_x + 30] = masks
         np.testing.assert_array_equal(shifted_masks, expected)
+
+    def test_shift_masks_empty_batch(self) -> None:
+        """A tile without detections still has a batch dimension."""
+        shifted = shift_masks(np.empty((0, 8, 12), dtype=bool), [3, 4], [20, 30])
+        assert shifted.shape == (0, 20, 30)
+        assert shifted.dtype == np.bool_
+
+    @pytest.mark.parametrize("offset", [(2, 1), (-2, -1), (7, 5), (-7, -5)])
+    def test_shift_masks_clips_to_image(self, offset: tuple[int, int]) -> None:
+        """Only pixels inside the destination image should survive translation."""
+        masks = np.eye(5, 7, dtype=bool)[None, :, :]
+        shifted = shift_masks(masks, offset, [5, 7])
+        x, y = offset
+        expected = np.zeros_like(masks)
+        for i in range(5):
+            if 0 <= i + y < 5 and 0 <= i + x < 7:
+                expected[0, i + y, i + x] = True
+        np.testing.assert_array_equal(shifted, expected)

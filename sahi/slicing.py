@@ -11,7 +11,7 @@ from PIL import Image
 from shapely.errors import TopologicalError
 from tqdm import tqdm
 
-from sahi.annotation import BoundingBox, Mask
+from sahi.annotation import BoundingBox
 from sahi.logger import logger
 from sahi.utils.coco import Coco, CocoAnnotation, CocoImage, create_coco_dict
 from sahi.utils.cv import IMAGE_EXTENSIONS_LOSSY, read_image_as_pil
@@ -788,10 +788,14 @@ def shift_masks(masks: np.ndarray, offset: Sequence[int], full_shape: Sequence[i
     if masks is None:
         return masks
 
-    shifted_masks = []
-    for bool_mask in masks:
-        mask = Mask.from_bool_mask(bool_mask, full_shape=list(full_shape[:2]), shift_amount=list(offset[:2]))
-        mask = mask.get_shifted_mask()
-        shifted_masks.append(mask.bool_mask)
+    n, height, width = masks.shape
+    full_height, full_width = full_shape[:2]
+    x, y = offset[:2]
+    shifted = np.zeros((n, full_height, full_width), dtype=bool)
 
-    return np.stack(shifted_masks, axis=0)
+    # Copy only the intersection of the translated tile and the full image.
+    left, top = max(0, x), max(0, y)
+    right, bottom = min(full_width, x + width), min(full_height, y + height)
+    if left < right and top < bottom:
+        shifted[:, top:bottom, left:right] = masks[:, top - y : bottom - y, left - x : right - x]
+    return shifted
