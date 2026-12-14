@@ -1543,7 +1543,12 @@ class Coco:
 
 
 def export_yolo_images_and_txts_from_coco_object(
-    output_dir: str, coco: Coco, ignore_negative_samples: bool = False, mp: bool = False, disable_symlink: bool = False
+    output_dir: str,
+    coco: Coco,
+    ignore_negative_samples: bool = False,
+    mp: bool = False,
+    disable_symlink: bool = False,
+    names: list[str | None] | None = None,
 ) -> None:
     """Create image symlinks and annotation txts in yolo format from coco dataset.
 
@@ -1559,6 +1564,8 @@ def export_yolo_images_and_txts_from_coco_object(
             Should be called in 'if __name__ == __main__:' block.
         disable_symlink: bool
             If True, symlinks are not created. Instead images are copied.
+        names: list[str]
+            The `names` list of the data yaml, when it was not made from the categories of `coco`.
     """
     logger.info("generating image symlinks and annotation files for yolo...")
     # symlink is not supported in colab
@@ -1567,7 +1574,10 @@ def export_yolo_images_and_txts_from_coco_object(
         disable_symlink = True
     image_dir = coco.image_dir or ""
     # yolo class ids are the positions of the categories in the data yaml `names` list
-    category_id_to_yolo_id = {category_id: ind for ind, category_id in enumerate(coco.category_mapping)}
+    if names is None:
+        category_id_to_yolo_id = {category_id: ind for ind, category_id in enumerate(coco.category_mapping)}
+    else:
+        category_id_to_yolo_id = {category_id: names.index(name) for category_id, name in coco.category_mapping.items()}
     if mp:
         with Pool(processes=48) as pool:
             args = [
@@ -2377,6 +2387,14 @@ def export_coco_as_yolo(
     val_dir = Path(os.path.abspath(output_dir)) / "val/"
     val_dir.mkdir(parents=True, exist_ok=True)  # create dir
 
+    assert val_coco, "Validation Coco object not set"
+    # both splits share one data yaml, but their category lists can differ in order or length
+    names = list(train_coco.category_mapping.values())
+    val_only_names = [name for name in val_coco.category_mapping.values() if name not in names]
+    if val_only_names:
+        logger.warning(f"categories that are only in val_coco are added to the data yaml: {val_only_names}")
+        names += val_only_names
+
     # create image symlinks and annotation txts
     export_yolo_images_and_txts_from_coco_object(
         output_dir=str(train_dir),
@@ -2384,22 +2402,23 @@ def export_coco_as_yolo(
         ignore_negative_samples=train_coco.ignore_negative_samples,
         mp=False,
         disable_symlink=disable_symlink,
+        names=names,
     )
-    assert val_coco, "Validation Coco object not set"
     export_yolo_images_and_txts_from_coco_object(
         output_dir=str(val_dir),
         coco=val_coco,
         ignore_negative_samples=val_coco.ignore_negative_samples,
         mp=False,
         disable_symlink=disable_symlink,
+        names=names,
     )
 
     # create yolov5 data yaml
     data = {
         "train": str(train_dir).replace("\\", "/"),
         "val": str(val_dir).replace("\\", "/"),
-        "nc": len(train_coco.category_mapping),
-        "names": list(train_coco.category_mapping.values()),
+        "nc": len(names),
+        "names": names,
     }
     yaml_path = str(Path(output_dir) / "data.yml")
     with open(yaml_path, "w") as outfile:
