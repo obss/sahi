@@ -29,6 +29,14 @@ By default SAHI automatically picks the best available backend at runtime:
 2. **numba**: if the `numba` package is installed.
 3. **numpy**: always available as the final fallback.
 
+When torchvision is picked and numba is installed, greedy NMM (the default
+postprocess of `get_sliced_prediction`) and IOS NMS on fewer than 2000
+predictions still run on numba: the torchvision backend runs them on the CPU
+with the numpy loops below 1024 predictions, where numba is several times
+faster. IOU NMS (`torchvision.ops.nms`), NMM and larger inputs run on
+torchvision. Pin a backend with `set_postprocess_backend` to run every operation
+on it.
+
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
 
