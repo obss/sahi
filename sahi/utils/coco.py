@@ -1633,10 +1633,11 @@ def export_single_yolo_image_and_corresponding_txt(
         coco_image_path = os.path.abspath(str(Path(coco_image_dir) / coco_image.file_name))
 
     yolo_image_path_temp = str(Path(output_dir) / Path(coco_image.file_name).name)
-    # increment target file name if already present
+    # increment target file name if the image or its label file is already present,
+    # images that differ only in their suffix would write to the same label file
     yolo_image_path = copy.deepcopy(yolo_image_path_temp)
     name_increment = 2
-    while Path(yolo_image_path).is_file():
+    while Path(yolo_image_path).is_file() or Path(yolo_image_path).with_suffix(".txt").is_file():
         parent_dir = Path(yolo_image_path_temp).parent
         filename = Path(yolo_image_path_temp).stem
         filesuffix = Path(yolo_image_path_temp).suffix
