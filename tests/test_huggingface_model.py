@@ -2,6 +2,8 @@
 
 from typing import Any, cast
 
+import pytest
+
 from sahi.logger import logger
 from sahi.models.huggingface import HuggingfaceDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction
@@ -284,3 +286,11 @@ def test_get_sliced_prediction_huggingface() -> None:
     assert num_person == 0
     assert num_truck == 1
     assert num_car == 20
+
+
+@pytest.mark.parametrize("family", ["DFine", "RfDetr", "DabDetr", "LwDetr", "Deimv2"])
+def test_sigmoid_classification_families(family: str) -> None:
+    detection_model = HuggingfaceDetectionModel(load_at_init=False)
+    detection_model.model = type(f"{family}ForObjectDetection", (), {})()
+
+    assert detection_model._uses_sigmoid_cls
