@@ -358,6 +358,8 @@ def slice_image(
     out_ext: str | None = None,
     verbose: bool | None = False,
     exif_fix: bool = True,
+    *,
+    ignore_negative_samples: bool = False,
 ) -> SliceImageResult:
     """Slice a large image into smaller windows. If output_file_name and output_dir is given, export sliced images.
 
@@ -384,6 +386,7 @@ def slice_image(
         verbose (bool, optional): Switch to print relevant values to screen.
             Default 'False'.
         exif_fix (bool): Whether to apply an EXIF fix to the image.
+        ignore_negative_samples: Skip tiles with no retained annotations when annotations are provided.
 
     Returns:
         sliced_image_result: SliceImageResult:
@@ -425,8 +428,6 @@ def slice_image(
         overlap_width_ratio=overlap_width_ratio,
     )
 
-    n_ims = 0
-
     # init images and annotations lists
     sliced_image_result = SliceImageResult(
         original_image_size=[image_height, image_width], image_dir=output_dir, original_image=image_arr
@@ -438,8 +439,6 @@ def slice_image(
 
     # iterate over slices
     for slice_bbox in slice_bboxes:
-        n_ims += 1
-
         # extract image
         tlx = slice_bbox[0]
         tly = slice_bbox[1]
@@ -462,6 +461,8 @@ def slice_image(
                 prepared_annotations, slice_bbox, min_area_ratio_val
             ):
                 coco_image.add_annotation(sliced_coco_annotation)
+            if ignore_negative_samples and not coco_image.annotations:
+                continue
 
         # create sliced image and append to sliced_image_result
         sliced_image = SlicedImage(
@@ -470,7 +471,7 @@ def slice_image(
         sliced_image_result.add_sliced_image(sliced_image)
 
     # export slices if output directory is provided
-    if output_file_name and output_dir:
+    if output_file_name and output_dir and len(sliced_image_result):
         # Use a context-managed ThreadPoolExecutor for clean shutdown and
         # limit workers based on CPU count to avoid oversubscription.
         max_workers = min(MAX_WORKERS, len(sliced_image_result))
@@ -486,9 +487,7 @@ def slice_image(
                 )
             )
 
-    verboselog(
-        "Num slices: " + str(n_ims) + " slice_height: " + str(slice_height) + " slice_width: " + str(slice_width)
-    )
+    verboselog(f"Num slices: {len(sliced_image_result)} slice_height: {slice_height} slice_width: {slice_width}")
 
     return sliced_image_result
 
@@ -568,6 +567,7 @@ def slice_coco(
                 out_ext=out_ext,
                 verbose=verbose,
                 exif_fix=exif_fix,
+                ignore_negative_samples=bool(ignore_negative_samples),
             )
             # append slice outputs
             sliced_coco_images.extend(slice_image_result.coco_images)
