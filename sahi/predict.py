@@ -134,8 +134,8 @@ def get_prediction(
         >>> print(model.confidence_threshold)  # still 0.3
 
     Returns:
-        A dict with fields:
-            object_prediction_list: a list of ObjectPrediction
+        PredictionResult: with the attributes
+            object_prediction_list: a list of sahi.prediction.ObjectPrediction
             durations_in_seconds: a dict containing elapsed times for profiling
     """
     original_confidence_threshold = detection_model.confidence_threshold
@@ -297,7 +297,7 @@ def get_sliced_prediction(
         >>> print(model.confidence_threshold)  # still 0.3
 
     Returns:
-        A Dict with fields:
+        PredictionResult: with the attributes
             object_prediction_list: a list of sahi.prediction.ObjectPrediction
             durations_in_seconds: a dict containing elapsed times for profiling
     """
