@@ -9,6 +9,7 @@ from PIL import Image
 
 from sahi.slicing import (
     _slice_file_suffix,
+    get_slice_bboxes,
     process_coco_annotations,
     shift_bboxes,
     shift_masks,
@@ -98,6 +99,31 @@ class TestSlicing:
         assert slice_image_result.coco_images[0].annotations == []
         assert slice_image_result.coco_images[15].annotations[1].area == 7296
         assert slice_image_result.coco_images[15].annotations[1].bbox == [17, 186, 48, 152]
+
+    @pytest.mark.parametrize("ratio", [-0.5, -0.01, 1.0, 1.5])
+    @pytest.mark.parametrize("on_height", [True, False], ids=["height", "width"])
+    def test_get_slice_bboxes_rejects_overlap_ratio_out_of_range(self, on_height: bool, ratio: float) -> None:
+        """A negative ratio would leave gaps between slices, and 1.0 or more would never advance."""
+        height_ratio, width_ratio = (ratio, 0.2) if on_height else (0.2, ratio)
+        with pytest.raises(ValueError, match="Overlap ratio must be"):
+            get_slice_bboxes(
+                100,
+                100,
+                slice_height=40,
+                slice_width=40,
+                overlap_height_ratio=height_ratio,
+                overlap_width_ratio=width_ratio,
+            )
+
+    @pytest.mark.parametrize("ratio", [0.0, 0.2, 0.99])
+    def test_get_slice_bboxes_covers_every_pixel(self, ratio: float) -> None:
+        """Ratios in [0, 1) cover the whole image."""
+        covered = np.zeros((100, 100), dtype=bool)
+        for x_min, y_min, x_max, y_max in get_slice_bboxes(
+            100, 100, slice_height=40, slice_width=40, overlap_height_ratio=ratio, overlap_width_ratio=ratio
+        ):
+            covered[y_min:y_max, x_min:x_max] = True
+        assert covered.all()
 
     def test_slice_coco(self) -> None:
         """Test slicing COCO annotations and images."""

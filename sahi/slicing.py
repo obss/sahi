@@ -63,10 +63,11 @@ def get_slice_bboxes(
     y_max = y_min = 0
 
     if slice_height and slice_width:
-        if overlap_height_ratio is not None and overlap_height_ratio >= 1.0:
-            raise ValueError("Overlap ratio must be less than 1.0")
-        if overlap_width_ratio is not None and overlap_width_ratio >= 1.0:
-            raise ValueError("Overlap ratio must be less than 1.0")
+        # a negative overlap leaves a gap between neighbouring slices that no slice covers
+        if overlap_height_ratio is not None and not 0.0 <= overlap_height_ratio < 1.0:
+            raise ValueError(f"Overlap ratio must be at least 0.0 and less than 1.0, got {overlap_height_ratio}")
+        if overlap_width_ratio is not None and not 0.0 <= overlap_width_ratio < 1.0:
+            raise ValueError(f"Overlap ratio must be at least 0.0 and less than 1.0, got {overlap_width_ratio}")
         y_overlap = int((overlap_height_ratio if overlap_height_ratio is not None else 0.2) * slice_height)
         x_overlap = int((overlap_width_ratio if overlap_width_ratio is not None else 0.2) * slice_width)
     elif auto_slice_resolution:
