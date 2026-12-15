@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from sahi.models.base import DetectionModel
 from sahi.models.ultralytics import UltralyticsDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction, predict
 from sahi.utils.cv import read_image
@@ -460,6 +461,32 @@ def test_get_sliced_prediction_batch_size() -> None:
     set_bs1 = sorted(serialize_pred(p) for p in preds_bs1)
     set_bs4 = sorted(serialize_pred(p) for p in preds_bs4)
     assert set_bs1 == set_bs4, "batch_size=1 and batch_size=4 should produce identical predictions"
+
+
+class _NoInferenceModel(DetectionModel):
+    """A model without weights that fails the test if any slice reaches it."""
+
+    def load_model(self) -> None:
+        self.set_model(object())
+
+    def set_model(self, model: Any, **kwargs: Any) -> None:
+        self.model = model
+
+    def perform_inference(self, image: np.ndarray) -> None:
+        raise AssertionError("no slice should be predicted")
+
+
+@pytest.mark.parametrize("postprocess_type", ["FOO", "nms"])
+@pytest.mark.parametrize("confidence_threshold", [0.05, 0.3], ids=["low-confidence", "default-confidence"])
+def test_get_sliced_prediction_rejects_unknown_postprocess_type(
+    postprocess_type: str, confidence_threshold: float
+) -> None:
+    """An unknown type raises before any slice is predicted, also when a low confidence switches to NMS."""
+    model = _NoInferenceModel(confidence_threshold=confidence_threshold)
+    image = np.zeros((64, 64, 3), dtype=np.uint8)
+
+    with pytest.raises(ValueError, match="postprocess_type should be one of"):
+        get_sliced_prediction(image, model, slice_height=32, slice_width=32, postprocess_type=postprocess_type)
 
 
 @pytest.mark.skipif(sys.version_info[:2] != (3, 11), reason="MMDet tests only run on Python 3.11")

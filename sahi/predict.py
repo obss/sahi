@@ -305,6 +305,12 @@ def get_sliced_prediction(
         raise ValueError(f"batch_size must be >= 1, got {batch_size}")
     if detection_model is None:
         raise ValueError("detection_model must be provided for sliced prediction")
+    # check the given type before slicing, and before the low confidence and OBB switches replace it
+    if postprocess_type not in POSTPROCESS_NAME_TO_CLASS.keys():
+        raise ValueError(
+            f"postprocess_type should be one of {list(POSTPROCESS_NAME_TO_CLASS.keys())} "
+            f"but given as {postprocess_type}"
+        )
 
     original_confidence_threshold = detection_model.confidence_threshold
     if confidence_threshold is not None:
@@ -347,11 +353,6 @@ def get_sliced_prediction(
             # Only NMS is supported for OBB model outputs
             postprocess_type = "NMS"
 
-        if postprocess_type not in POSTPROCESS_NAME_TO_CLASS.keys():
-            raise ValueError(
-                f"postprocess_type should be one of {list(POSTPROCESS_NAME_TO_CLASS.keys())} "
-                f"but given as {postprocess_type}"
-            )
         postprocess_constructor = POSTPROCESS_NAME_TO_CLASS[postprocess_type]
         postprocess = postprocess_constructor(
             match_threshold=postprocess_match_threshold,
