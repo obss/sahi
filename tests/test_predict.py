@@ -1,5 +1,6 @@
 """Tests for prediction and model inference."""
 
+import re
 import shutil
 import sys
 from collections import Counter
@@ -10,8 +11,10 @@ from typing import Any
 import numpy as np
 import pytest
 
+from sahi.models.base import DetectionModel
 from sahi.models.ultralytics import UltralyticsDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction, predict
+from sahi.prediction import ObjectPrediction
 from sahi.utils.cv import read_image
 from sahi.utils.file import download_from_url
 
@@ -171,6 +174,77 @@ def test_prediction_category_remapping() -> None:
     assert result_counts["car"] > 0
     assert result_counts["truck"] == 0
     assert result_counts["person"] == 0
+
+
+class _TwoCategoryModel(DetectionModel):
+    """Predicts one "car" (id 0) and one "person" (id 1) box on every image, without weights."""
+
+    def load_model(self) -> None:
+        self.set_model(object())
+
+    def set_model(self, model: Any, **kwargs: Any) -> None:
+        self.model = model
+        self.category_mapping = {"0": "car", "1": "person"}
+
+    def perform_inference(self, image: np.ndarray) -> None:
+        self._original_predictions = [([1, 1, 5, 5], 0.9, 0), ([6, 6, 9, 9], 0.8, 1)]
+
+    def _create_object_prediction_list_from_original_predictions(
+        self,
+        shift_amount_list: list[list[int | float]] | None = [[0, 0]],
+        full_shape_list: list[list[int | float]] | None = None,
+    ) -> None:
+        assert self.category_mapping is not None
+        shift_amount = shift_amount_list[0] if shift_amount_list else [0, 0]
+        full_shape = full_shape_list[0] if full_shape_list else None
+        self._object_prediction_list_per_image = [
+            [
+                ObjectPrediction(
+                    bbox=bbox,
+                    score=score,
+                    category_id=category_id,
+                    category_name=self.category_mapping[str(category_id)],
+                    shift_amount=shift_amount,
+                    full_shape=full_shape,
+                )
+                for bbox, score, category_id in self._original_predictions
+            ]
+        ]
+
+
+@pytest.mark.parametrize("sliced", [False, True], ids=["standard", "sliced"])
+def test_category_remapping_maps_ids_and_keeps_names(sliced: bool) -> None:
+    """Keys are the original ids as strings, values the new ids; names stay."""
+    model = _TwoCategoryModel(category_remapping={"0": 3, "1": 4}, confidence_threshold=0.3)
+    image = np.zeros((20, 20, 3), dtype=np.uint8)
+
+    if sliced:
+        result = get_sliced_prediction(image, model, slice_height=20, slice_width=20, perform_standard_pred=False)
+    else:
+        result = get_prediction(image, model)
+
+    assert sorted((p.category.id, p.category.name) for p in result.object_prediction_list) == [
+        (3, "car"),
+        (4, "person"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("category_remapping", "missing"),
+    [({"car": 3}, "'0' ('car')"), ({"0": 3}, "'1' ('person')")],
+    ids=["name-key", "id-missing"],
+)
+@pytest.mark.parametrize("sliced", [False, True], ids=["standard", "sliced"])
+def test_category_remapping_names_a_missing_id(category_remapping: dict, missing: str, sliced: bool) -> None:
+    """A predicted id without a key raises ValueError naming it, not a bare KeyError."""
+    model = _TwoCategoryModel(category_remapping=category_remapping, confidence_threshold=0.3)
+    image = np.zeros((20, 20, 3), dtype=np.uint8)
+
+    with pytest.raises(ValueError, match=re.escape(f"no entry for category id {missing}")):
+        if sliced:
+            get_sliced_prediction(image, model, slice_height=20, slice_width=20, perform_standard_pred=False)
+        else:
+            get_prediction(image, model)
 
 
 @pytest.mark.skipif(sys.version_info[:2] != (3, 11), reason="MMDet tests only run on Python 3.11")

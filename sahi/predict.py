@@ -563,7 +563,8 @@ def predict(
         model_category_mapping: dict
             Mapping from category id (str) to category name (str) e.g. {"1": "pedestrian"}
         model_category_remapping: dict: str to int
-            Remap category ids after performing inference
+            Remap category ids after performing inference. Keys are the model's category ids as strings, values the
+            new ids, e.g. {"0": 3}. Category names are kept. Every predicted id needs a key.
         source: str
             Folder directory that contains images or path of the image to be predicted. Also video to be predicted.
         no_standard_prediction: bool
@@ -963,7 +964,8 @@ def predict_fiftyone(
         model_category_mapping: dict
             Mapping from category id (str) to category name (str) e.g. {"1": "pedestrian"}
         model_category_remapping: dict: str to int
-            Remap category ids after performing inference
+            Remap category ids after performing inference. Keys are the model's category ids as strings, values the
+            new ids, e.g. {"0": 3}. Category names are kept. Every predicted id needs a key.
         dataset_json_path: str
             If coco file path is provided, detection results will be exported in coco json format.
         image_dir: str

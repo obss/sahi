@@ -453,7 +453,7 @@ Tüm modeller `AutoDetectionModel.from_pretrained()` içinde şu parametreleri k
 | `confidence_threshold` | float | Bir tespiti tutmak için minimum skor (varsayılan: 0.3) |
 | `device` | str | `"cpu"`, `"cuda:0"`, `"mps"` vb. |
 | `category_mapping` | dict | Kategori ID'lerini isimlere haritalar, anahtarlar string olmalıdır: `{"0": "car", "1": "person"}` |
-| `category_remapping` | dict | Inference sonrasında kategori isimlerini yeniden haritalar |
+| `category_remapping` | dict | Inference sonrasında kategori ID'lerini yeniden haritalar, anahtarlar string olarak orijinal ID'ler ve değerler yeni ID'lerdir: `{"0": 3, "1": 4}`. Kategori isimleri korunur |
 | `image_size` | int | Model girdi çözünürlüğünü geçersiz kılar |
 | `load_at_init` | bool | Ağırlıkları hemen yükler (varsayılan: True) |
 
