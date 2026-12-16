@@ -26,6 +26,17 @@ class TestAnnotation:
         assert expanded_bbox.to_xyxy() == [23.0, 18.0, 107.0, 162.0]
         assert shifted_bbox.to_xyxy() == [80.0, 70.0, 150.0, 190.0]
 
+    def test_expanded_box_keeps_slice_offset(self) -> None:
+        """Expand and clip in slice coordinates before shifting to the full image."""
+        from sahi.annotation import BoundingBox
+
+        bbox = BoundingBox((2, 10, 42, 30), shift_amount=(100, 200))
+        assert bbox.get_expanded_box(ratio=0).to_shifted_xyxy() == bbox.to_shifted_xyxy()
+
+        expanded = bbox.get_expanded_box(ratio=0.25, max_x=50, max_y=32)
+        assert expanded.to_xyxy() == [0, 5, 50, 32]
+        assert expanded.get_shifted_box().to_xyxy() == [100, 205, 150, 232]
+
     def test_bounding_box_immutability(self) -> None:
         """Test that BoundingBox instances are immutable."""
         import dataclasses
