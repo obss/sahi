@@ -10,16 +10,29 @@ from ultralytics.data.loaders import LoadPilAndNumpy, SourceTypes
 from ultralytics.engine.predictor import BasePredictor
 
 
+def tile_batch(tiles: list[torch.Tensor], dtype: torch.dtype, channels_last: bool) -> torch.Tensor:
+    """Stack HWC uint8 device tiles into the normalized BCHW batch the network runs on."""
+    # A stacked HWC batch permuted to BCHW already has channels last strides: an FP16 PyTorch
+    # network takes it as is, others get the dense layout.
+    layout = torch.channels_last if channels_last and dtype == torch.float16 else torch.contiguous_format
+    return torch.stack(tiles).permute(0, 3, 1, 2).to(dtype=dtype, memory_format=layout).div_(255)
+
+
 class TileSource(LoadPilAndNumpy):
     """Pair CUDA RGB views for inference with the original BGR pixels used by Results."""
 
     source_type = SourceTypes(tensor=True)
 
-    def __init__(self, images: list[np.ndarray], tiles: list[torch.Tensor]) -> None:
-        """Initialize one image batch with matching host and device tiles."""
+    def __init__(
+        self,
+        images: list[np.ndarray],
+        tiles: list[torch.Tensor],
+        dtype: torch.dtype = torch.float32,
+        channels_last: bool = True,
+    ) -> None:
+        """Initialize one image batch with matching host and device tiles in the dtype the network runs in."""
         super().__init__(images)
-        batch = torch.stack(tiles).permute(0, 3, 1, 2).to(dtype=torch.float32, memory_format=torch.contiguous_format)
-        self.pixels = batch.div_(255)
+        self.pixels = tile_batch(tiles, dtype, channels_last)
 
     def __iter__(self) -> Iterator[tuple[list[str], torch.Tensor, list[str]]]:
         """Yield the normalized tensor for this batch while retaining the host images."""
