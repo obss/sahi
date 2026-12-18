@@ -11,7 +11,7 @@ from PIL import Image
 from shapely.errors import TopologicalError
 from tqdm import tqdm
 
-from sahi.annotation import BoundingBox, Mask
+from sahi.annotation import BoundingBox
 from sahi.logger import logger
 from sahi.utils.coco import Coco, CocoAnnotation, CocoImage, create_coco_dict
 from sahi.utils.cv import IMAGE_EXTENSIONS_LOSSY, read_image_as_pil
@@ -774,13 +774,15 @@ def shift_bboxes(bboxes: Any, offset: Sequence[int]) -> Any:
         return shifted_bboxes
 
 
-def shift_masks(masks: np.ndarray, offset: Sequence[int], full_shape: Sequence[int]) -> np.ndarray:
+def shift_masks(
+    masks: np.ndarray | Sequence[np.ndarray], offset: Sequence[int | float], full_shape: Sequence[int | float]
+) -> np.ndarray:
     """Shift masks to the original image.
 
     Args:
-        masks (np.ndarray): Boolean masks of shape (N, height, width) that need to be shifted.
-        offset (Sequence[int]): The offset to translate with shape of (2, ).
-        full_shape (Sequence[int]): A (height, width) tuple of the huge image's shape.
+        masks (np.ndarray | Sequence[np.ndarray]): Boolean masks of shape (N, height, width) that need to be shifted.
+        offset (Sequence[int | float]): The offset to translate with shape of (2, ).
+        full_shape (Sequence[int | float]): A (height, width) tuple of the huge image's shape.
 
     Returns:
         np.ndarray: Shifted masks.
@@ -789,10 +791,15 @@ def shift_masks(masks: np.ndarray, offset: Sequence[int], full_shape: Sequence[i
     if masks is None:
         return masks
 
-    shifted_masks = []
-    for bool_mask in masks:
-        mask = Mask.from_bool_mask(bool_mask, full_shape=list(full_shape[:2]), shift_amount=list(offset[:2]))
-        mask = mask.get_shifted_mask()
-        shifted_masks.append(mask.bool_mask)
+    masks = np.asarray(masks)
+    n, height, width = masks.shape
+    full_height, full_width = int(full_shape[0]), int(full_shape[1])
+    x, y = int(offset[0]), int(offset[1])
+    shifted = np.zeros((n, full_height, full_width), dtype=bool)
 
-    return np.stack(shifted_masks, axis=0)
+    # Copy only the intersection of the translated tile and the full image.
+    left, top = max(0, x), max(0, y)
+    right, bottom = min(full_width, x + width), min(full_height, y + height)
+    if left < right and top < bottom:
+        shifted[:, top:bottom, left:right] = masks[:, top - y : bottom - y, left - x : right - x]
+    return shifted
