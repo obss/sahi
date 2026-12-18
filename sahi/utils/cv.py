@@ -242,7 +242,20 @@ _EXIF_QUARTER_TURNS = frozenset({5, 6, 7, 8})
 
 # Modes Pillow converts to RGB the way OpenCV does. Deeper samples do not, and the
 # dtype only says so once the whole file has been decoded, which is the cost being cut.
-_ARRAY_DECODE_MODES = frozenset({"1", "CMYK", "L", "LA", "P", "PA", "RGB", "RGBA"})
+# CMYK is left to Pillow too, OpenCV rounds its RGB conversion differently.
+_ARRAY_DECODE_MODES = frozenset({"1", "L", "LA", "P", "PA", "RGB", "RGBA"})
+
+
+def _orientation_outside_exif(image: Image.Image) -> bool:
+    """Whether Pillow finds an orientation that is not in the EXIF block, e.g. one set only in XMP."""
+    orientation = image.getexif().get(_EXIF_ORIENTATION_TAG)
+    if orientation in (None, 1):
+        return False
+    exif = Image.Exif()
+    raw_exif = image.info.get("exif")
+    if raw_exif:
+        exif.load(raw_exif)
+    return exif.get(_EXIF_ORIENTATION_TAG) != orientation
 
 
 def _read_local_image_as_arr(path: str, exif_fix: bool = True) -> np.ndarray | None:
@@ -270,6 +283,9 @@ def _read_local_image_as_arr(path: str, exif_fix: bool = True) -> np.ndarray | N
             if header.format == "TIFF" and header.getexif().get(_EXIF_ORIENTATION_TAG) in _EXIF_QUARTER_TURNS:
                 # Pillow's TIFF plugin turns a quarter-turned image whatever exif_fix
                 # says, so OpenCV is not guaranteed to land on the same pixels.
+                return None
+            if exif_fix and _orientation_outside_exif(header):
+                # Pillow also reads the orientation from XMP, OpenCV only from EXIF
                 return None
     except Exception:
         # Whatever the PIL path would have to handle itself, including what only
