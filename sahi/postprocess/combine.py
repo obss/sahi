@@ -8,7 +8,7 @@ from typing import Any, overload
 import numpy as np
 
 from sahi.logger import logger
-from sahi.postprocess.backends import resolve_backend
+from sahi.postprocess.backends import disable_auto_numba, resolve_backend, resolve_operation_backend
 from sahi.postprocess.utils import (
     ObjectPredictionList,
     has_match,
@@ -36,7 +36,7 @@ _FUNC_NAME_MAP = {
 _dispatch_cache: dict[tuple[str, str], Callable[..., Any]] = {}
 
 
-def _dispatch(func_type: str) -> Callable[..., Any]:
+def _dispatch(func_type: str, match_metric: str, num_predictions: int) -> Callable[..., Any]:
     """Resolve and return the backend-specific function for a given operation type.
 
     Uses a two-level lookup table: first maps the requested backend name
@@ -48,18 +48,29 @@ def _dispatch(func_type: str) -> Callable[..., Any]:
     Args:
         func_type: The operation type to dispatch. One of "nms",
             "greedy_nmm", or "nmm".
+        match_metric: The overlap metric, "IOU" or "IOS".
+        num_predictions: Number of predictions. With the "auto" backend, the
+            metric and the size can change which backend runs the operation.
 
     Returns:
         The callable backend function for the requested operation.
     """
-    backend = resolve_backend()
+    backend = resolve_operation_backend(func_type, match_metric, num_predictions)
     key = (backend, func_type)
     cached = _dispatch_cache.get(key)
     if cached is not None:
         return cached
-    module_path = _BACKEND_MODULE_MAP[backend]
+    try:
+        module = importlib.import_module(_BACKEND_MODULE_MAP[backend])
+    except ImportError:
+        fallback = resolve_backend()
+        if backend != "numba" or fallback == "numba":
+            raise
+        # "auto" picked numba for a small input, but it is broken: use the main backend.
+        logger.warning(f"numba failed to import, running postprocessing on {fallback} instead")
+        disable_auto_numba()
+        return _dispatch(func_type, match_metric, num_predictions)
     func_name = _FUNC_NAME_MAP[func_type][backend]
-    module = importlib.import_module(module_path)
     func = getattr(module, func_name)
     _dispatch_cache[key] = func
     return func
@@ -171,7 +182,7 @@ def nms(
         return []
     if len(predictions) == 1:
         return [0]
-    return _dispatch("nms")(predictions, match_metric, match_threshold)
+    return _dispatch("nms", match_metric, len(predictions))(predictions, match_metric, match_threshold)
 
 
 def batched_nms(
@@ -216,7 +227,7 @@ def greedy_nmm(
         return {}
     if len(predictions) == 1:
         return {0: []}
-    return _dispatch("greedy_nmm")(predictions, match_metric, match_threshold)
+    return _dispatch("greedy_nmm", match_metric, len(predictions))(predictions, match_metric, match_threshold)
 
 
 def batched_greedy_nmm(
@@ -264,7 +275,7 @@ def nmm(
         return {}
     if len(predictions) == 1:
         return {0: []}
-    return _dispatch("nmm")(predictions, match_metric, match_threshold)
+    return _dispatch("nmm", match_metric, len(predictions))(predictions, match_metric, match_threshold)
 
 
 def batched_nmm(

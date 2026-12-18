@@ -30,7 +30,7 @@
         "For academic papers requiring high mAP: use postprocess_type='NMS', postprocess_match_metric='IOU', and confidence_threshold=0.01",
         "For real-world applications: use postprocess_type='GREEDYNMM', postprocess_match_metric='IOS' for better performance with fewer false positives",
         "Available postprocess_type values are 'GREEDYNMM' (default), 'NMM', 'NMS' and 'LSNMS'; postprocess_match_metric is 'IOU' or 'IOS'",
-        "Choose the postprocessing backend with sahi.postprocess.backends.set_postprocess_backend(): 'auto' (default, picks torchvision on GPU, then numba, then numpy), 'numpy', 'numba' or 'torchvision'",
+        "Choose the postprocessing backend with sahi.postprocess.backends.set_postprocess_backend(): 'auto' (default, picks torchvision on GPU, then numba, then numpy; on GPU, greedy NMM and IOS NMS on fewer than 1024 predictions still run on numba when it is installed), 'numpy', 'numba' or 'torchvision'",
         "If getting many false positives in sliced inference, increase slice_height and slice_width values",
         "If getting multiple predictions on same object, decrease overlap_height_ratio and overlap_width_ratio (try 0.1 instead of 0.2)",
         "Use no_sliced_prediction=True to disable slicing and only perform standard inference (useful for large objects)",

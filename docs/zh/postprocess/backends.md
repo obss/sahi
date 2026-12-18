@@ -27,6 +27,8 @@ SAHI 的后处理操作（NMS、NMM）可以在三种可互换的后端上运行
 2. **numba**：已安装 `numba` 软件包时使用。
 3. **numpy**：始终可用，作为最终兜底方案。
 
+当选中 torchvision 且已安装 numba 时，预测结果少于 1024 个的贪心 NMM（`get_sliced_prediction` 的默认后处理）和 IOS NMS 仍在 numba 上运行：低于这个数量时，torchvision 后端会在 CPU 上用 numpy 循环执行它们，而 numba 大约快 2 到 6 倍。IOU NMS（`torchvision.ops.nms`）、NMM 和更大的输入在 torchvision 上运行。如需让所有操作都在同一个后端上运行，请用 `set_postprocess_backend` 固定后端。
+
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
 

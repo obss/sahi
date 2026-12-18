@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from sahi.postprocess.backends import GPU_MATRIX_MIN_BOXES
 from sahi.postprocess.combine import (
     GreedyNMMPostprocess,
     NMMPostprocess,
@@ -447,6 +448,124 @@ class TestBackendRegistry:
                 assert resolved == expected
         finally:
             set_postprocess_backend(original)
+
+    @pytest.mark.parametrize(
+        ("func_type", "match_metric", "expected"),
+        [
+            ("nms", "IOU", "torchvision"),
+            ("nms", "IOS", "numba"),
+            ("greedy_nmm", "IOU", "numba"),
+            ("greedy_nmm", "IOS", "numba"),
+            ("nmm", "IOU", "torchvision"),
+            ("nmm", "IOS", "torchvision"),
+        ],
+    )
+    def test_auto_on_gpu_runs_small_greedy_nmm_and_ios_nms_on_numba(
+        self, monkeypatch: pytest.MonkeyPatch, func_type: str, match_metric: str, expected: str
+    ) -> None:
+        """With "auto" on a GPU, small greedy NMM and IOS NMS inputs run on numba; the rest stay on torchvision."""
+        import torch
+
+        from sahi.postprocess import backends
+
+        pytest.importorskip("torchvision")
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+        monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
+        monkeypatch.setattr(backends, "is_available", lambda name: name in ("torchvision", "numba"))
+
+        original = get_postprocess_backend()
+        try:
+            backends.set_postprocess_backend("auto")
+            assert backends.resolve_backend() == "torchvision"
+            assert backends.resolve_operation_backend(func_type, match_metric, GPU_MATRIX_MIN_BOXES - 1) == expected
+            # From the GPU matrix cutoff on, every operation stays on torchvision.
+            assert backends.resolve_operation_backend(func_type, match_metric, GPU_MATRIX_MIN_BOXES) == "torchvision"
+        finally:
+            backends.set_postprocess_backend(original)
+
+    def test_auto_on_gpu_without_numba_stays_on_torchvision(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Without numba, "auto" on a GPU keeps every operation on torchvision."""
+        import torch
+
+        from sahi.postprocess import backends
+
+        pytest.importorskip("torchvision")
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+        monkeypatch.setattr(backends, "is_available", lambda name: name == "torchvision")
+
+        original = get_postprocess_backend()
+        try:
+            backends.set_postprocess_backend("auto")
+            for func_type in ("nms", "greedy_nmm", "nmm"):
+                for match_metric in ("IOU", "IOS"):
+                    assert backends.resolve_operation_backend(func_type, match_metric, 100) == "torchvision"
+        finally:
+            backends.set_postprocess_backend(original)
+
+    def test_auto_on_gpu_dispatches_greedy_nmm_to_numba(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """The dispatcher calls the numba function for greedy NMM with "auto" on a GPU."""
+        import torch
+
+        from sahi.postprocess import backends
+        from sahi.postprocess.combine import _dispatch
+
+        pytest.importorskip("torchvision")
+        pytest.importorskip("numba")
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+
+        original = get_postprocess_backend()
+        try:
+            backends.set_postprocess_backend("auto")
+            assert _dispatch("greedy_nmm", "IOS", 100).__module__ == "sahi.postprocess._numba_backend"
+            large = _dispatch("greedy_nmm", "IOS", GPU_MATRIX_MIN_BOXES)
+            assert large.__module__ == "sahi.postprocess._torchvision_backend"
+            assert _dispatch("nms", "IOU", 100).__module__ == "sahi.postprocess._torchvision_backend"
+        finally:
+            backends.set_postprocess_backend(original)
+
+    def test_auto_on_gpu_falls_back_when_numba_fails_to_import(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """If numba is installed but fails to import, "auto" on a GPU runs greedy NMM on torchvision."""
+        import importlib
+
+        import torch
+
+        from sahi.postprocess import backends, combine
+
+        pytest.importorskip("torchvision")
+        monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+        monkeypatch.setattr(backends, "is_available", lambda name: name in ("torchvision", "numba"))
+        real_import_module = importlib.import_module
+
+        def import_module(name: str) -> Any:
+            if name == "sahi.postprocess._numba_backend":
+                raise ImportError("broken numba")
+            return real_import_module(name)
+
+        monkeypatch.setattr(combine.importlib, "import_module", import_module)
+
+        original = get_postprocess_backend()
+        try:
+            backends.set_postprocess_backend("auto")
+            func = combine._dispatch("greedy_nmm", "IOS", 100)
+            assert func.__module__ == "sahi.postprocess._torchvision_backend"
+            assert backends.resolve_operation_backend("greedy_nmm", "IOS", 100) == "torchvision"
+        finally:
+            backends.set_postprocess_backend(original)
+
+    @pytest.mark.parametrize("name", ["numpy", "numba", "torchvision"])
+    def test_pinned_backend_runs_every_operation(self, name: str) -> None:
+        """A backend set explicitly runs every operation, whatever the metric."""
+        from sahi.postprocess import backends
+
+        original = get_postprocess_backend()
+        try:
+            backends.set_postprocess_backend(name)
+            for func_type in ("nms", "greedy_nmm", "nmm"):
+                for match_metric in ("IOU", "IOS"):
+                    for num_predictions in (100, GPU_MATRIX_MIN_BOXES):
+                        assert backends.resolve_operation_backend(func_type, match_metric, num_predictions) == name
+        finally:
+            backends.set_postprocess_backend(original)
 
     def test_forced_numpy_backend_dispatch(self) -> None:
         """Test NMS dispatch with forced numpy backend."""
