@@ -125,14 +125,12 @@ class TestSlicing:
             covered[y_min:y_max, x_min:x_max] = True
         assert covered.all()
 
-    def test_slice_coco(self) -> None:
+    def test_slice_coco(self, tmp_path: Path) -> None:
         """Test slicing COCO annotations and images."""
-        import shutil
-
         coco_annotation_file_path = "tests/data/coco_utils/terrain1_coco.json"
         image_dir = "tests/data/coco_utils/"
         output_coco_annotation_file_name = "test_out"
-        output_dir = "tests/data/coco_utils/test_out/"
+        output_dir = str(tmp_path / "positive")
         ignore_negative_samples = True
         coco_dict, _ = slice_coco(
             coco_annotation_file_path=coco_annotation_file_path,
@@ -159,12 +157,12 @@ class TestSlicing:
         assert coco_dict["annotations"][2]["area"] == 12483
         assert coco_dict["annotations"][2]["bbox"] == [340, 204, 73, 171]
 
-        shutil.rmtree(output_dir, ignore_errors=True)
+        assert {p.name for p in Path(output_dir).glob("*.png")} == {im["file_name"] for im in coco_dict["images"]}
 
         coco_annotation_file_path = "tests/data/coco_utils/terrain1_coco.json"
         image_dir = "tests/data/coco_utils/"
         output_coco_annotation_file_name = "test_out"
-        output_dir = "tests/data/coco_utils/test_out/"
+        output_dir = str(tmp_path / "all")
         ignore_negative_samples = False
         coco_dict, _ = slice_coco(
             coco_annotation_file_path=coco_annotation_file_path,
@@ -191,7 +189,7 @@ class TestSlicing:
         assert coco_dict["annotations"][2]["area"] == 12483
         assert coco_dict["annotations"][2]["bbox"] == [340, 204, 73, 171]
 
-        shutil.rmtree(output_dir, ignore_errors=True)
+        assert {p.name for p in Path(output_dir).glob("*.png")} == {im["file_name"] for im in coco_dict["images"]}
 
     @pytest.mark.parametrize(
         "degenerate_annotation",
@@ -317,3 +315,33 @@ class TestSlicing:
         shifted = shift_masks([masks[0]], [3.0, 2.0], [20.0, 30.0])
         assert shifted.shape == (1, 20, 30)
         np.testing.assert_array_equal(shifted, expected)
+
+    def test_slice_image_empty_annotations(self, tmp_path: Path) -> None:
+        """Distinguish an empty annotation list from unlabeled inference input."""
+        image = np.zeros((8, 8, 3), dtype=np.uint8)
+
+        result = slice_image(
+            image,
+            coco_annotation_list=[],
+            output_file_name="empty",
+            output_dir=str(tmp_path),
+            slice_height=4,
+            slice_width=4,
+            ignore_negative_samples=True,
+        )
+
+        assert len(result) == 0
+
+        assert not list(tmp_path.iterdir())
+
+        assert (
+            len(
+                slice_image(
+                    image,
+                    slice_height=4,
+                    slice_width=4,
+                    ignore_negative_samples=True,
+                )
+            )
+            == 4
+        )
