@@ -8,15 +8,12 @@ license = "MIT"
 license-files = ["./LICENSE"]
 dependencies = [
   "opencv-python>=4.12.0.88",
-  "matplotlib",
   "shapely>=2.0.0",
   "tqdm>=4.48.2",
   "pillow>=10.0.0",
   "numpy",
   "pyyaml",
   "fire",
-  "requests",
-  "click",
 ]
 
 classifiers = [
@@ -66,6 +63,7 @@ dev = [
   "ruff",
   "prek",
   "jupyterlab>=3.0.14",
+  "matplotlib",
   "pywinpty!=2.0.14; os_name == 'nt'",
 ]
 docs = [
@@ -98,8 +96,9 @@ onnx = [
   "onnxruntime>=1.23.2;python_version=='3.14'",
 ]
 numba = ["numba>=0.59.0"]
+plot = ["matplotlib"]
 torchvision = ["sahi[torch]", "torchvision>=0.28.0"]
-all = ["sahi[yolov5,ultralytics,torchvision,transformers,roboflow,onnx]"]
+all = ["sahi[yolov5,ultralytics,torchvision,transformers,roboflow,onnx,plot]"]
 
 ci = [
   "sahi[transformers,roboflow,onnx]",
@@ -111,6 +110,7 @@ ci = [
   "torchvision==0.28.0;python_version<'3.15'",
   "torchvision==0.29.2;python_version>='3.15'",
   "pycocotools>=2.0.7",
+  "sahi[plot]",
   "sahi[ultrafast]",
   "ultralytics>=8.3.161",
   "libreyolo",

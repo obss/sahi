@@ -285,7 +285,7 @@ COCO değerlendirme metriklerini hesaplar ve sonuçları çıktı klasörüne ak
 
 ## `coco analyse` komutunun kullanımı { #coco-analyse-command-usage }
 
-COCO tahminleri için ayrıntılı hata analizi grafikleri oluşturun.
+COCO tahminleri için ayrıntılı hata analizi grafikleri oluşturun. Grafikler için matplotlib ve pycocotools gerekir: `pip install "sahi[plot]" pycocotools`.
 
 ### Temel Kullanım
 

@@ -303,7 +303,8 @@ Calculates COCO evaluation metrics and exports results to the output folder.
 
 ## `coco analyse` command usage
 
-Generate detailed error analysis plots for COCO predictions.
+Generate detailed error analysis plots for COCO predictions. The plots need
+matplotlib and pycocotools: `pip install "sahi[plot]" pycocotools`.
 
 ### Basic Usage
 

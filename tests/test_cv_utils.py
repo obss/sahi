@@ -378,3 +378,29 @@ def test_xmp_orientation_is_applied_to_arrays(tmp_path: Path) -> None:
     image_arr = read_image_as_pil(path, return_arr=True)
     assert image_arr.shape == (60, 40, 3)
     np.testing.assert_array_equal(image_arr, np.asarray(read_image_as_pil(path)))
+
+
+def test_read_image_as_pil_downloads_an_image_url() -> None:
+    """Images given as an http URL are downloaded with the standard library."""
+    import functools
+    import http.server
+    import threading
+
+    class QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    handler = functools.partial(QuietHandler, directory="tests/data/coco_utils")
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{server.server_address[1]}/terrain1.jpg"
+        image = read_image_as_pil(url)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+    expected = read_image_as_pil("tests/data/coco_utils/terrain1.jpg")
+    assert image.size == expected.size
+    np.testing.assert_array_equal(np.asarray(image), np.asarray(expected))
