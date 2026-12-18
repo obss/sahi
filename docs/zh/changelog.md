@@ -8,6 +8,53 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.15.0 发布说明
+
+此版本让切片推理更快，为 Ultralytics 模型增加了 FP16 和编译选项，从核心安装中移除了三个依赖，并修复了 COCO、YOLO 导出、切片和 Hugging Face 模型中的许多问题。
+
+### ⚡ 性能
+
+- **Ultralytics 模型新增 FP16 和编译选项** ([#1539](https://github.com/obss/sahi/pull/1539))。在 NVIDIA GPU 上设置 `half=True` 和 `compile=True` 后，检测切片会直接在 GPU 上裁剪并按批运行。在 48 MP 图像上比 0.14.2 快约 3 倍，检测结果相同。
+- **默认设置下切片推理更快** ([#1532](https://github.com/obss/sahi/pull/1532))，比 0.14.2 快约 1.6 倍，结果相同。
+- **自动后端选择 torchvision 时，小规模输入的 Greedy NMM 和 IOS NMS 改用 numba 运行** ([#1549](https://github.com/obss/sahi/pull/1549))。结合 [#1532](https://github.com/obss/sahi/pull/1532)，在 GPU 机器上默认的合并步骤最多比 0.14.2 快 11 倍。
+- **掩码平移改为向量化实现** ([#1547](https://github.com/obss/sahi/pull/1547))，最多快 10 倍，并且可以处理没有掩码的切片。
+- **`predict` 只把每张图像读取一次为数组** ([#1559](https://github.com/obss/sahi/pull/1559))，在 48 MP 图像上峰值内存减少约 300 到 400 MB。
+- **使用 `ignore_negative_samples` 时，`slice_coco` 不再写出被排除的切片** ([#1548](https://github.com/obss/sahi/pull/1548))。
+
+### 👀 值得注意
+
+- **安装 SAHI 时不再安装 `click`、`requests` 和 `matplotlib`** ([#1557](https://github.com/obss/sahi/pull/1557))。只有 `sahi coco analyse` 需要 matplotlib，可以通过 `pip install "sahi[plot]"` 安装，`sahi[all]` 也包含它。
+- **需要 Pillow 10.0 或更新版本** ([#1561](https://github.com/obss/sahi/pull/1561))。旧版本在读取图像时本来就会失败。
+- **D-FINE、RF-DETR、DAB-DETR、LW-DETR、DEIMv2 和 PP-DocLayout 模型使用 sigmoid 分数** ([#1550](https://github.com/obss/sahi/pull/1550))，与 Hugging Face 相同。它们现在返回与 Hugging Face 后处理相同的框，而不是许多额外的低质量框。
+- **`get_sliced_prediction` 会在切片前拒绝未知的 `postprocess_type`，以及为负数或不小于 1.0 的重叠比例** ([#1555](https://github.com/obss/sahi/pull/1555))。
+- **当预测的 id 在 `category_remapping` 中没有对应的键时，会给出清楚的错误** ([#1554](https://github.com/obss/sahi/pull/1554))。
+
+### 🐛 修复
+
+- **YOLO 导出的两个划分都使用 data yaml 中的类别名** ([#1551](https://github.com/obss/sahi/pull/1551))，因此验证集标签指向正确的类别。
+- **文件名主干相同的图像会得到各自的 YOLO 标签文件** ([#1552](https://github.com/obss/sahi/pull/1552))。
+- **CocoVid 的实例 id 在不同视频之间保持唯一，并且每次读取都相同** ([#1553](https://github.com/obss/sahi/pull/1553))。
+- **划分和复制后的 Coco 对象会保留导出设置** ([#1544](https://github.com/obss/sahi/pull/1544))。
+- **COCO 划分统计会保留没有实例的类别，并给出有限的最小值** ([#1546](https://github.com/obss/sahi/pull/1546))。
+- **将 COCO 框裁剪到图像范围内时保留亚像素坐标** ([#1543](https://github.com/obss/sahi/pull/1543))。
+- **第一个 COCO 字典没有标注时也能合并** ([#1538](https://github.com/obss/sahi/pull/1538))。
+- **扩展边界框时保留其切片偏移** ([#1556](https://github.com/obss/sahi/pull/1556))。
+- **宽或高只有一个像素的掩码预测会被保留** ([#1531](https://github.com/obss/sahi/pull/1531))，单行和单列掩码保持二维 ([#1545](https://github.com/obss/sahi/pull/1545))。
+- **`predict` 按图像相对于源文件夹的路径命名导出文件** ([#1533](https://github.com/obss/sahi/pull/1533))，图像之间不再互相覆盖。
+- **文件夹名称重复时，`list_files_recursively` 保留完整的相对路径** ([#1541](https://github.com/obss/sahi/pull/1541))。
+- **`read_large_image` 中的 scikit-image 后备方案重新可用** ([#1540](https://github.com/obss/sahi/pull/1540))。
+- **CMYK 图像和只在 XMP 中设置旋转的图像，读取结果与 Pillow 相同** ([#1560](https://github.com/obss/sahi/pull/1560))。
+
+### 📚 文档
+
+- **修正了与代码不一致的文档** ([#1554](https://github.com/obss/sahi/pull/1554))：`category_remapping` 的键、自动切片系数范围以及预测的返回类型。
+- **README 布局更清晰，并增加了快速开始示例** ([#1537](https://github.com/obss/sahi/pull/1537))。
+
+### 🧹 维护
+
+- **CI 同时在 OpenCV 4 和 OpenCV 5 上运行测试** ([#1558](https://github.com/obss/sahi/pull/1558))，最慢的任务耗时约为之前的一半 ([#1562](https://github.com/obss/sahi/pull/1562))。
+- **类型检查从 mypy 改为 ty** ([#1536](https://github.com/obss/sahi/pull/1536))，git hooks 改用 prek 运行 ([#1535](https://github.com/obss/sahi/pull/1535))。
+
 ## 🚀 SAHI v0.14.2 发布说明
 
 此次补丁版本修复了 NMM 丢失框、多边形与掩码转换，以及 COCO 评估和误差分析脚本中的类别顺序问题。
