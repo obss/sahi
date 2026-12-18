@@ -384,14 +384,21 @@ def test_read_image_as_pil_downloads_an_image_url() -> None:
     """Images given as an http URL are downloaded with the standard library."""
     import functools
     import http.server
+    import socketserver
     import threading
 
     class QuietHandler(http.server.SimpleHTTPRequestHandler):
         def log_message(self, format: str, *args: object) -> None:
             pass
 
+    class LocalServer(http.server.ThreadingHTTPServer):
+        def server_bind(self) -> None:
+            # HTTPServer looks up the host name here, which can take 30 seconds on macOS.
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+
     handler = functools.partial(QuietHandler, directory="tests/data/coco_utils")
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    server = LocalServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
