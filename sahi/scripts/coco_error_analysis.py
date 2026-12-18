@@ -1,20 +1,21 @@
 """Error analysis utilities for COCO detection results."""
 
 import copy
+import importlib.util
 import json
 import os
 from collections.abc import Iterable
 from multiprocessing import Pool
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import fire
-import matplotlib
-import matplotlib.axes
-import matplotlib.pyplot as plt
 import numpy as np
 
 from sahi.logger import logger
+
+if TYPE_CHECKING:
+    import matplotlib.axes
 
 try:
     from pycocotools.coco import COCO
@@ -24,13 +25,6 @@ try:
 except ImportError:
     has_pycocotools = False
     COCO = COCOeval = cast(Any, None)
-
-try:
-    import matplotlib.pyplot as plt
-
-    has_matplotlib = True
-except ImportError:
-    has_matplotlib = False
 
 COLOR_PALETTE = np.vstack(
     [
@@ -46,6 +40,8 @@ COLOR_PALETTE = np.vstack(
 
 
 def _makeplot(rs: np.ndarray, ps: np.ndarray, outDir: str | Path, class_name: str, iou_type: str) -> list[str]:
+    import matplotlib.pyplot as plt
+
     export_path_list = []
 
     areaNames = ["allarea", "small", "medium", "large"]
@@ -97,7 +93,7 @@ def _makeplot(rs: np.ndarray, ps: np.ndarray, outDir: str | Path, class_name: st
     return export_path_list
 
 
-def _autolabel(ax: matplotlib.axes.Axes, rects: Iterable[Any], is_percent: bool = True) -> None:
+def _autolabel(ax: "matplotlib.axes.Axes", rects: Iterable[Any], is_percent: bool = True) -> None:
     """Attach a text label above each bar in *rects*, displaying its height."""
     for rect in rects:
         height = rect.get_height()
@@ -117,6 +113,8 @@ def _autolabel(ax: matplotlib.axes.Axes, rects: Iterable[Any], is_percent: bool 
 
 
 def _makebarplot(_: np.ndarray, ps: np.ndarray, outDir: str, class_name: str, iou_type: str) -> str:
+    import matplotlib.pyplot as plt
+
     areaNames = ["allarea", "small", "medium", "large"]
     types = ["C75", "C50", "Loc", "Sim", "Oth", "BG", "FN"]
     fig, ax = plt.subplots()
@@ -180,6 +178,8 @@ def _get_gt_area_group_numbers(cocoEval: COCOeval) -> dict[str, int]:
 
 
 def _make_gt_area_group_numbers_plot(cocoEval: COCOeval, outDir: str, verbose: int = True) -> str:
+    import matplotlib.pyplot as plt
+
     areaRngLbl2Number = _get_gt_area_group_numbers(cocoEval)
     areaRngLbl = areaRngLbl2Number.keys()
     if verbose:
@@ -212,6 +212,8 @@ def _make_gt_area_group_numbers_plot(cocoEval: COCOeval, outDir: str, verbose: i
 
 
 def _make_gt_area_histogram_plot(cocoEval: COCOeval, outDir: str) -> str:
+    import matplotlib.pyplot as plt
+
     n_bins = 100
     assert cocoEval.cocoGt is not None
     areas = [ann["area"] for ann in cocoEval.cocoGt.anns.values()]
@@ -487,8 +489,8 @@ def analyse(
     Returns:
         Dict of export paths if return_dict is True, otherwise None.
     """
-    if not has_matplotlib:
-        logger.error("Please run 'uv pip install -U matplotlib' first for visualization.")
+    if importlib.util.find_spec("matplotlib") is None:
+        logger.error("Please run 'uv pip install -U \"sahi[plot]\"' first for visualization.")
         raise ModuleNotFoundError("matplotlib not installed")
     if not has_pycocotools:
         logger.error("Please run 'uv pip install -U pycocotools' first for Coco analysis.")

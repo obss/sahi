@@ -4,6 +4,7 @@ import copy
 import os
 import random
 import time
+import urllib.request
 from collections.abc import Generator
 from io import BytesIO
 from typing import Literal, overload
@@ -261,6 +262,13 @@ def _orientation_outside_exif(image: Image.Image) -> bool:
     return exif.get(_EXIF_ORIENTATION_TAG) != orientation
 
 
+def _download_bytes(url: str) -> bytes:
+    """Download the content of a URL with the standard library."""
+    request = urllib.request.Request(url, headers={"User-Agent": "sahi"})
+    with urllib.request.urlopen(request) as response:
+        return response.read()
+
+
 def _read_local_image_as_arr(path: str, exif_fix: bool = True) -> np.ndarray | None:
     """Decode a local image file straight to an HWC RGB ndarray, skipping the PIL intermediate.
 
@@ -429,11 +437,8 @@ def read_image_as_pil(
                 return image_arr
         # read image if str image path is provided
         try:
-            import requests
-
-            image_pil = Image.open(
-                BytesIO(requests.get(image, stream=True).content) if str(image).startswith("http") else image
-            ).convert("RGB")
+            source = BytesIO(_download_bytes(image)) if image.startswith("http") else image
+            image_pil = Image.open(source).convert("RGB")
             if exif_fix:
                 ImageOps.exif_transpose(image_pil, in_place=True)
         except Exception as e:  # handle large/tiff image reading

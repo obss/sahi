@@ -285,7 +285,7 @@ sahi coco evaluate --dataset_json_path dataset.json \
 
 ## `coco analyse` 命令用法 { #coco-analyse-command-usage }
 
-生成 COCO 预测的详细误差分析图。
+生成 COCO 预测的详细误差分析图。绘图需要 matplotlib 和 pycocotools：`pip install "sahi[plot]" pycocotools`。
 
 ### 基本用法
 
