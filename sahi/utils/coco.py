@@ -1564,7 +1564,7 @@ def export_yolo_images_and_txts_from_coco_object(
             Should be called in 'if __name__ == __main__:' block.
         disable_symlink: bool
             If True, symlinks are not created. Instead images are copied.
-        names: list[str]
+        names: list[str | None] | None
             The `names` list of the data yaml, when it was not made from the categories of `coco`.
     """
     logger.info("generating image symlinks and annotation files for yolo...")
@@ -2336,6 +2336,8 @@ def export_coco_as_yolo(
     """Export current COCO dataset in ultralytics/YOLO format.
 
     Creates train val folders with image symlinks and txt files and a data yaml file.
+    The `names` list in data.yml comes from `train_coco`, and categories found only in
+    `val_coco` are appended to it with a warning.
 
     Args:
         output_dir: str

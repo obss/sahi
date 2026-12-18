@@ -283,6 +283,8 @@ data_yml_path = export_coco_as_yolo(
 )
 ```
 
+data.yml 中的 `names` 列表来自 `train_coco`。仅在 `val_coco` 中出现的类别会追加到列表末尾，并给出警告。
+
 ---
 
 ## 数据集统计
