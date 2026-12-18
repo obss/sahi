@@ -10,5 +10,3 @@ class HuggingfaceConstants:
     ONEFORMER_MODEL_PATH = "shi-labs/oneformer_ade20k_swin_tiny"
     MASKFORMER_MODEL_PATH = "facebook/maskformer-swin-tiny-coco"
     MASK2FORMER_INSTANCE_MODEL_PATH = "facebook/mask2former-swin-tiny-cityscapes-instance"
-    MASK2FORMER_SEMANTIC_MODEL_PATH = "facebook/mask2former-swin-tiny-cityscapes-semantic"
-    MASK2FORMER_PANOPTIC_MODEL_PATH = "facebook/mask2former-swin-tiny-cityscapes-panoptic"

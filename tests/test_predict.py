@@ -16,7 +16,6 @@ from sahi.models.ultralytics import UltralyticsDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction, predict
 from sahi.prediction import ObjectPrediction
 from sahi.utils.cv import read_image
-from sahi.utils.file import download_from_url
 
 from .utils.ultralytics import UltralyticsConstants, download_yolo26n_model
 
@@ -618,7 +617,7 @@ def test_mmdet_yolox_tiny_prediction() -> None:
     )
 
 
-def test_ultralytics_yolo26n_prediction() -> None:
+def test_ultralytics_yolo26n_prediction(tmp_path: Path) -> None:
     """Test Ultralytics YOLO26n model prediction and export."""
     from sahi.predict import predict
 
@@ -633,11 +632,8 @@ def test_ultralytics_yolo26n_prediction() -> None:
     # prepare paths
     dataset_json_path = "tests/data/coco_utils/terrain_all_coco.json"
     source = "tests/data/coco_utils/"
-    project_dir = "tests/data/predict_result"
 
     # get sliced prediction
-    if path.isdir(project_dir):
-        shutil.rmtree(project_dir, ignore_errors=True)
     predict(
         model_type="ultralytics",
         model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
@@ -651,6 +647,7 @@ def test_ultralytics_yolo26n_prediction() -> None:
         no_standard_prediction=True,
         slice_height=512,
         slice_width=512,
+        image_size=IMAGE_SIZE,
         overlap_height_ratio=0.2,
         overlap_width_ratio=0.2,
         postprocess_type=postprocess_type,
@@ -661,19 +658,25 @@ def test_ultralytics_yolo26n_prediction() -> None:
         export_pickle=False,
         export_crop=False,
         dataset_json_path=dataset_json_path,
-        project=project_dir,
+        project=str(tmp_path),
         name="exp",
         verbose=1,
     )
 
 
-def test_video_prediction() -> None:
+def test_video_prediction(tmp_path: Path) -> None:
     """Test video file prediction with various configurations."""
-    # download video file
-    source_url = "https://github.com/obss/sahi/releases/download/0.9.2/test.mp4"
-    destination_path = "tests/data/test.mp4"
-    if not path.exists(destination_path):
-        download_from_url(source_url, destination_path)
+    import cv2
+
+    # write a short mp4 that is larger than one slice
+    image = cv2.imread("tests/data/small-vehicles1.jpeg")
+    assert image is not None
+    height, width = image.shape[:2]
+    source = str(tmp_path / "test.mp4")
+    video_writer = cv2.VideoWriter(source, cv2.VideoWriter.fourcc(*"mp4v"), 10, (width, height))
+    for _ in range(3):
+        video_writer.write(image)
+    video_writer.release()
 
     # init model
     download_yolo26n_model()
@@ -684,13 +687,7 @@ def test_video_prediction() -> None:
     image_size = 320
     class_agnostic = True
 
-    # prepare paths
-    source = destination_path
-    project_dir = "tests/data/predict_result"
-
     # get sliced inference from video input without exporting visual
-    if path.isdir(project_dir):
-        shutil.rmtree(project_dir, ignore_errors=True)
     predict(
         model_type="ultralytics",
         model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
@@ -715,20 +712,12 @@ def test_video_prediction() -> None:
         export_pickle=False,
         export_crop=False,
         dataset_json_path=None,
-        project=project_dir,
+        project=str(tmp_path / "sliced"),
         name="exp",
         verbose=1,
     )
 
-    postprocess_type = "GREEDYNMM"
-    match_metric = "IOS"
-    match_threshold = 0.5
-    image_size = 320
-    class_agnostic = True
-
     # get standard inference from video input without exporting visual
-    if path.isdir(project_dir):
-        shutil.rmtree(project_dir, ignore_errors=True)
     predict(
         model_type="ultralytics",
         model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
@@ -749,21 +738,12 @@ def test_video_prediction() -> None:
         export_pickle=False,
         export_crop=False,
         dataset_json_path=None,
-        project=project_dir,
+        project=str(tmp_path / "standard"),
         name="exp",
         verbose=1,
     )
 
     # get standard inference from video input and export visual
-    postprocess_type = "GREEDYNMM"
-    match_metric = "IOS"
-    match_threshold = 0.5
-    image_size = 320
-    class_agnostic = True
-
-    # get full sized prediction
-    if path.isdir(project_dir):
-        shutil.rmtree(project_dir, ignore_errors=True)
     predict(
         model_type="ultralytics",
         model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
@@ -783,10 +763,15 @@ def test_video_prediction() -> None:
         export_pickle=False,
         export_crop=False,
         dataset_json_path=None,
-        project=project_dir,
+        project=str(tmp_path / "visual"),
         name="exp",
         verbose=1,
     )
+    exported_video = tmp_path / "visual" / "exp" / "test.mp4"
+    assert exported_video.is_file()
+    capture = cv2.VideoCapture(str(exported_video))
+    assert int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) == 3
+    capture.release()
 
 
 @pytest.mark.parametrize("file_name", ["clip.wmv", "CLIP.AVI"])

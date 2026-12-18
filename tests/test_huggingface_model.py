@@ -2,6 +2,8 @@
 
 from typing import Any, cast
 
+import pytest
+
 from sahi.logger import logger
 from sahi.models.huggingface import HuggingfaceDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction
@@ -18,6 +20,8 @@ except ImportError:
 MODEL_DEVICE = "cpu"
 CONFIDENCE_THRESHOLD = 0.5
 IMAGE_SIZE = 320
+
+pytestmark = pytest.mark.huggingface
 
 
 def test_load_model() -> None:

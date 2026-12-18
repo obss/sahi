@@ -395,7 +395,9 @@ def _analyse_results(
             ps = np.vstack([ps, np.zeros((4, *ps.shape[1:]))])
 
             recThrs = cocoEval.params.recThrs
-            with Pool(processes=48) as pool:
+            # one worker per category is enough, spawning extra workers is slow on macOS and Windows
+            # Windows cannot wait on more than 61 workers
+            with Pool(processes=max(1, min(len(present_cat_ids), os.cpu_count() or 1, 61))) as pool:
                 args = [
                     (k, cocoDt, cocoGt, catId, iou_type, areas, max_detections)
                     for k, catId in enumerate(present_cat_ids)
