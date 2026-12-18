@@ -773,13 +773,15 @@ def shift_bboxes(bboxes: Any, offset: Sequence[int]) -> Any:
         return shifted_bboxes
 
 
-def shift_masks(masks: np.ndarray, offset: Sequence[int], full_shape: Sequence[int]) -> np.ndarray:
+def shift_masks(
+    masks: np.ndarray | Sequence[np.ndarray], offset: Sequence[int | float], full_shape: Sequence[int | float]
+) -> np.ndarray:
     """Shift masks to the original image.
 
     Args:
-        masks (np.ndarray): Boolean masks of shape (N, height, width) that need to be shifted.
-        offset (Sequence[int]): The offset to translate with shape of (2, ).
-        full_shape (Sequence[int]): A (height, width) tuple of the huge image's shape.
+        masks (np.ndarray | Sequence[np.ndarray]): Boolean masks of shape (N, height, width) that need to be shifted.
+        offset (Sequence[int | float]): The offset to translate with shape of (2, ).
+        full_shape (Sequence[int | float]): A (height, width) tuple of the huge image's shape.
 
     Returns:
         np.ndarray: Shifted masks.
