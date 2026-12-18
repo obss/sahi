@@ -33,7 +33,7 @@ still runs. Some backends are also limited by Python version:
 ## CI
 
 `.github/workflows/ci.yml` runs the suite on Python 3.10 to 3.15 on Ubuntu, and
-on Python 3.12 on macOS and Windows, followed by a few `sahi` CLI commands.
+on Python 3.12 on macOS and Windows. `test_cli.py` runs the `sahi` CLI commands.
 Tests marked `huggingface` run on Ubuntu with Python 3.10 and 3.14, and tests
 marked `roboflow` on Ubuntu with Python 3.12. To skip them locally:
 

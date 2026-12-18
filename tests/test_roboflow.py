@@ -89,88 +89,82 @@ def test_roboflow_universe_segmentation() -> None:
     assert len(sliced_predictions) > len(predictions)
 
 
-def test_rfdetr() -> None:
-    """Test the RFDETR model classes and instances for object detection."""
+@pytest.mark.parametrize("as_instance", [False, True], ids=["class", "instance"])
+def test_rfdetr(as_instance: bool) -> None:
+    """Test the RFDETR model class and an instance of it for object detection."""
     from rfdetr.assets.coco_classes import COCO_CLASSES
     from rfdetr.detr import RFDETRBase
 
-    models = [
-        RFDETRBase,
-        RFDETRBase(),
-    ]
-    for model_variant in models:
-        model = AutoDetectionModel.from_pretrained(
-            model_type="roboflow",
-            model=model_variant,
-            confidence_threshold=0.5,
-            category_mapping=COCO_CLASSES,
-            device="cpu",
-        )
+    model_variant = RFDETRBase() if as_instance else RFDETRBase
+    model = AutoDetectionModel.from_pretrained(
+        model_type="roboflow",
+        model=model_variant,
+        confidence_threshold=0.5,
+        category_mapping=COCO_CLASSES,
+        device="cpu",
+    )
 
-        image_path = "tests/data/small-vehicles1.jpeg"
-        image = read_image(image_path)
+    image_path = "tests/data/small-vehicles1.jpeg"
+    image = read_image(image_path)
 
-        result = get_prediction(image, model)
-        predictions = result.object_prediction_list
+    result = get_prediction(image, model)
+    predictions = result.object_prediction_list
 
-        assert len(predictions) > 0
+    assert len(predictions) > 0
 
-        sliced_results = get_sliced_prediction(
-            image,
-            model,
-            slice_height=224,
-            slice_width=224,
-            overlap_height_ratio=0.2,
-            overlap_width_ratio=0.2,
-        )
+    sliced_results = get_sliced_prediction(
+        image,
+        model,
+        slice_height=400,
+        slice_width=400,
+        overlap_height_ratio=0.2,
+        overlap_width_ratio=0.2,
+    )
 
-        sliced_predictions = sliced_results.object_prediction_list
-        assert len(sliced_predictions) > len(predictions)
+    sliced_predictions = sliced_results.object_prediction_list
+    assert len(sliced_predictions) > len(predictions)
 
 
-def test_rfdetr_seg() -> None:
-    """Test the RFDETR model classes and instances for instance segmentation."""
+@pytest.mark.parametrize("as_instance", [False, True], ids=["class", "instance"])
+def test_rfdetr_seg(as_instance: bool) -> None:
+    """Test the RFDETR model class and an instance of it for instance segmentation."""
     from rfdetr.assets.coco_classes import COCO_CLASSES
     from rfdetr.detr import RFDETRSegMedium
 
-    models = [
-        RFDETRSegMedium,
-        RFDETRSegMedium(),
-    ]
-    for model_variant in models:
-        model = AutoDetectionModel.from_pretrained(
-            model_type="roboflow",
-            model=model_variant,
-            confidence_threshold=0.5,
-            category_mapping=COCO_CLASSES,
-            image_size=432,
-            device="cpu",
-        )
+    model_variant = RFDETRSegMedium() if as_instance else RFDETRSegMedium
+    model = AutoDetectionModel.from_pretrained(
+        model_type="roboflow",
+        model=model_variant,
+        confidence_threshold=0.5,
+        category_mapping=COCO_CLASSES,
+        image_size=432,
+        device="cpu",
+    )
 
-        assert isinstance(model, RoboflowDetectionModel)
+    assert isinstance(model, RoboflowDetectionModel)
 
-        assert model.has_mask
+    assert model.has_mask
 
-        image_path = "tests/data/small-vehicles1.jpeg"
-        image = read_image(image_path)
+    image_path = "tests/data/small-vehicles1.jpeg"
+    image = read_image(image_path)
 
-        result = get_prediction(image, model)
-        predictions = result.object_prediction_list
+    result = get_prediction(image, model)
+    predictions = result.object_prediction_list
 
-        assert len(predictions) > 0
-        assert predictions[0].mask
+    assert len(predictions) > 0
+    assert predictions[0].mask
 
-        sliced_results = get_sliced_prediction(
-            image,
-            model,
-            slice_height=224,
-            slice_width=224,
-            overlap_height_ratio=0.2,
-            overlap_width_ratio=0.2,
-        )
+    sliced_results = get_sliced_prediction(
+        image,
+        model,
+        slice_height=400,
+        slice_width=400,
+        overlap_height_ratio=0.2,
+        overlap_width_ratio=0.2,
+    )
 
-        sliced_predictions = sliced_results.object_prediction_list
-        assert len(sliced_predictions) > len(predictions)
+    sliced_predictions = sliced_results.object_prediction_list
+    assert len(sliced_predictions) > len(predictions)
 
 
 def test_rfdetr_seg_by_class_name() -> None:
