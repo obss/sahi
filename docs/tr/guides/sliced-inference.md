@@ -43,7 +43,7 @@ Dilimler arasındaki örtüşen (overlap) bölgeler, dilim sınırında kalan ne
 | Parametre | Ne kontrol eder |
 | ----------- | ----------------- |
 | `slice_height` / `slice_width` | Piksel cinsinden her bir dilimin boyutu |
-| `overlap_height_ratio` / `overlap_width_ratio` | Bitişik dilimler arasındaki örtüşme oranı (0.0 ile 1.0 arasında) |
+| `overlap_height_ratio` / `overlap_width_ratio` | Bitişik dilimler arasındaki örtüşme oranı (0.0 veya daha büyük, 1.0'dan küçük) |
 | `auto_slice_resolution` | SAHI'nin dilim boyutlarını görsel çözünürlüğüne göre otomatik seçmesini sağlar |
 
 ### 2. Dedektörü her dilimde çalıştırma

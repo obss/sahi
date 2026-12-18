@@ -43,7 +43,7 @@ SAHI 通过三个步骤解决这一问题：
 | 参数 | 控制内容 |
 | ------ | ---------- |
 | `slice_height` / `slice_width` | 每个图块的像素尺寸 |
-| `overlap_height_ratio` / `overlap_width_ratio` | 相邻图块之间的重叠比例（0.0 到 1.0） |
+| `overlap_height_ratio` / `overlap_width_ratio` | 相邻图块之间的重叠比例（不小于 0.0 且小于 1.0） |
 | `auto_slice_resolution` | 由 SAHI 根据图像分辨率选择图块尺寸 |
 
 ### 2. 在每个图块上运行检测器

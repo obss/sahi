@@ -49,7 +49,7 @@ Key parameters:
 | Parameter | What it controls |
 | ----------- | ----------------- |
 | `slice_height` / `slice_width` | Size of each tile in pixels |
-| `overlap_height_ratio` / `overlap_width_ratio` | Fraction of overlap between adjacent tiles (0.0 to 1.0) |
+| `overlap_height_ratio` / `overlap_width_ratio` | Fraction of overlap between adjacent tiles (at least 0.0 and less than 1.0) |
 | `auto_slice_resolution` | Let SAHI pick tile sizes based on image resolution |
 
 ### 2. Run the detector on every tile
