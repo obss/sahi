@@ -350,3 +350,31 @@ def test_visuals_are_written_to_and_read_from_non_ascii_paths(tmp_path: Path, fo
 
     assert [path.name for path in output_dir.iterdir()] == ["caf\u00e9.png"]
     assert read_image(str(output_dir / "caf\u00e9.png")).shape == image.shape
+
+
+def test_cmyk_jpeg_reads_the_same_as_pil(tmp_path: Path) -> None:
+    """OpenCV converts CMYK to RGB with other rounding, so these go through Pillow."""
+    rng = np.random.default_rng(0)
+    path = str(tmp_path / "cmyk.jpg")
+    Image.fromarray(rng.integers(0, 255, (40, 60, 4), dtype=np.uint8), mode="CMYK").save(path)
+
+    np.testing.assert_array_equal(read_image_as_pil(path, return_arr=True), np.asarray(read_image_as_pil(path)))
+
+
+def test_xmp_orientation_is_applied_to_arrays(tmp_path: Path) -> None:
+    """Pillow reads the orientation from XMP when EXIF has none, the array path must agree."""
+    from PIL import PngImagePlugin
+
+    path = str(tmp_path / "xmp.png")
+    info = PngImagePlugin.PngInfo()
+    info.add_itxt(
+        "XML:com.adobe.xmp",
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        '<rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/>'
+        "</rdf:RDF></x:xmpmeta>",
+    )
+    Image.new("RGB", (60, 40), (200, 30, 30)).save(path, pnginfo=info)
+
+    image_arr = read_image_as_pil(path, return_arr=True)
+    assert image_arr.shape == (60, 40, 3)
+    np.testing.assert_array_equal(image_arr, np.asarray(read_image_as_pil(path)))
