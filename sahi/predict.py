@@ -724,8 +724,11 @@ def predict(
             raise RuntimeError("Source is not a video, but image is still an Image object ")
         # preserve source folder structure in export
         elif source and os.path.isdir(source):
-            relative_filepath = str(Path(image_path)).split(str(Path(source)))[-1]
-            relative_filepath = relative_filepath[1:] if relative_filepath[0] == os.sep else relative_filepath
+            # strip the source prefix as path parts, the folder name can also occur in a file name
+            try:
+                relative_filepath = str(Path(image_path).relative_to(source))
+            except ValueError:  # the image is not inside source, e.g. an absolute file_name in the dataset json
+                relative_filepath = Path(image_path).name
         else:  # no process if source is single file
             relative_filepath = Path(image_path).name
 
