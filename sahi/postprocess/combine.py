@@ -8,7 +8,7 @@ from typing import Any, overload
 import numpy as np
 
 from sahi.logger import logger
-from sahi.postprocess.backends import resolve_operation_backend
+from sahi.postprocess.backends import disable_auto_numba, resolve_backend, resolve_operation_backend
 from sahi.postprocess.utils import (
     ObjectPredictionList,
     has_match,
@@ -60,9 +60,17 @@ def _dispatch(func_type: str, match_metric: str, num_predictions: int) -> Callab
     cached = _dispatch_cache.get(key)
     if cached is not None:
         return cached
-    module_path = _BACKEND_MODULE_MAP[backend]
+    try:
+        module = importlib.import_module(_BACKEND_MODULE_MAP[backend])
+    except ImportError:
+        fallback = resolve_backend()
+        if backend != "numba" or fallback == "numba":
+            raise
+        # "auto" picked numba for a small input, but it is broken: use the main backend.
+        logger.warning(f"numba failed to import, running postprocessing on {fallback} instead")
+        disable_auto_numba()
+        return _dispatch(func_type, match_metric, num_predictions)
     func_name = _FUNC_NAME_MAP[func_type][backend]
-    module = importlib.import_module(module_path)
     func = getattr(module, func_name)
     _dispatch_cache[key] = func
     return func

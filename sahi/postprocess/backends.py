@@ -9,10 +9,13 @@ Usage:
 
 import sys
 
-from sahi.postprocess._sparse_backend import SPARSE_MIN_BOXES
 from sahi.utils.import_utils import is_available
 
 VALID_BACKENDS = ("auto", "numpy", "numba", "torchvision")
+
+# Below this many boxes the torchvision backend builds the IoU/IoS matrix and
+# runs NMS on the CPU instead of the GPU.
+GPU_MATRIX_MIN_BOXES = 1024
 
 _backend: str = "auto"
 _resolved_cache: str | None = None
@@ -106,11 +109,9 @@ def resolve_operation_backend(func_type: str, match_metric: str, num_predictions
 
     Same as ``resolve_backend``, except that when "auto" resolved to
     torchvision and numba is installed, greedy NMM and IOS NMS on fewer than
-    ``SPARSE_MIN_BOXES`` predictions run on numba. Below 1024 predictions the
-    torchvision backend runs both on the CPU with the numpy loops, and below
-    ``SPARSE_MIN_BOXES`` the numba loops stay several times faster. From
-    ``SPARSE_MIN_BOXES`` on, the torchvision backend takes the numpy sparse
-    path, which is faster than numba's on spread-out boxes, so those inputs
+    ``GPU_MATRIX_MIN_BOXES`` predictions run on numba. Below that size the
+    torchvision backend runs both on the CPU with the numpy loops, and numba
+    is about 2 to 6 times faster there. Larger inputs use the GPU matrix and
     stay on torchvision, as do IOU NMS (``torchvision.ops.nms``) and NMM.
 
     Args:
@@ -123,10 +124,16 @@ def resolve_operation_backend(func_type: str, match_metric: str, num_predictions
     """
     global _auto_numba_available
     backend = resolve_backend()
-    if backend != "torchvision" or _backend != "auto" or num_predictions >= SPARSE_MIN_BOXES:
+    if backend != "torchvision" or _backend != "auto" or num_predictions >= GPU_MATRIX_MIN_BOXES:
         return backend
     if func_type == "nmm" or (func_type == "nms" and match_metric == "IOU"):
         return backend
     if _auto_numba_available is None:
         _auto_numba_available = is_available("numba")
     return "numba" if _auto_numba_available else backend
+
+
+def disable_auto_numba() -> None:
+    """Stop "auto" from picking numba, for example when it fails to import."""
+    global _auto_numba_available
+    _auto_numba_available = False

@@ -26,9 +26,8 @@ from sahi.postprocess._numpy_backend import (
     nms_numpy,
 )
 from sahi.postprocess._sparse_backend import should_use_sparse
+from sahi.postprocess.backends import GPU_MATRIX_MIN_BOXES
 from sahi.utils.torch_utils import select_device
-
-_GPU_MATRIX_MIN_BOXES = 1024
 
 
 @lru_cache(maxsize=1)
@@ -63,7 +62,7 @@ def _compute_metric_matrix_torch(predictions: np.ndarray, match_metric: str) -> 
 
 def _prepare_matrix_torch(predictions: np.ndarray, match_metric: str) -> tuple[np.ndarray, np.ndarray]:
     """Compute metric matrix on CPU below crossover and GPU above, plus tiebreak order."""
-    if len(predictions) < _GPU_MATRIX_MIN_BOXES:
+    if len(predictions) < GPU_MATRIX_MIN_BOXES:
         return _prepare_matrix(predictions, match_metric)
     matrix = _compute_metric_matrix_torch(predictions, match_metric)
     boxes = predictions[:, :4]
@@ -90,7 +89,7 @@ def nms_torchvision(
         return nms_match_all(predictions)
 
     if match_metric == "IOU":
-        device = "cpu" if len(predictions) < _GPU_MATRIX_MIN_BOXES else _get_device()
+        device = "cpu" if len(predictions) < GPU_MATRIX_MIN_BOXES else _get_device()
         boxes = torch.tensor(predictions[:, :4], dtype=torch.float32, device=device)
         scores = torch.tensor(predictions[:, 4], dtype=torch.float32, device=device)
         keep = torchvision.ops.nms(boxes, scores, match_threshold)

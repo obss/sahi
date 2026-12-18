@@ -28,6 +28,14 @@ SAHI varsayılan olarak çalışma anında (runtime) mevcut en iyi backend'i oto
 2. **numba**: `numba` paketi yüklüyse.
 3. **numpy**: son çare (fallback) olarak her zaman mevcuttur.
 
+torchvision seçildiğinde ve numba yüklü olduğunda, 1024'ten az prediction
+üzerindeki greedy NMM (`get_sliced_prediction` için varsayılan postprocess) ve
+IOS NMS yine numba üzerinde çalışır: bu boyutun altında torchvision backend'i
+bunları CPU'da numpy döngüleriyle çalıştırır ve numba yaklaşık 2 ila 6 kat daha
+hızlıdır. IOU NMS (`torchvision.ops.nms`), NMM ve daha büyük girdiler
+torchvision üzerinde çalışır. Tüm işlemleri tek bir backend'de çalıştırmak için
+`set_postprocess_backend` ile backend'i sabitleyin.
+
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
 
