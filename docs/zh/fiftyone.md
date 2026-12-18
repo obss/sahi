@@ -10,7 +10,7 @@ tags:
 
 [FiftyOne](https://github.com/voxel51/fiftyone) 提供了交互式 UI，用于探索检测结果、比较预测和调试模型性能。
 
-支持版本：`pip install fiftyone>=0.14.2,<0.15.0`
+安装：`pip install fiftyone`。
 
 ## 探索 COCO 数据集
 
