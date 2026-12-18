@@ -515,6 +515,27 @@ class TestCocoUtils:
             assert [float(value) for value in values[1:]] == pytest.approx([0.25, 0.4, 0.3, 0.4])
             assert (output / image_name).read_bytes() == source.read_bytes()
 
+    def test_yolo_images_with_the_same_stem_keep_their_own_labels(self, tmp_path: Path) -> None:
+        """Give images that differ only in their suffix a label file each."""
+        from PIL import Image
+
+        from sahi.utils.coco import Coco
+
+        coco_dict: dict[str, Any] = {"images": [], "annotations": [], "categories": [{"id": 0, "name": "car"}]}
+        for ind, (file_name, left) in enumerate([("photo.jpg", 10), ("photo.png", 50)]):
+            Image.new("RGB", (100, 100)).save(tmp_path / file_name)
+            coco_dict["images"].append({"id": ind, "file_name": file_name, "height": 100, "width": 100})
+            coco_dict["annotations"].append({"id": ind, "image_id": ind, "category_id": 0, "bbox": [left, 20, 30, 40]})
+        output = tmp_path / "export"
+        coco = Coco.from_coco_dict_or_path(coco_dict, image_dir=str(tmp_path))
+
+        coco.export_as_yolo(output_dir=str(output), disable_symlink=True)
+
+        train = output / "train"
+        assert sorted(path.name for path in train.iterdir()) == ["photo.jpg", "photo.txt", "photo_2.png", "photo_2.txt"]
+        assert float((train / "photo.txt").read_text().split()[1]) == pytest.approx(0.25)
+        assert float((train / "photo_2.txt").read_text().split()[1]) == pytest.approx(0.65)
+
     def test_yolo_class_ids_are_positions_in_names(self, tmp_path: Path) -> None:
         """Write each label with the position of its category in the data yaml names list."""
         import yaml
