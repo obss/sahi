@@ -144,7 +144,7 @@ result = get_sliced_prediction(
 
 ## HuggingFace Transformers
 
-使用 HuggingFace Hub 中的目标检测和零样本目标检测模型，包括 DETR、Deformable DETR、DETA 和 GroundingDINO 等。
+使用 HuggingFace Hub 中的目标检测和零样本目标检测模型，包括 DETR、Deformable DETR、DETA、RT-DETR、D-FINE、RF-DETR 和 GroundingDINO 等。
 
 ```bash
 pip install transformers timm

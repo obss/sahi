@@ -202,6 +202,7 @@ class HuggingfaceDetectionModel(DetectionModel):
         "DabDetr",
         "LwDetr",
         "Deimv2",
+        "PPDocLayout",
     )
 
     @property

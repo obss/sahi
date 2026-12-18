@@ -288,9 +288,17 @@ def test_get_sliced_prediction_huggingface() -> None:
     assert num_car == 20
 
 
-@pytest.mark.parametrize("family", ["DFine", "RfDetr", "DabDetr", "LwDetr", "Deimv2"])
+@pytest.mark.parametrize("family", ["DFine", "RfDetr", "DabDetr", "LwDetr", "Deimv2", "PPDocLayoutV3"])
 def test_sigmoid_classification_families(family: str) -> None:
     detection_model = HuggingfaceDetectionModel(load_at_init=False)
     detection_model.model = type(f"{family}ForObjectDetection", (), {})()
 
     assert detection_model._uses_sigmoid_cls
+
+
+@pytest.mark.parametrize("family", ["Detr", "Yolos", "TableTransformer"])
+def test_softmax_classification_families(family: str) -> None:
+    detection_model = HuggingfaceDetectionModel(load_at_init=False)
+    detection_model.model = type(f"{family}ForObjectDetection", (), {})()
+
+    assert not detection_model._uses_sigmoid_cls
