@@ -17,8 +17,15 @@ from PIL import Image
 
 from sahi.models.base import DetectionModel
 from sahi.models.ultralytics import UltralyticsDetectionModel
-from sahi.postprocess.combine import NMSPostprocess
-from sahi.predict import agg_prediction, bbox_sort, get_prediction, get_sliced_prediction, predict
+from sahi.postprocess.combine import GreedyNMMPostprocess, NMSPostprocess
+from sahi.predict import (
+    agg_prediction,
+    bbox_sort,
+    get_prediction,
+    get_slice_predictions,
+    get_sliced_prediction,
+    predict,
+)
 from sahi.prediction import ObjectPrediction, PredictionResult
 from sahi.utils.cv import read_image
 from sahi.utils.file import load_json
@@ -234,6 +241,74 @@ def test_get_sliced_prediction_rejects_invalid_input(kwargs: dict, match: str) -
     kwargs = {"detection_model": _NoInferenceModel(), **kwargs}
     with pytest.raises(ValueError, match=match):
         get_sliced_prediction(np.zeros((64, 64, 3), dtype=np.uint8), slice_height=32, slice_width=32, **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "names"),
+    [
+        pytest.param({}, ["car", "person"], id="default"),
+        pytest.param({"batch_size": 3}, ["car", "person"], id="batched"),
+        pytest.param({"exclude_classes_by_name": ["car"]}, ["person"], id="exclude-name"),
+        pytest.param({"exclude_classes_by_id": [0, 1]}, [], id="exclude-ids"),
+        pytest.param({"confidence_threshold": 0.85}, ["car"], id="confidence"),
+    ],
+)
+def test_get_slice_predictions_options(kwargs: dict, names: list[str]) -> None:
+    """Each slice comes back once, in slicing order, with its own boxes in full image coordinates."""
+
+    class ThresholdModel(_TwoCategoryModel):
+        def perform_inference(self, image: np.ndarray) -> None:
+            super().perform_inference(image)
+            self._original_predictions = [p for p in self._original_predictions if p[1] >= self.confidence_threshold]
+
+    model = ThresholdModel(confidence_threshold=0.3)
+    slices = get_slice_predictions(
+        IMAGE, model, slice_height=10, slice_width=10, overlap_height_ratio=0, overlap_width_ratio=0, **kwargs
+    )
+
+    boxes = {"car": [1, 1, 5, 5], "person": [6, 6, 9, 9]}
+    assert [(s.bbox, [(p.category.name, p.bbox.to_xyxy()) for p in s.object_prediction_list]) for s in slices] == [
+        ([x, y, x + 10, y + 10], [(name, [a + b for a, b in zip(boxes[name], [x, y, x, y])]) for name in names])
+        for x, y in [(0, 0), (10, 0), (0, 10), (10, 10)]
+    ]
+    assert repr(slices[0]) == f"SlicePrediction<bbox: [0, 0, 10, 10], predictions: {len(names)}>"
+    assert model.confidence_threshold == 0.3
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "match"),
+    [
+        pytest.param({"batch_size": 0}, "batch_size must be >= 1", id="batch-size"),
+        pytest.param({"detection_model": None}, "detection_model must be provided", id="no-model"),
+    ],
+)
+def test_get_slice_predictions_rejects_invalid_input(kwargs: dict, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        get_slice_predictions(IMAGE, **{"detection_model": _NoInferenceModel(), **kwargs})
+
+
+def test_get_slice_predictions_merge_to_the_sliced_prediction() -> None:
+    """Merging the slices with the default postprocess gives what get_sliced_prediction returns."""
+    download_yolo26n_model()
+    model = UltralyticsDetectionModel(
+        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
+        confidence_threshold=CONFIDENCE_THRESHOLD,
+        device=MODEL_DEVICE,
+        image_size=IMAGE_SIZE,
+    )
+    image = read_image("tests/data/small-vehicles1.jpeg")
+    kwargs: dict[str, Any] = {"slice_height": 256, "slice_width": 256, "batch_size": 4}
+
+    slices = get_slice_predictions(image, model, **kwargs)
+    merge = GreedyNMMPostprocess(match_threshold=0.5, match_metric="IOS", class_agnostic=False)
+    merged = merge([p for s in slices for p in s.object_prediction_list])
+    expected = get_sliced_prediction(image, model, perform_standard_pred=False, **kwargs).object_prediction_list
+
+    def summary(predictions: list[ObjectPrediction]) -> list:
+        return sorted((p.category.id, round(p.score.value, 6), *p.bbox.to_xyxy()) for p in predictions)
+
+    assert sum(len(s.object_prediction_list) for s in slices) > len(merged) > 0
+    assert summary(merged) == summary(expected)
 
 
 def test_agg_prediction() -> None:

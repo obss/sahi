@@ -172,6 +172,33 @@ class ObjectPrediction(ObjectAnnotation):
     category: {self.category}>"""
 
 
+class SlicePrediction:
+    """Predictions of one slice, before slices are merged.
+
+    Attributes:
+        bbox: list[int]
+            The region of the full image the slice covers, as [x_min, y_min, x_max, y_max].
+        object_prediction_list: list[ObjectPrediction]
+            The slice's predictions in full image coordinates.
+    """
+
+    def __init__(self, bbox: list[int], object_prediction_list: list[ObjectPrediction]) -> None:
+        """Initialize a SlicePrediction.
+
+        Args:
+            bbox: list[int]
+                The region of the full image the slice covers, as [x_min, y_min, x_max, y_max].
+            object_prediction_list: list[ObjectPrediction]
+                The slice's predictions in full image coordinates.
+        """
+        self.bbox = bbox
+        self.object_prediction_list = object_prediction_list
+
+    def __repr__(self) -> str:
+        """Return the slice region and the number of predictions."""
+        return f"SlicePrediction<bbox: {self.bbox}, predictions: {len(self.object_prediction_list)}>"
+
+
 class PredictionResult:
     """Container for detection results on a single image.
 
