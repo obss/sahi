@@ -33,7 +33,9 @@ on:
 
 jobs:
   ci:
-    name: "Tests (OS: ${{ matrix.os }}, Python: ${{ matrix.python-version }})"
+    name:
+      "Tests (OS: ${{ matrix.os }}, Python: ${{ matrix.python-version }})${{
+      matrix.opencv == '4' && ', OpenCV 4' || '' }}"
     if:
       github.event_name != 'schedule' && github.event_name !=
       'workflow_dispatch'
@@ -48,7 +50,11 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        opencv: ["latest"]
         include:
+          - os: ubuntu-latest
+            python-version: "3.10"
+            opencv: "4"
           - os: macos-latest
             python-version: "3.12"
           - os: windows-latest
@@ -60,6 +66,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
+          cache-suffix: ${{ matrix.opencv == '4' && 'opencv4' || '' }}
           prune-cache: false
           activate-environment: true
           cache-dependency-glob: |
@@ -89,6 +96,11 @@ jobs:
       - name: Use CPU torch wheels
         shell: bash
         run: cat .github/torch-cpu.toml >> pyproject.toml
+
+      - name: Use OpenCV 4
+        if: matrix.opencv == '4'
+        shell: bash
+        run: sed -i 's/>=4\.12\.0\.88"/>=4.12.0.88,<5"/' pyproject.toml
 
       - name: Install dependencies
         run: uv sync --group dev --extra ci
