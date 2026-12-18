@@ -98,7 +98,7 @@ class BoundingBox:
         """Get an expanded bounding box by increasing its size by a given ratio.
 
         The expansion is applied equally in all directions. Optionally, the expanded box can be
-        clipped to maximum x and y boundaries.
+        clipped to maximum x and y boundaries. The original shift is preserved.
 
         Args:
             ratio (float, optional): The proportion by which to expand the box size.
@@ -120,7 +120,7 @@ class BoundingBox:
         maxy = min(max_y, self.maxy + y_mar) if max_y else self.maxy + y_mar
         miny = max(0, self.miny - y_mar)
         box: list[float] = [minx, miny, maxx, maxy]
-        return BoundingBox(box)
+        return BoundingBox(box, shift_amount=self.shift_amount)
 
     def to_xywh(self) -> list[float]:
         """Convert to [xmin, ymin, width, height] format.
