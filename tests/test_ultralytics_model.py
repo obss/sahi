@@ -1,5 +1,8 @@
 """Tests for Ultralytics detection model integration."""
 
+from collections.abc import Callable
+from typing import Any
+
 import pytest
 
 from sahi.prediction import ObjectPrediction
@@ -8,6 +11,7 @@ from sahi.utils.file import download_from_url
 
 from .utils.ultralytics import (
     UltralyticsConstants,
+    download_yolo11n_model,
     download_yolo26n_model,
     download_yolo26n_obb_model,
     download_yolo26n_onnx_model,
@@ -252,8 +256,14 @@ def test_paired_tile_results_keep_original_pixels() -> None:
     np.testing.assert_array_equal(adapter.model.predictor.results[0].orig_img, next_image)
 
 
-@pytest.mark.parametrize("model_path", ["yolo11n.pt", UltralyticsConstants.YOLO26N_MODEL_PATH])
-def test_detection_tiles_match_predictor(model_path: str) -> None:
+@pytest.mark.parametrize(
+    ("model_path", "download"),
+    [
+        (UltralyticsConstants.YOLO11N_MODEL_PATH, download_yolo11n_model),
+        (UltralyticsConstants.YOLO26N_MODEL_PATH, download_yolo26n_model),
+    ],
+)
+def test_detection_tiles_match_predictor(model_path: str, download: Callable[[], str]) -> None:
     """Return the same boxes from the direct tile path as from the native detection predictor."""
     from functools import partial
 
@@ -265,7 +275,7 @@ def test_detection_tiles_match_predictor(model_path: str) -> None:
     from sahi.slicing import slice_image
     from sahi.utils.cv import read_image
 
-    download_yolo26n_model()
+    download()
     image = read_image("tests/data/small-vehicles1.jpeg")
     tiles = slice_image(image, slice_height=320, slice_width=320).sliced_image_list[:4]
     adapter = UltralyticsDetectionModel(model_path=model_path, confidence_threshold=0.1, device="cpu", image_size=320)
@@ -284,6 +294,48 @@ def test_detection_tiles_match_predictor(model_path: str) -> None:
     assert sum(len(boxes) for boxes in expected) > 0
     for got, want in zip(expected, adapter.original_predictions):
         torch.testing.assert_close(got, want, rtol=0, atol=0)
+
+
+def test_compiled_tiles_pad_to_the_current_batch_size() -> None:
+    """Pad a short batch for a compiled network to the first batch of the same call, not of an earlier call."""
+    import numpy as np
+    import torch
+
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.slicing import slice_image
+    from sahi.utils.cv import read_image
+
+    download_yolo26n_model()
+    image = read_image("tests/data/small-vehicles1.jpeg")
+    tiles = slice_image(image, slice_height=320, slice_width=320).sliced_image_list[:4]
+    adapter = UltralyticsDetectionModel(
+        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH, confidence_threshold=0.1, device="cpu", image_size=320
+    )
+    adapter.perform_inference(tiles[0].image)
+    if adapter._tensor_slice_predictor(tiles[0].image.shape) is None:
+        pytest.skip("installed predictor does not support exact-size tensor tiles")
+    sizes: list[int] = []
+
+    def network(backend: Any) -> Callable:
+        def run(batch: torch.Tensor) -> Any:
+            sizes.append(len(batch))
+            return backend(batch)
+
+        return run
+
+    adapter._tile_network = network  # stands in for a compiled network
+    tensors = [torch.from_numpy(np.ascontiguousarray(tile.image)) for tile in tiles]
+
+    first = adapter._tensor_slice_predictor(tiles[0].image.shape)
+    assert first is not None
+    first(tensors, tiles)
+    first(tensors[:1], tiles[:1])
+    second = adapter._tensor_slice_predictor(tiles[0].image.shape)
+    assert second is not None
+    second(tensors[:2], tiles[:2])
+    second(tensors[:1], tiles[:1])
+    assert sizes == [4, 4, 2, 2]
+    assert len(adapter.original_predictions) == 1
 
 
 def test_speed_overrides_follow_device() -> None:

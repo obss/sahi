@@ -62,9 +62,10 @@ result = get_sliced_prediction(
 )
 ```
 
-On an NVIDIA GPU, FP16 and a compiled network make sliced inference several times
-faster than the FP32 default. Set `image_size` to the slice size so slices are cut
-from the image on the GPU:
+On an NVIDIA GPU, FP16 and a compiled network can make sliced inference up to about
+2 to 3 times faster than the FP32 default on large images. Set `image_size` to the
+slice size and `batch_size` above 1 so slices are cut from the image on the GPU. For
+detection models, `compile` only has an effect on this path:
 
 ```python
 detection_model = AutoDetectionModel.from_pretrained(

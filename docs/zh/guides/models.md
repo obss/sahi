@@ -56,8 +56,9 @@ result = get_sliced_prediction(
 )
 ```
 
-在 NVIDIA GPU 上，FP16 和编译后的网络可让切片推理比 FP32 默认设置快数倍。将
-`image_size` 设为切片大小，切片就会直接在 GPU 上从图像中裁剪：
+在 NVIDIA GPU 上，对于大图像，FP16 和编译后的网络最多可让切片推理比 FP32 默认设置快约
+2 到 3 倍。将 `image_size` 设为切片大小并让 `batch_size` 大于 1，切片就会直接在 GPU
+上从图像中裁剪。对于检测模型，`compile` 只在这种情况下生效：
 
 ```python
 detection_model = AutoDetectionModel.from_pretrained(

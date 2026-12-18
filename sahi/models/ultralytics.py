@@ -53,12 +53,14 @@ class UltralyticsDetectionModel(DetectionModel):
                 ``"obb"``). When None, the task is inferred from the model.
                 Default: None.
             half: If True, run PyTorch weights in FP16 on CUDA, with channels last
-                memory layout. About twice as fast as FP32 on most NVIDIA GPUs, with
-                scores that can differ slightly. Default: False.
+                memory layout. Faster than FP32 on most NVIDIA GPUs, mostly on large
+                images. Scores and boxes can shift slightly. Default: False.
             compile: Compile the network with ``torch.compile``: True, or a mode such
-                as ``"reduce-overhead"``. Detection compiles it once for slice batches
-                cut on a CUDA device, other tasks pass it to Ultralytics. The first
-                calls take longer while it compiles. Default: False.
+                as ``"reduce-overhead"``. For detection it only applies to slice
+                batches cut on a CUDA device (``image_size`` equal to the slice size
+                and ``batch_size`` above 1) and does nothing otherwise. Other tasks
+                pass it to Ultralytics. The first calls take longer while it compiles.
+                Default: False.
             **kwargs: Arbitrary keyword arguments passed to DetectionModel.
         """
         self.fuse: bool = fuse
@@ -198,6 +200,8 @@ class UltralyticsDetectionModel(DetectionModel):
             prepared = tile_predictor(standard)
             if type(predictor) in (standard, prepared):
                 if self.model.task == "detect" and not predictor.args.augment:
+                    # Short batches are padded to the first batch of this call, not of an earlier one
+                    self._compiled_batch = 0
                     return partial(self._detect_tensor_tiles, predictor=predictor)
                 return partial(self._predict_tensor_tiles, predictor=prepared)
         return None
@@ -220,7 +224,8 @@ class UltralyticsDetectionModel(DetectionModel):
         if network is not backend and count < self._compiled_batch:
             # A compiled network keeps one input shape, so a short last batch is filled with blank tiles
             tiles = tiles + [torch.zeros_like(tiles[0])] * (self._compiled_batch - count)
-        self._compiled_batch = max(self._compiled_batch, count)
+        else:
+            self._compiled_batch = count
         with getattr(predictor, "_lock", nullcontext()), torch.inference_mode():
             batch = tile_batch(
                 tiles,
