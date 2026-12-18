@@ -57,8 +57,11 @@ class TestFileUtils:
 
         relative_filepath_list, abs_filepath_list = list_files_recursively("images" + suffix, verbose=False)
 
-        assert sorted(relative_filepath_list) == expected
-        assert sorted(abs_filepath_list) == ["images/train/images/a.json", "images/val/b.json"]
+        assert sorted(Path(p).as_posix() for p in relative_filepath_list) == expected
+        assert sorted(Path(p).as_posix() for p in abs_filepath_list) == [
+            "images/train/images/a.json",
+            "images/val/b.json",
+        ]
 
     def test_increment_path(self) -> None:
         """Test path incrementing for duplicate filenames."""
