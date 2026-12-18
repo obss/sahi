@@ -1,5 +1,56 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.15.0 Release Notes
+
+A release that makes sliced inference faster, adds FP16 and compile options for Ultralytics models, removes three dependencies from the core install and fixes many bugs in COCO, YOLO export, slicing and Hugging Face models.
+
+### ⚡ Performance
+
+- **FP16 and compile options for Ultralytics models** ([#1539](https://github.com/obss/sahi/pull/1539)). With `half=True` and `compile=True` on an NVIDIA GPU, detection slices are cut on the GPU and run in batches, about 3 times faster than 0.14.2 on a 48 MP image with the same detections.
+- **Faster sliced inference by default** ([#1532](https://github.com/obss/sahi/pull/1532)), about 1.6 times faster than 0.14.2 with the same results.
+- **Greedy NMM and IOS NMS run on numba for small inputs when the automatic backend picks torchvision** ([#1549](https://github.com/obss/sahi/pull/1549)). Together with [#1532](https://github.com/obss/sahi/pull/1532), the default merge step is up to 11 times faster than 0.14.2 on a GPU machine.
+- **Mask shifting is vectorized** ([#1547](https://github.com/obss/sahi/pull/1547)), up to 10 times faster, and works on tiles with no masks.
+- **`predict` reads each image once as an array** ([#1559](https://github.com/obss/sahi/pull/1559)), which lowers peak memory by about 300 to 400 MB on a 48 MP image.
+- **`slice_coco` skips writing tiles it leaves out with `ignore_negative_samples`** ([#1548](https://github.com/obss/sahi/pull/1548)).
+
+### 👀 Worth knowing
+
+- **`click`, `requests` and `matplotlib` are no longer installed with SAHI** ([#1557](https://github.com/obss/sahi/pull/1557)). Only `sahi coco analyse` needs matplotlib: install it with `pip install "sahi[plot]"`. `sahi[all]` includes it.
+- **Pillow 10.0 or newer is required** ([#1561](https://github.com/obss/sahi/pull/1561)). Older versions already failed when reading images.
+- **D-FINE, RF-DETR, DAB-DETR, LW-DETR, DEIMv2 and PP-DocLayout models use sigmoid scores** ([#1550](https://github.com/obss/sahi/pull/1550)), as in Hugging Face. They now return the same boxes as Hugging Face post-processing instead of many extra low quality ones.
+- **`get_sliced_prediction` rejects an unknown `postprocess_type` and overlap ratios that are negative or 1.0 and above before slicing** ([#1555](https://github.com/obss/sahi/pull/1555)).
+- **`category_remapping` raises a clear error when a predicted id has no key** ([#1554](https://github.com/obss/sahi/pull/1554)).
+
+### 🐛 Fixes
+
+- **YOLO export uses the names of the data yaml for both splits** ([#1551](https://github.com/obss/sahi/pull/1551)), so val labels point at the right classes.
+- **Images with the same stem get their own YOLO label file** ([#1552](https://github.com/obss/sahi/pull/1552)).
+- **CocoVid instance ids stay unique across videos and the same on every read** ([#1553](https://github.com/obss/sahi/pull/1553)).
+- **Split and copied Coco objects keep their export settings** ([#1544](https://github.com/obss/sahi/pull/1544)).
+- **COCO split statistics keep classes with no instances and report finite minima** ([#1546](https://github.com/obss/sahi/pull/1546)).
+- **Clipping COCO boxes to the image keeps sub-pixel coordinates** ([#1543](https://github.com/obss/sahi/pull/1543)).
+- **COCO dicts merge when the first one has no annotations** ([#1538](https://github.com/obss/sahi/pull/1538)).
+- **Expanding a bounding box keeps its tile offset** ([#1556](https://github.com/obss/sahi/pull/1556)).
+- **Mask predictions one pixel wide or tall are kept** ([#1531](https://github.com/obss/sahi/pull/1531)), and one-row and one-column masks stay 2D ([#1545](https://github.com/obss/sahi/pull/1545)).
+- **`predict` names its exports by the image path relative to the source folder** ([#1533](https://github.com/obss/sahi/pull/1533)), so images no longer overwrite each other.
+- **`list_files_recursively` keeps the whole relative path when the folder name repeats** ([#1541](https://github.com/obss/sahi/pull/1541)).
+- **The scikit-image fallback in `read_large_image` works again** ([#1540](https://github.com/obss/sahi/pull/1540)).
+- **CMYK images and images rotated only in XMP read the same as with Pillow** ([#1560](https://github.com/obss/sahi/pull/1560)).
+
+### 📚 Documentation
+
+- **Docs that contradicted the code are fixed** ([#1554](https://github.com/obss/sahi/pull/1554)): `category_remapping` keys, auto slice factor ranges and prediction return types.
+- **The README has a clearer layout and a quick start example** ([#1537](https://github.com/obss/sahi/pull/1537)).
+
+### 🧹 Maintenance
+
+- **CI runs the tests on OpenCV 4 as well as OpenCV 5** ([#1558](https://github.com/obss/sahi/pull/1558)) and its slowest job takes about half the time it did ([#1562](https://github.com/obss/sahi/pull/1562)).
+- **Type checking moved from mypy to ty** ([#1536](https://github.com/obss/sahi/pull/1536)) and the git hooks run with prek ([#1535](https://github.com/obss/sahi/pull/1535)).
+
+### 🙏 Thanks
+
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@lehuuchinh](https://github.com/lehuuchinh), [@prabaljainn](https://github.com/prabaljainn), [@hunterinvariants](https://github.com/hunterinvariants), [@MohammadHijjawi97](https://github.com/MohammadHijjawi97), [@RajChaudhary01](https://github.com/RajChaudhary01), [@Niyam-Paneru](https://github.com/Niyam-Paneru), [@sohailshk](https://github.com/sohailshk), [@Chorispora](https://github.com/Chorispora), [@mh-masum6875](https://github.com/mh-masum6875) and [@fcakyon](https://github.com/fcakyon) for their work in this release.
+
 ## 🚀 SAHI v0.14.2 Release Notes
 
 A patch release that fixes NMM dropping boxes, polygon and mask conversion, and the category order in the COCO evaluation and error analysis scripts.
