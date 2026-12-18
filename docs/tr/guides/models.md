@@ -57,7 +57,7 @@ result = get_sliced_prediction(
 ```
 
 NVIDIA GPU üzerinde FP16 ve derlenmiş ağ, büyük görüntülerde dilimli çıkarımı FP32
-varsayılanına göre yaklaşık 2 ila 3 kata kadar hızlandırabilir. Dilimlerin
+varsayılanına göre yaklaşık 2 ila 3 kat hızlandırabilir. Dilimlerin
 görüntüden GPU üzerinde kesilmesi için `image_size` değerini dilim boyutuna eşitleyin
 ve `batch_size` değerini 1'den büyük verin. Detection modellerinde `compile` yalnızca
 bu yolda etkilidir:
