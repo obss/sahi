@@ -363,13 +363,17 @@ def test_cmyk_jpeg_reads_the_same_as_pil(tmp_path: Path) -> None:
 
 def test_xmp_orientation_is_applied_to_arrays(tmp_path: Path) -> None:
     """Pillow reads the orientation from XMP when EXIF has none, the array path must agree."""
-    path = str(tmp_path / "xmp.jpg")
-    xmp = (
-        b'<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
-        b'<rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/>'
-        b"</rdf:RDF></x:xmpmeta>"
+    from PIL import PngImagePlugin
+
+    path = str(tmp_path / "xmp.png")
+    info = PngImagePlugin.PngInfo()
+    info.add_itxt(
+        "XML:com.adobe.xmp",
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        '<rdf:Description xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/>'
+        "</rdf:RDF></x:xmpmeta>",
     )
-    Image.new("RGB", (60, 40), (200, 30, 30)).save(path, xmp=xmp)
+    Image.new("RGB", (60, 40), (200, 30, 30)).save(path, pnginfo=info)
 
     image_arr = read_image_as_pil(path, return_arr=True)
     assert image_arr.shape == (60, 40, 3)

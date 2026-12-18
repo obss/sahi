@@ -251,6 +251,9 @@ def _orientation_outside_exif(image: Image.Image) -> bool:
     orientation = image.getexif().get(_EXIF_ORIENTATION_TAG)
     if orientation in (None, 1):
         return False
+    if image.format == "TIFF":
+        # TIFF keeps its orientation in the IFD itself, not in info["exif"]
+        return getattr(image, "tag_v2", {}).get(_EXIF_ORIENTATION_TAG) != orientation
     exif = Image.Exif()
     raw_exif = image.info.get("exif")
     if raw_exif:
