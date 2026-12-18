@@ -191,7 +191,19 @@ class HuggingfaceDetectionModel(DetectionModel):
         self.perform_inference(images)
 
     # Models using per-class sigmoid (no background class in logits)
-    _SIGMOID_CLS_PREFIXES = ("RTDetr", "ConditionalDetr", "DeformableDetr", "Deta", "GroundingDino")
+    _SIGMOID_CLS_PREFIXES = (
+        "RTDetr",
+        "ConditionalDetr",
+        "DeformableDetr",
+        "Deta",
+        "GroundingDino",
+        "DFine",
+        "RfDetr",
+        "DabDetr",
+        "LwDetr",
+        "Deimv2",
+        "PPDocLayout",
+    )
 
     @property
     def _uses_sigmoid_cls(self) -> bool:

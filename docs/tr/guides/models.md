@@ -175,7 +175,7 @@ result = get_sliced_prediction(
 
 ## HuggingFace Transformers
 
-HuggingFace Hub'dan object detection ve zero-shot object detection modellerini kullanın (DETR, Deformable DETR, DETA, GroundingDINO vb.).
+HuggingFace Hub'dan object detection ve zero-shot object detection modellerini kullanın (DETR, Deformable DETR, DETA, RT-DETR, D-FINE, RF-DETR, GroundingDINO vb.).
 
 ```bash
 pip install transformers timm
