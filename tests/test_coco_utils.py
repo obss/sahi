@@ -598,6 +598,43 @@ class TestCocoUtils:
         assert merged_coco_dict["annotations"][7]["image_id"] == 3
         assert merged_coco_dict["annotations"][7]["id"] == 9
 
+    def test_merge_first_coco_without_annotations(self) -> None:
+        """A first COCO dict with no annotations, or no images, still merges."""
+        coco_dict2: dict[Any, Any] = load_json("tests/data/coco_utils/terrain2_coco.json")
+        negative_coco_dict = {
+            "images": [{"id": 1, "file_name": "negative.png", "height": 682, "width": 1024}],
+            "annotations": [],
+            "categories": coco_dict2["categories"],
+        }
+        empty_coco_dict = {"images": [], "annotations": [], "categories": coco_dict2["categories"]}
+
+        merged_coco_dict = merge(negative_coco_dict, coco_dict2)
+        assert [image["id"] for image in merged_coco_dict["images"]] == [1, 3]
+        assert len(merged_coco_dict["annotations"]) == 5
+        assert {annotation["image_id"] for annotation in merged_coco_dict["annotations"]} == {3}
+        assert len({annotation["id"] for annotation in merged_coco_dict["annotations"]}) == 5
+
+        merged_coco_dict = merge(empty_coco_dict, coco_dict2)
+        assert len(merged_coco_dict["images"]) == 1
+        assert len(merged_coco_dict["annotations"]) == 5
+        assert {annotation["image_id"] for annotation in merged_coco_dict["annotations"]} == {
+            merged_coco_dict["images"][0]["id"]
+        }
+
+    def test_merge_keeps_ids_as_python_ints(self) -> None:
+        """Merged ids stay plain ints, so the merged dict can be dumped with the json module."""
+        import json
+
+        coco_dict1: dict[Any, Any] = load_json("tests/data/coco_utils/terrain1_coco.json")
+        coco_dict2: dict[Any, Any] = load_json("tests/data/coco_utils/terrain2_coco.json")
+
+        merged_coco_dict = merge(coco_dict1, coco_dict2, {"human": 1, "car": 2, "big_vehicle": 3})
+
+        assert all(type(image["id"]) is int for image in merged_coco_dict["images"])
+        assert all(type(annotation["id"]) is int for annotation in merged_coco_dict["annotations"])
+        assert all(type(annotation["image_id"]) is int for annotation in merged_coco_dict["annotations"])
+        assert len(json.loads(json.dumps(merged_coco_dict))["annotations"]) == 12
+
     def test_merge_from_list(self) -> None:
         """Test merging multiple COCO dictionaries from a list."""
         from sahi.utils.coco import merge_from_list
