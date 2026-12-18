@@ -64,8 +64,10 @@ jobs:
             skip-huggingface: true
           - python-version: "3.12"
             skip-huggingface: true
+          # The Roboflow tests only install on Python 3.12 and 3.13, so 3.12 runs them.
           - python-version: "3.13"
             skip-huggingface: true
+            skip-roboflow: true
           - python-version: "3.15"
             skip-huggingface: true
           - os: ubuntu-latest
@@ -84,10 +86,12 @@ jobs:
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: ${{ matrix.python-version }}
-          # A fresh install takes about as long as restoring the uv cache, and
-          # the uv caches filled the 10 GB repository limit and pushed out the
-          # model caches below.
-          enable-cache: false
+          # On Linux a fresh install is about as fast as restoring the uv cache,
+          # and the caches would push the model caches below out of the 10 GB
+          # limit. Windows and Python 3.15, which builds some packages from
+          # source, install much faster from the cache.
+          enable-cache: ${{ matrix.os == 'windows-latest' || matrix.python-version == '3.15' }}
+          prune-cache: ${{ matrix.os != 'windows-latest' }}
           activate-environment: true
 
       - name: Cache model weights
@@ -140,7 +144,7 @@ jobs:
           # instead of failing the whole run. Single line so it works on both bash and Windows PowerShell.
           # --no-sync runs in the environment installed above as is.
           # loadgroup keeps tests that share a loaded model (xdist_group) on one worker.
-          uv run --no-sync pytest ${{ matrix.skip-huggingface && '-m "not huggingface"' || '' }} --capture=no -n auto --dist loadgroup --reruns 3 --reruns-delay 10 --only-rerun "(?i)(connect|connection|timed? *out|timeout|HTTPError|couldn't connect|We couldn't connect|max retries|temporarily unavailable|ConnectionError|ReadTimeout)"
+          uv run --no-sync pytest ${{ matrix.skip-roboflow && '-m "not huggingface and not roboflow"' || matrix.skip-huggingface && '-m "not huggingface"' || '' }} --capture=no -n auto --dist loadgroup --durations=15 --reruns 3 --reruns-delay 10 --only-rerun "(?i)(connect|connection|timed? *out|timeout|HTTPError|couldn't connect|We couldn't connect|max retries|temporarily unavailable|ConnectionError|ReadTimeout)"
       - name: Test SAHI CLI (without MMDet)
         run: |
           uv run --no-sync sahi predict --no_sliced_prediction --model_type ultralytics --source tests/data/coco_utils/terrain1.jpg --novisual --model_path tests/data/models/yolo26n.pt --image_size 320

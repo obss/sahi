@@ -344,7 +344,10 @@ line-ending = "auto"
 [tool.pytest.ini_options]
 minversion = "6.0"
 addopts = ["--import-mode=importlib", "--no-header"]
-markers = ["huggingface: runs transformers models from the Hugging Face Hub"]
+markers = [
+  "huggingface: runs transformers models from the Hugging Face Hub",
+  "roboflow: runs Roboflow Inference and RF-DETR models",
+]
 pythonpath = ["."]
 
 [tool.typos.default]
