@@ -8,11 +8,6 @@ on:
   release:
     types: [published]
 
-# Ensure only one concurrent deployment
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref}}
-  cancel-in-progress: true
-
 # Restrict permissions by default
 permissions:
   contents: write # Required for committing to gh-pages
@@ -69,10 +64,21 @@ jobs:
           # Publish each page's markdown source beside its HTML, plus llms.txt
           uv run python scripts/docs/export_markdown_sources.py
 
+      # Every push builds the docs, but only the newest commit on main deploys,
+      # so quick merges do not cancel each other or publish older docs.
+      - name: 🔎 Check for a newer commit on main
+        id: latest
+        if: github.event_name == 'push'
+        run: |
+          set -o pipefail
+          latest=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          echo "deploy=$([ "$latest" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: 🚀 Deploy to GitHub Pages
         if:
-          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          github.event_name == 'workflow_dispatch'
+          (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          steps.latest.outputs.deploy == 'true') || github.event_name ==
+          'workflow_dispatch'
         uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
