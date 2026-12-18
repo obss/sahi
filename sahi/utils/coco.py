@@ -4,7 +4,7 @@ import copy
 import os
 import random
 import warnings
-from collections import Counter, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass
 from multiprocessing import Pool
 from pathlib import Path
@@ -1209,7 +1209,7 @@ class Coco:
         return self._stats if self._stats is not None else {}
 
     def calculate_stats(self) -> None:
-        """Iterate over all annotations and calculate total number of."""
+        """Calculate dataset statistics, reporting zero for minima without observations."""
         # init all stats
         num_annotations = 0
         num_images = len(self.images)
@@ -1221,18 +1221,18 @@ class Coco:
         num_annotations_per_category = copy.deepcopy(category_name_to_zero)
         min_annotation_area_per_category = copy.deepcopy(category_name_to_inf)
         max_annotation_area_per_category = {category["name"]: 0.0 for category in self.json_categories}
-        min_num_annotations_in_image = float("inf")
+        min_num_annotations_in_image = len(self.images[0].annotations) if self.images else 0
         max_num_annotations_in_image = 0
         total_annotation_area = 0.0
-        min_annotation_area = 1e10
+        min_annotation_area = float("inf")
         max_annotation_area = 0.0
         for image in self.images:
-            image_contains_category = {}
+            image_contains_category = set()
             for annotation in image.annotations:
                 annotation_area = annotation.area
                 total_annotation_area += annotation_area
                 num_annotations_per_category[annotation.category_name] += 1
-                image_contains_category[annotation.category_name] = 1
+                image_contains_category.add(annotation.category_name)
                 # update min&max annotation area
                 if annotation_area > max_annotation_area:
                     max_annotation_area = annotation_area
@@ -1248,7 +1248,8 @@ class Coco:
             # update num_annotations
             num_annotations += len(image.annotations)
             # update num_images_per_category
-            num_images_per_category = dict(Counter(num_images_per_category) + Counter(image_contains_category))
+            for category_name in image_contains_category:
+                num_images_per_category[category_name] += 1
             # update min&max_num_annotations_in_image
             num_annotations_in_image = len(image.annotations)
             if num_annotations_in_image > max_num_annotations_in_image:
@@ -1261,6 +1262,10 @@ class Coco:
         else:
             avg_num_annotations_in_image = 0.0
             avg_annotation_area = 0.0
+            min_annotation_area = 0.0
+        for category_name, count in num_annotations_per_category.items():
+            if not count:
+                min_annotation_area_per_category[category_name] = 0.0
 
         self._stats = {
             "num_images": num_images,

@@ -1,5 +1,6 @@
 """Tests for COCO utility functions and classes."""
 
+import json
 import os
 import shutil
 from pathlib import Path
@@ -382,6 +383,43 @@ class TestCocoUtils:
 
         assert len(threaded_coco.images) == 3
         assert threaded_coco.stats == coco.stats
+
+    @pytest.mark.parametrize("image_count", [0, 1])
+    def test_stats_without_annotations(self, image_count: int) -> None:
+        """Empty and negative-only datasets should report zero minima and counts."""
+        from sahi.utils.coco import Coco, CocoCategory, CocoImage
+
+        coco = Coco()
+        coco.add_category(CocoCategory(id=1, name="car"))
+        if image_count:
+            coco.add_image(CocoImage(file_name="empty.jpg", height=20, width=20))
+
+        stats = coco.stats
+        assert stats["num_negative_images"] == image_count
+        assert stats["num_images_per_category"] == {"car": 0}
+        assert stats["min_num_annotations_in_image"] == 0
+        assert stats["min_annotation_area"] == 0
+        assert stats["min_annotation_area_per_category"] == {"car": 0}
+        json.dumps(stats, allow_nan=False)
+
+    def test_stats_with_unused_category(self) -> None:
+        """Count each class once per image and keep classes missing from a split."""
+        from sahi.utils.coco import Coco, CocoAnnotation, CocoCategory, CocoImage
+
+        coco = Coco()
+        coco.add_category(CocoCategory(id=1, name="car"))
+        coco.add_category(CocoCategory(id=2, name="bus"))
+        image = CocoImage(file_name="cars.jpg", height=20, width=20)
+        for x in (0, 10):
+            image.add_annotation(CocoAnnotation(bbox=[x, 0, 5, 6], category_id=1, category_name="car"))
+        coco.add_image(image)
+
+        stats = coco.stats
+        assert stats["num_images_per_category"] == {"car": 1, "bus": 0}
+        assert stats["num_annotations_per_category"] == {"car": 2, "bus": 0}
+        assert stats["min_annotation_area_per_category"] == {"car": 30, "bus": 0}
+        assert stats["min_annotation_area"] == 30
+        json.dumps(stats, allow_nan=False)
 
     def test_split_coco_as_train_val(self) -> None:
         """Test splitting COCO dataset into train and validation sets."""
