@@ -736,14 +736,14 @@ def predict(
 
         filename_without_extension = Path(relative_filepath).stem
 
-        # load image
-        image_as_pil = read_image_as_pil(image_path)
+        # load image as an array once, slicing and the exports below all use it
+        image_as_arr = read_image_as_pil(image_path, return_arr=True)
 
         # perform prediction
         if not no_sliced_prediction:
             # get sliced prediction
             prediction_result = get_sliced_prediction(
-                image=image_as_pil,
+                image=image_as_arr,
                 detection_model=detection_model,
                 slice_height=slice_height,
                 slice_width=slice_width,
@@ -767,7 +767,7 @@ def predict(
         else:
             # get standard prediction
             prediction_result = get_prediction(
-                image=image_as_pil,
+                image=image_as_arr,
                 detection_model=detection_model,
                 shift_amount=[0, 0],
                 full_shape=None,
@@ -784,10 +784,6 @@ def predict(
             tqdm.write(
                 "Prediction time is: {:.2f} ms".format(prediction_result.durations_in_seconds["prediction"] * 1000)
             )
-
-        # The exports below copy what they draw on, so they can share one array of the image
-        if export_crop or not novisual or view_video:
-            image_as_arr = np.ascontiguousarray(image_as_pil)
 
         if dataset_json_path:
             if source_is_video is True:
