@@ -284,6 +284,8 @@ data_yml_path = export_coco_as_yolo(
 )
 ```
 
+The `names` list in data.yml comes from `train_coco`. Categories found only in `val_coco` are appended to it with a warning.
+
 ---
 
 ## Dataset Statistics

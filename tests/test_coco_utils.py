@@ -992,6 +992,51 @@ class TestCocoUtils:
         coco = Coco.from_coco_dict_or_path(coco_dict_path, image_dir=image_dir)
         export_coco_as_yolo(output_dir=output_dir, train_coco=coco, val_coco=coco, numpy_seed=0)
 
+    @pytest.mark.parametrize(
+        ("val_categories", "expected_names"),
+        [
+            ({0: "human", 1: "car"}, ["human", "car"]),
+            ({1: "car"}, ["human", "car"]),
+            ({1: "car", 0: "human"}, ["human", "car"]),
+            ({5: "car", 2: "dog"}, ["human", "car", "dog"]),
+        ],
+    )
+    def test_export_coco_as_yolo_shares_names_between_splits(
+        self, tmp_path: Path, val_categories: dict[int, str], expected_names: list[str]
+    ) -> None:
+        """Write the labels of both splits with positions in the one names list of the data yaml."""
+        import yaml
+        from PIL import Image
+
+        from sahi.utils.coco import Coco, export_coco_as_yolo
+
+        def make_coco(file_name: str, categories: dict[int, str]) -> Coco:
+            Image.new("RGB", (100, 100)).save(tmp_path / file_name)
+            coco_dict = {
+                "images": [{"id": 1, "file_name": file_name, "height": 100, "width": 100}],
+                "categories": [{"id": category_id, "name": name} for category_id, name in categories.items()],
+                "annotations": [
+                    {"id": ind, "image_id": 1, "category_id": category_id, "bbox": [10, 20, 30, 40]}
+                    for ind, category_id in enumerate(categories)
+                ],
+            }
+            return Coco.from_coco_dict_or_path(coco_dict, image_dir=str(tmp_path))
+
+        output = tmp_path / "export"
+        yaml_path = export_coco_as_yolo(
+            output_dir=str(output),
+            train_coco=make_coco("train.jpg", {0: "human", 1: "car"}),
+            val_coco=make_coco("val.jpg", val_categories),
+            disable_symlink=True,
+        )
+
+        data = yaml.safe_load(Path(yaml_path).read_text())
+        assert data["names"] == expected_names
+        assert data["nc"] == len(expected_names)
+        for label, written in (("train/train.txt", ["human", "car"]), ("val/val.txt", list(val_categories.values()))):
+            class_ids = [int(line.split()[0]) for line in (output / label).read_text().splitlines()]
+            assert [data["names"][class_id] for class_id in class_ids] == written
+
     def test_cocovid(self) -> None:
         """Test CocoVid class (placeholder)."""
         # from sahi.utils.coco import CocoVid

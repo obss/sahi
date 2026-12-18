@@ -283,6 +283,8 @@ data_yml_path = export_coco_as_yolo(
 )
 ```
 
+data.yml içindeki `names` listesi `train_coco` kategorilerinden oluşur. Yalnızca `val_coco` içinde bulunan kategoriler bir uyarıyla listenin sonuna eklenir.
+
 ---
 
 ## Veri Kümesi İstatistikleri
