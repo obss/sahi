@@ -145,18 +145,9 @@ jobs:
           # --no-sync runs in the environment installed above as is.
           # loadgroup keeps tests that share a loaded model (xdist_group) on one worker.
           uv run --no-sync pytest ${{ matrix.skip-roboflow && '-m "not huggingface and not roboflow"' || matrix.skip-huggingface && '-m "not huggingface"' || '' }} --capture=no -n auto --dist loadgroup --durations=15 --reruns 3 --reruns-delay 10 --only-rerun "(?i)(connect|connection|timed? *out|timeout|HTTPError|couldn't connect|We couldn't connect|max retries|temporarily unavailable|ConnectionError|ReadTimeout)"
-      - name: Test SAHI CLI (without MMDet)
-        run: |
-          uv run --no-sync sahi predict --no_sliced_prediction --model_type ultralytics --source tests/data/coco_utils/terrain1.jpg --novisual --model_path tests/data/models/yolo26n.pt --image_size 320
-          uv run --no-sync sahi predict --model_type ultralytics --source tests/data/ --novisual --model_path tests/data/models/yolo26n.pt --image_size 320
-          uv run --no-sync sahi predict --model_type ultralytics --source tests/data/coco_utils/terrain1.jpg --export_pickle --export_crop --model_path tests/data/models/yolo26n.pt --image_size 320
-          uv run --no-sync sahi predict --model_type ultralytics --source tests/data/coco_utils/ --novisual --dataset_json_path tests/data/coco_utils/combined_coco.json --model_path tests/data/models/yolo26n.pt --image_size 320
-          # coco yolov5
-          uv run --no-sync sahi coco yolov5 --image_dir tests/data/coco_utils/ --dataset_json_path tests/data/coco_utils/combined_coco.json --train_split 0.9
-          # coco evaluate
-          uv run --no-sync sahi coco evaluate --dataset_json_path tests/data/coco_evaluate/dataset.json --result_json_path tests/data/coco_evaluate/result.json
-          # coco analyse
-          uv run --no-sync sahi coco analyse --dataset_json_path tests/data/coco_evaluate/dataset.json --result_json_path tests/data/coco_evaluate/result.json --out_dir tests/data/coco_evaluate/
+      - name: Test the sahi command
+        # The other CLI commands run as tests in tests/test_cli.py.
+        run: uv run --no-sync sahi version
 
   schedule-test:
     name:
