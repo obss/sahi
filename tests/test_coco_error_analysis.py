@@ -13,13 +13,12 @@ DATA = Path(__file__).parent / "data" / "coco_evaluate"
 
 
 def analyse_classwise(tmp_path: Path, dataset: Path, result: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
-    # collect the precision arrays that get plotted for every class
+    # collect the precision arrays that get plotted for every class, drawing them is left to the CLI check
     plotted = {}
-    makeplot = coco_error_analysis._makeplot
 
     def spy(rs: np.ndarray, ps: np.ndarray, out_dir: str, class_name: str, iou_type: str) -> list[str]:
         plotted[class_name] = ps.copy()
-        return makeplot(rs, ps, out_dir, class_name, iou_type)
+        return []
 
     monkeypatch.setattr(coco_error_analysis, "_makeplot", spy)
     coco_error_analysis.analyse(str(dataset), str(result), out_dir=str(tmp_path / "out"), no_extraplots=True)

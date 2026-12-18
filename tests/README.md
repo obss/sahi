@@ -34,6 +34,11 @@ still runs. Some backends are also limited by Python version:
 
 `.github/workflows/ci.yml` runs the suite on Python 3.10 to 3.15 on Ubuntu, and
 on Python 3.12 on macOS and Windows, followed by a few `sahi` CLI commands.
+Tests marked `huggingface` run only on the Ubuntu jobs. To skip them locally:
+
+```bash
+uv run pytest -n auto -m "not huggingface"
+```
 
 ## Writing new tests
 

@@ -21,6 +21,8 @@ MODEL_DEVICE = "cpu"
 CONFIDENCE_THRESHOLD = 0.5
 IMAGE_SIZE = 320
 
+pytestmark = pytest.mark.huggingface
+
 
 def test_load_model() -> None:
     """Test loading a HuggingFace detection model."""
