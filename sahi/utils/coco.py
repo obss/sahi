@@ -2217,7 +2217,10 @@ class CocoVid:
 
     @property
     def json(self) -> dict:
-        """Get COCO formatted dictionary."""
+        """Get COCO formatted dictionary.
+
+        Instance ids are renumbered from 1 across all videos.
+        """
         coco_dict = {
             "videos": [],
             "images": [],
@@ -2234,7 +2237,18 @@ class CocoVid:
 
             frame_id = 0
             # instance ids are unique within their video only, number them over the whole dataset
-            instance_id_to_global_id: dict[int, int] = {}
+            instance_ids = sorted(
+                {
+                    annotation.instance_id
+                    for image in coco_video.images
+                    for annotation in image.annotations
+                    if annotation.instance_id is not None
+                }
+            )
+            instance_id_to_global_id = {
+                instance_id: global_instance_id + ind for ind, instance_id in enumerate(instance_ids)
+            }
+            global_instance_id += len(instance_ids)
             for cocovid_image in coco_video.images:
                 cocovid_image.id = image_id
                 cocovid_image.frame_id = frame_id
@@ -2248,9 +2262,6 @@ class CocoVid:
 
                     instance_id = cocovid_annotation.instance_id
                     if instance_id is not None:
-                        if instance_id not in instance_id_to_global_id:
-                            instance_id_to_global_id[instance_id] = global_instance_id
-                            global_instance_id += 1
                         annotation_json["instance_id"] = instance_id_to_global_id[instance_id]
                     coco_dict["annotations"].append(annotation_json)
 

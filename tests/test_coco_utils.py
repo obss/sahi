@@ -899,7 +899,7 @@ class TestCocoUtils:
 
         coco_dict = cocovid.json
 
-        assert [annotation["instance_id"] for annotation in coco_dict["annotations"]] == [1, 2, 2, None, 3, 4, 3]
+        assert [annotation["instance_id"] for annotation in coco_dict["annotations"]] == [1, 2, 2, None, 4, 3, 4]
         assert [image["video_id"] for image in coco_dict["images"]] == [1, 1, 2, 2]
         assert [image["frame_id"] for image in coco_dict["images"]] == [0, 1, 0, 1]
         assert cocovid.json == coco_dict
