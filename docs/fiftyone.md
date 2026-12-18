@@ -12,7 +12,7 @@ tags:
 exploring detection results, comparing predictions, and debugging model
 performance.
 
-Supported version: `pip install fiftyone>=0.14.2,<0.15.0`
+Install it with `pip install fiftyone`.
 
 ## Explore a COCO Dataset
 

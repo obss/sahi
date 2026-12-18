@@ -10,7 +10,7 @@ tags:
 
 [FiftyOne](https://github.com/voxel51/fiftyone), tespit sonuçlarını incelemek, tahminleri karşılaştırmak ve model performansında hata ayıklamak (debug) için etkileşimli bir kullanıcı arayüzü sunar.
 
-Desteklenen sürüm: `pip install fiftyone>=0.14.2,<0.15.0`
+Kurmak için: `pip install fiftyone`.
 
 ## COCO Veri Kümesini İnceleme
 

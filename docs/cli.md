@@ -352,12 +352,13 @@ sahi env
 ### Example Output
 
 ```text
-06/19/2022 21:24:52 - INFO - sahi.utils.import_utils -   torch version 2.1.2 is available.
-06/19/2022 21:24:52 - INFO - sahi.utils.import_utils -   torchvision version 0.16.2 is available.
-06/19/2022 21:24:52 - INFO - sahi.utils.import_utils -   ultralytics version 8.3.86 is available.
-06/19/2022 21:24:52 - INFO - sahi.utils.import_utils -   transformers version 4.49.0 is available.
-06/19/2022 21:24:52 - INFO - sahi.utils.import_utils -   timm version 0.9.1 is available.
-06/19/2022 21:24:52 - INFO - sahi.utils.import_utils -   fiftyone version 0.14.2 is available.
+torch version 2.13.0 is available.
+torchvision version 0.28.0 is available.
+ultralytics version 8.4.245 is available.
+transformers version 5.27.1 is available.
+fiftyone version 1.22.1 is available.
+pillow version 13.0.0 is available.
+opencv-python version 5.1.0.95 is available.
 ```
 
 ---
