@@ -68,7 +68,8 @@ class RoboflowDetectionModel(DetectionModel):
             category_mapping: dict: str to str
                 Mapping from category id (str) to category name (str) e.g. {"1": "pedestrian"}
             category_remapping: dict: str to int
-                Remap category ids based on category names, after performing inference e.g. {"car": 3}
+                Remap category ids after performing inference. Keys are the model's category ids as strings, values
+                the new ids, e.g. {"0": 3}. Category names are kept. Every predicted id needs a key.
             load_at_init: bool
                 If True, automatically loads the model at initialization
             image_size: int

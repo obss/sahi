@@ -71,7 +71,8 @@ class DetectionModel:
             category_mapping: dict: str to str
                 Mapping from category id (str) to category name (str) e.g. {"1": "pedestrian"}
             category_remapping: dict: str to int
-                Remap category ids based on category names, after performing inference e.g. {"car": 3}
+                Remap category ids after performing inference. Keys are the model's category ids as strings, values
+                the new ids, e.g. {"0": 3}. Category names are kept. Every predicted id needs a key.
             load_at_init: bool
                 If True, automatically loads the model at initialization
             image_size: int
@@ -223,6 +224,12 @@ class DetectionModel:
         for object_prediction_list in self._object_prediction_list_per_image:
             for object_prediction in object_prediction_list:
                 old_category_id_str = str(object_prediction.category.id)
+                if old_category_id_str not in self.category_remapping:
+                    raise ValueError(
+                        f"category_remapping has no entry for category id {old_category_id_str!r} "
+                        f"({object_prediction.category.name!r}). Its keys are the model's category ids as strings "
+                        f'and its values the new ids, e.g. {{"0": 3}}.'
+                    )
                 new_category_id_int = self.category_remapping[old_category_id_str]
                 object_prediction.category = Category(id=new_category_id_int, name=object_prediction.category.name)
 

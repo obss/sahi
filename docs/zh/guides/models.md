@@ -453,7 +453,7 @@ result = get_sliced_prediction(
 | `confidence_threshold` | float | 保留检测结果的最低分数，默认值为 0.3 |
 | `device` | str | `"cpu"`、`"cuda:0"` 或 `"mps"` 等 |
 | `category_mapping` | dict | 将类别 ID 映射到名称，键为字符串：`{"0": "car", "1": "person"}` |
-| `category_remapping` | dict | 推理后重新映射类别名称 |
+| `category_remapping` | dict | 推理后重新映射类别 ID，键为字符串形式的原始 ID，值为新 ID：`{"0": 3, "1": 4}`。类别名称保持不变 |
 | `image_size` | int | 覆盖模型输入分辨率 |
 | `load_at_init` | bool | 立即加载权重，默认值为 True |
 

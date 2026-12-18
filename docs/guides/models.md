@@ -476,7 +476,7 @@ All models accept these parameters in `AutoDetectionModel.from_pretrained()`:
 | `confidence_threshold` | float | Minimum score to keep a detection (default: 0.3) |
 | `device` | str | `"cpu"`, `"cuda:0"`, `"mps"`, etc. |
 | `category_mapping` | dict | Map category IDs to names, keys are strings: `{"0": "car", "1": "person"}` |
-| `category_remapping` | dict | Remap category names after inference |
+| `category_remapping` | dict | Remap category ids after inference, keys are the original ids as strings and values the new ids: `{"0": 3, "1": 4}`. Category names are kept |
 | `image_size` | int | Override model input resolution |
 | `load_at_init` | bool | Load weights immediately (default: True) |
 
