@@ -788,9 +788,10 @@ def shift_masks(masks: np.ndarray, offset: Sequence[int], full_shape: Sequence[i
     if masks is None:
         return masks
 
+    masks = np.asarray(masks)
     n, height, width = masks.shape
-    full_height, full_width = full_shape[:2]
-    x, y = offset[:2]
+    full_height, full_width = int(full_shape[0]), int(full_shape[1])
+    x, y = int(offset[0]), int(offset[1])
     shifted = np.zeros((n, full_height, full_width), dtype=bool)
 
     # Copy only the intersection of the translated tile and the full image.

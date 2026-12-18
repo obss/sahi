@@ -283,3 +283,11 @@ class TestSlicing:
             if 0 <= i + y < 5 and 0 <= i + x < 7:
                 expected[0, i + y, i + x] = True
         np.testing.assert_array_equal(shifted, expected)
+
+    def test_shift_masks_float_offset_and_list_input(self) -> None:
+        """Float offsets and shapes and a list of 2D masks give the same result as int inputs."""
+        masks = np.eye(5, 7, dtype=bool)[None, :, :]
+        expected = shift_masks(masks, [3, 2], [20, 30])
+        shifted = shift_masks([masks[0]], [3.0, 2.0], [20.0, 30.0])
+        assert shifted.shape == (1, 20, 30)
+        np.testing.assert_array_equal(shifted, expected)
