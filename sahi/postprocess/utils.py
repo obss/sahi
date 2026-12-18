@@ -317,7 +317,8 @@ def calculate_bbox_iou(pred1: ObjectPrediction, pred2: ObjectPrediction) -> floa
     area1 = calculate_area(box1)
     area2 = calculate_area(box2)
     intersect = calculate_intersection_area(box1, box2)
-    return intersect / (area1 + area2 - intersect)
+    union = area1 + area2 - intersect
+    return intersect / union if union > 0 else 0.0
 
 
 def calculate_bbox_ios(pred1: ObjectPrediction, pred2: ObjectPrediction) -> float:
@@ -337,7 +338,7 @@ def calculate_bbox_ios(pred1: ObjectPrediction, pred2: ObjectPrediction) -> floa
     area2 = calculate_area(box2)
     intersect = calculate_intersection_area(box1, box2)
     smaller_area = np.minimum(area1, area2)
-    return intersect / smaller_area
+    return intersect / smaller_area if smaller_area > 0 else 0.0
 
 
 def has_match(
