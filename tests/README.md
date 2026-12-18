@@ -27,17 +27,18 @@ still runs. Some backends are also limited by Python version:
 
 - MMDetection tests only run on Python 3.11 and are not installed by the `ci`
   extra, so CI skips them.
-- Roboflow tests run on Python 3.12 and 3.13 on Linux.
+- Roboflow tests can run on Python 3.12 and 3.13 on Linux. CI runs them on 3.12.
 - ONNX tests skip on Python 3.15 until onnxruntime ships wheels for it.
 
 ## CI
 
 `.github/workflows/ci.yml` runs the suite on Python 3.10 to 3.15 on Ubuntu, and
 on Python 3.12 on macOS and Windows, followed by a few `sahi` CLI commands.
-Tests marked `huggingface` run only on the Ubuntu jobs. To skip them locally:
+Tests marked `huggingface` run on Ubuntu with Python 3.10 and 3.14, and tests
+marked `roboflow` on Ubuntu with Python 3.12. To skip them locally:
 
 ```bash
-uv run pytest -n auto -m "not huggingface"
+uv run pytest -n auto -m "not huggingface and not roboflow"
 ```
 
 ## Writing new tests

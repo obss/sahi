@@ -20,6 +20,7 @@ pytestmark = [
         reason="roboflow inference pins onnxruntime below the first version with cp314 wheels",
     ),
     pytest.mark.flaky(reruns=3, reruns_delay=2),
+    pytest.mark.roboflow,
 ]
 
 
