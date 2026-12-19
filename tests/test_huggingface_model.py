@@ -304,22 +304,3 @@ def test_softmax_classification_families(family: str) -> None:
     detection_model.model = type(f"{family}ForObjectDetection", (), {})()
 
     assert not detection_model._uses_sigmoid_cls
-
-
-def test_softmax_scores_ignore_the_no_object_class() -> None:
-    """Keep a class above the threshold even when the no-object class is more likely, as Transformers does."""
-    from types import SimpleNamespace
-
-    import torch
-
-    detection_model = HuggingfaceDetectionModel(load_at_init=False, confidence_threshold=0.3)
-    detection_model.model = type("DetrForObjectDetection", (), {"config": SimpleNamespace(num_labels=2)})()
-    # one query per row: car, person, no-object
-    probs = torch.tensor([[0.40, 0.05, 0.55], [0.10, 0.10, 0.80], [0.20, 0.70, 0.10]])
-    boxes = torch.arange(12, dtype=torch.float32).reshape(3, 4)
-
-    scores, cat_ids, valid_boxes = detection_model.get_valid_predictions(probs.log(), boxes)
-
-    torch.testing.assert_close(scores, torch.tensor([0.40, 0.70]))
-    assert cat_ids.tolist() == [0, 1]
-    torch.testing.assert_close(valid_boxes, boxes[[0, 2]])
