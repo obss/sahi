@@ -264,11 +264,11 @@ class HuggingfaceDetectionModel(DetectionModel):
             boxes: torch.Tensor
         """
         sigmoid = self._uses_sigmoid_cls
-        probs = logits.sigmoid() if sigmoid else logits.softmax(-1)
+        # DETR puts its no-object class last; like Transformers' post-processing, score only the real classes,
+        # so a class above the threshold is kept even when no-object has a higher probability
+        probs = logits.sigmoid() if sigmoid else logits.softmax(-1)[..., :-1]
         scores, cat_ids = probs.max(-1)
         valid_mask = scores >= self.confidence_threshold
-        if not sigmoid:
-            valid_mask &= cat_ids < self.num_categories  # DETR puts its background class last
 
         scores = scores[valid_mask]
         cat_ids = cat_ids[valid_mask]
