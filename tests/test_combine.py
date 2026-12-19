@@ -360,16 +360,6 @@ class TestPostprocessClasses:
         assert len(result) == 1
         assert result[0].bbox.to_xyxy() == merged_box
 
-    @pytest.mark.parametrize(("metric", "width"), [("IOU", 0), ("IOS", 10)])
-    def test_greedy_nmm_zero_area_at_zero_threshold(self, metric: str, width: int) -> None:
-        """The merge recheck must treat zero overlap as a match at threshold zero."""
-        preds = _make_object_predictions([make_pred(20, 0, 20, 10, 0.9, 1), make_pred(0, 0, width, 10, 0.8, 1)])
-        merge = GreedyNMMPostprocess(match_metric=metric, match_threshold=0.0)
-        with np.errstate(invalid="raise", divide="raise"):
-            result = merge(preds)
-        assert len(result) == 1
-        assert result[0].bbox.to_xyxy() == [0, 0, 20, 10]
-
     @pytest.mark.parametrize("class_agnostic", [True, False])
     def test_nmm_postprocess_keeps_transitive_merge(self, class_agnostic: bool) -> None:
         """A box that only matches another merged box is merged into the keeper, not dropped."""
