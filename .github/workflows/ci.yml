@@ -36,6 +36,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# One torch thread per test worker, since pytest-xdist already runs one worker per core.
+env:
+  OMP_NUM_THREADS: "1"
+  MKL_NUM_THREADS: "1"
+
 jobs:
   ci:
     name:

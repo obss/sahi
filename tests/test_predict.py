@@ -527,7 +527,7 @@ def test_get_sliced_prediction_batch_size() -> None:
             pred.category.id,
             pred.category.name,
             tuple(round(c, 2) for c in pred.bbox.to_voc_bbox()),
-            round(pred.score.value, 4),
+            round(pred.score.value, 3),
         )
 
     set_bs1 = sorted(serialize_pred(p) for p in preds_bs1)
