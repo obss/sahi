@@ -265,6 +265,47 @@ class TestNMM:
         assert merged_any
 
 
+class TestTorchvisionNMS:
+    """The torchvision backend keeps the same boxes as the numpy backend."""
+
+    @pytest.mark.parametrize(
+        ("preds", "expected"),
+        [
+            # IoU = 100 / 200, exactly the threshold
+            ([make_pred(0, 0, 10, 10, 0.9, 1), make_pred(0, 0, 10, 20, 0.8, 1)], [0]),
+            # equal scores: the box that sorts first by coordinates is kept
+            ([make_pred(1, 0, 11, 10, 0.9, 1), make_pred(0, 0, 10, 10, 0.9, 1)], [1]),
+            # scores that are only equal once cast to float32
+            ([make_pred(1, 0, 11, 10, 0.9, 1), make_pred(0, 0, 10, 10, 0.9 + 1e-9, 1)], [1]),
+        ],
+    )
+    def test_iou_nms_edge_cases(self, preds: list, expected: list[int]) -> None:
+        """Ties and overlaps equal to the threshold are settled as on the other backends."""
+        pytest.importorskip("torchvision")
+        from sahi.postprocess._numpy_backend import nms_numpy
+        from sahi.postprocess._torchvision_backend import nms_torchvision
+
+        predictions = np.array(preds, dtype=np.float64)
+        assert nms_numpy(predictions, "IOU", 0.5) == expected
+        assert nms_torchvision(predictions, "IOU", 0.5) == expected
+
+    @pytest.mark.parametrize("match_threshold", [0.25, 0.5, 0.7])
+    def test_iou_nms_matches_numpy_backend(self, match_threshold: float) -> None:
+        """Integer boxes with rounded scores, which tie and hit the threshold exactly."""
+        pytest.importorskip("torchvision")
+        from sahi.postprocess._numpy_backend import nms_numpy
+        from sahi.postprocess._torchvision_backend import nms_torchvision
+
+        rng = np.random.default_rng(0)
+        n = 300
+        x1, y1 = rng.integers(0, 100, n), rng.integers(0, 100, n)
+        w, h = rng.integers(1, 30, n), rng.integers(1, 30, n)
+        scores = np.round(rng.uniform(0, 1, n), 1)
+        predictions = np.stack([x1, y1, x1 + w, y1 + h, scores, np.zeros(n)], axis=1).astype(np.float32)
+
+        assert nms_torchvision(predictions, "IOU", match_threshold) == nms_numpy(predictions, "IOU", match_threshold)
+
+
 class TestGreedyNMM:
     """Test greedy NMM functionality."""
 
