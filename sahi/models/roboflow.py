@@ -297,12 +297,19 @@ class RoboflowDetectionModel(DetectionModel):
                     original_detection.class_id,
                 ):
                     segmentation = get_coco_segmentation_from_bool_mask(mask) if mask is not None else None
+                    category_id = int(class_id)
+                    category_name = None
+                    if self.category_mapping:
+                        # str keys as documented and as loaded from JSON; int keys as in rfdetr's COCO_CLASSES
+                        category_name = self.category_mapping.get(
+                            str(category_id), self.category_mapping.get(category_id)
+                        )
 
                     object_prediction = ObjectPrediction(
                         bbox=xyxy,
                         segmentation=segmentation,
-                        category_id=int(class_id),
-                        category_name=self.category_mapping.get(int(class_id), None) if self.category_mapping else None,
+                        category_id=category_id,
+                        category_name=category_name,
                         score=float(confidence),
                         shift_amount=shift_amount,
                         full_shape=full_shape,
