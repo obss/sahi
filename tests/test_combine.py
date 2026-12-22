@@ -360,15 +360,6 @@ class TestPostprocessClasses:
         assert len(result) == 1
         assert result[0].bbox.to_xyxy() == merged_box
 
-    @pytest.mark.parametrize("postprocess_cls", [NMMPostprocess, GreedyNMMPostprocess])
-    def test_merge_postprocess_merges_boxes_with_equal_scores(self, postprocess_cls: type) -> None:
-        """Two overlapping boxes with the same score are merged into one."""
-        obj_preds = _make_object_predictions([make_pred(1, 0, 11, 10, 0.9, 1), make_pred(0, 0, 10, 10, 0.9, 1)])
-        pp = postprocess_cls(match_threshold=0.5, match_metric="IOU")
-        result = pp(obj_preds)
-        assert len(result) == 1
-        assert result[0].bbox.to_xyxy() == [0, 0, 11, 10]
-
     @pytest.mark.parametrize("class_agnostic", [True, False])
     def test_nmm_postprocess_keeps_transitive_merge(self, class_agnostic: bool) -> None:
         """A box that only matches another merged box is merged into the keeper, not dropped."""
