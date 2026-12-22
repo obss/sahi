@@ -119,6 +119,53 @@ result = get_sliced_prediction(
 
 ---
 
+## SAM 3
+
+Metin istemiyle eşleşen tüm nesneleri segmentlere ayırır. `category_mapping`
+içindeki adlar istem olarak kullanılır. `sam3.pt` dosyasını, lisansını kabul ettikten
+sonra [Hugging Face](https://huggingface.co/facebook/sam3) üzerinden indirin.
+
+```bash
+pip install -U ultralytics
+```
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="sam3",
+    model_path="sam3.pt",
+    category_mapping={"0": "car", "1": "person"},
+    confidence_threshold=0.4,
+    device="cuda:0",
+    half=True,
+)
+
+result = get_sliced_prediction(
+    "image.jpg",
+    detection_model,
+    slice_height=512,
+    slice_width=512,
+)
+```
+
+Dilimler tek tek işlenir. Bu yüzden dilimleme daha fazla küçük nesne bulur, ancak tüm
+görüntüde tek tahmin yapmaktan çok daha yavaştır. Varsayılan `image_size` değeri
+1008'dir. `image_size=672` ile dilimler yaklaşık 3 kat hızlı işlenir, ancak birkaç
+küçük nesne kaçabilir.
+
+### Başka bir modelin kutuları için maske
+
+SAM ve SAM 2 metin istemi desteklemez. Kutuları SAHI ile bulup SAM'e verin:
+
+```python
+from ultralytics import SAM
+
+result = get_sliced_prediction("image.jpg", detection_model, slice_height=512, slice_width=512)
+boxes = [prediction.bbox.to_xyxy() for prediction in result.object_prediction_list]
+masks = SAM("sam2.1_b.pt")("image.jpg", bboxes=boxes)[0].masks
+```
+
+---
+
 ## YOLO-World (Zero-Shot)
 
 Open-vocabulary tespit: yeniden eğitim gerektirmeden metin açıklamasıyla (text description) nesneleri tespit edin.
