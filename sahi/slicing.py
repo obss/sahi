@@ -62,6 +62,11 @@ def get_slice_bboxes(
     slice_bboxes = []
     y_max = y_min = 0
 
+    # a negative size never moves the window forward, so the loop below would not end
+    for size in (slice_height, slice_width):
+        if size is not None and size < 0:
+            raise ValueError(f"Slice size can not be negative, got {size}")
+
     if slice_height and slice_width:
         # a negative overlap leaves a gap between neighbouring slices that no slice covers
         if overlap_height_ratio is not None and not 0.0 <= overlap_height_ratio < 1.0:

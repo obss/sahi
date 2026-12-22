@@ -115,6 +115,11 @@ class TestSlicing:
                 overlap_width_ratio=width_ratio,
             )
 
+    def test_get_slice_bboxes_rejects_negative_slice_size(self) -> None:
+        """A negative slice size raises instead of looping forever."""
+        with pytest.raises(ValueError, match="Slice size can not be negative"):
+            get_slice_bboxes(100, 100, slice_height=40, slice_width=-40)
+
     @pytest.mark.parametrize("ratio", [0.0, 0.2, 0.99])
     def test_get_slice_bboxes_covers_every_pixel(self, ratio: float) -> None:
         """Ratios in [0, 1) cover the whole image."""
