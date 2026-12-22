@@ -933,16 +933,24 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
     if first_row > last_row or first_col > last_col:
         return mask
     row_centers = np.arange(first_row, last_row + 1) + 0.5
-    # find where every edge crosses every row center
-    edge_ind, row_ind = np.nonzero((starts[:, 1:2] <= row_centers) != (ends[:, 1:2] <= row_centers))
+    # Each edge crosses a half-open range of row centers [lower y, upper y).
+    # Expand just those ranges instead of comparing every edge to every row.
+    start_rows = np.searchsorted(row_centers, starts[:, 1])
+    end_rows = np.searchsorted(row_centers, ends[:, 1])
+    counts = np.abs(end_rows - start_rows)
+    edge_ind = np.repeat(np.arange(len(starts)), counts)
+    # Offset each run of consecutive indices so it ends at the edge's upper row (exclusive).
+    offsets = np.maximum(start_rows, end_rows) - np.cumsum(counts)
+    row_ind = np.arange(len(edge_ind)) + offsets[edge_ind]
     start, end = starts[edge_ind], ends[edge_ind]
     xs = start[:, 0] + (row_centers[row_ind] - start[:, 1]) / (end[:, 1] - start[:, 1]) * (end[:, 0] - start[:, 0])
     # a pixel is inside when an odd number of crossings lie left of its center
     first_inside_col = np.clip(np.ceil(xs - 0.5), first_col, last_col + 1).astype(int) - first_col
-    num_rows, num_cols = len(row_centers), last_col - first_col + 2
-    crossings = np.bincount(row_ind * num_cols + first_inside_col, minlength=num_rows * num_cols)
-    inside = np.cumsum(crossings.reshape(num_rows, num_cols)[:, :-1], axis=1) % 2 == 1
-    mask[first_row : last_row + 1, first_col : last_col + 1] = inside
+    # Only the parity matters. Toggle in the output itself, once per crossing even at repeated indices.
+    region = mask[first_row : last_row + 1, first_col : last_col + 1]
+    visible = first_inside_col < region.shape[1]
+    np.bitwise_xor.at(region, (row_ind[visible], first_inside_col[visible]), True)
+    np.bitwise_xor.accumulate(region, axis=1, out=region)
     return mask
 
 
