@@ -34,6 +34,20 @@ _FUNC_NAME_MAP = {
 
 _dispatch_cache: dict[tuple[str, str], Callable[..., Any]] = {}
 
+VALID_MATCH_METRICS = ("IOU", "IOS")
+
+
+def _validate_match_metric(match_metric: str) -> None:
+    """Reject an unknown match metric instead of silently treating it as IOS.
+
+    Every backend branches on ``match_metric == "IOU"`` and computes IOS
+    otherwise, so a typo such as "iou" would quietly change the overlap
+    metric and the suppression result. Fail fast, like ``has_match`` and
+    ``set_postprocess_backend`` already do for their arguments.
+    """
+    if match_metric not in VALID_MATCH_METRICS:
+        raise ValueError(f"Unknown match_metric {match_metric!r}. Choose from {VALID_MATCH_METRICS}")
+
 
 def _dispatch(func_type: str, match_metric: str, num_predictions: int) -> Callable[..., Any]:
     """Resolve and return the backend-specific function for a given operation type.
@@ -123,6 +137,7 @@ def _batched_apply(
         For NMM-style functions: a dict mapping each kept global index to
         a list of merged global indices.
     """
+    _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return [] if func is nms else {}
 
@@ -176,7 +191,11 @@ def nms(
 
     Returns:
         List of indices of the kept predictions, sorted by score descending.
+
+    Raises:
+        ValueError: If match_metric is not "IOU" or "IOS".
     """
+    _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return []
     if len(predictions) == 1:
@@ -221,7 +240,11 @@ def greedy_nmm(
 
     Returns:
         Dict mapping each kept index to a list of indices merged into it.
+
+    Raises:
+        ValueError: If match_metric is not "IOU" or "IOS".
     """
+    _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return {}
     if len(predictions) == 1:
@@ -269,7 +292,11 @@ def nmm(
 
     Returns:
         Dict mapping each kept index to a list of indices merged into it.
+
+    Raises:
+        ValueError: If match_metric is not "IOU" or "IOS".
     """
+    _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return {}
     if len(predictions) == 1:
@@ -331,7 +358,11 @@ class PostprocessPredictions(ABC):
             match_metric: Overlap metric, "IOU" or "IOS".
             class_agnostic: If True, apply postprocessing across all
                 categories. If False, apply per category independently.
+
+        Raises:
+            ValueError: If match_metric is not "IOU" or "IOS".
         """
+        _validate_match_metric(match_metric)
         self.match_threshold = match_threshold
         self.class_agnostic = class_agnostic
         self.match_metric = match_metric
