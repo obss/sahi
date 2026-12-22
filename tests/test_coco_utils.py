@@ -1233,6 +1233,25 @@ class TestCocoUtils:
         assert box_only.segmentation == []
         assert box_only.bbox == [0, 0, 10, 10]
 
+    def test_bbox_clipping_skips_annotations_left_empty(self) -> None:
+        """A polygon outside the image and a zero-width box are skipped, the valid box is kept."""
+        from sahi.utils.coco import Coco
+
+        # the triangle passes the bottom right corner, so only its bbox overlaps the image
+        annotations = [
+            {"bbox": [80, 80, 40, 40], "segmentation": [[80, 120, 120, 120, 120, 80]]},
+            {"bbox": [10, 10, 0, 20]},
+            {"bbox": [90, 90, 20, 20]},
+        ]
+        coco_dict = {
+            "images": [{"id": 1, "file_name": "a.jpg", "height": 100, "width": 100}],
+            "categories": [{"id": 1, "name": "person"}],
+            "annotations": [{"id": i, "image_id": 1, "category_id": 1, **ann} for i, ann in enumerate(annotations)],
+        }
+
+        clipped = Coco.from_coco_dict_or_path(coco_dict, clip_bboxes_to_img_dims=True)
+        assert [ann.bbox for ann in clipped.images[0].annotations] == [[90, 90, 10, 10]]
+
     def test_remove_invalid_coco_results_short_bbox(self) -> None:
         from sahi.utils.coco import remove_invalid_coco_results
 
