@@ -30,4 +30,5 @@ def test_category_names_are_the_text_prompts() -> None:
 
     assert model.model.args.conf == 0.4
     assert prediction.category.name == "person"
+    assert prediction.mask is not None
     assert prediction.mask.bool_mask.sum() == 16
