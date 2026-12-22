@@ -33,6 +33,7 @@ nav = [
       "models/ultralytics.md",
       "models/yolov5.md",
       "models/yoloe.md",
+      "models/sam3.md",
       "models/yolo-world.md",
       "models/mmdet.md",
       "models/detectron2.md",
