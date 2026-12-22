@@ -54,9 +54,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        # macOS runners are scarce, so macOS runs on pull requests and not again after the merge
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
         opencv: ["latest"]
+        exclude: # macOS only runs on Python 3.12
+          - { os: macos-latest, python-version: "3.10" }
+          - { os: macos-latest, python-version: "3.11" }
+          - { os: macos-latest, python-version: "3.13" }
+          - { os: macos-latest, python-version: "3.14" }
+          - { os: macos-latest, python-version: "3.15" }
         include:
           # The transformers tests are the slowest, so they run on two Ubuntu jobs:
           # Python 3.10 with transformers 4 and Python 3.14 with transformers 5.
@@ -73,9 +80,6 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.10"
             opencv: "4"
-            skip-huggingface: true
-          - os: macos-latest
-            python-version: "3.12"
             skip-huggingface: true
           - os: windows-latest
             python-version: "3.12"
