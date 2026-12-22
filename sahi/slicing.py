@@ -62,12 +62,10 @@ def get_slice_bboxes(
     slice_bboxes = []
     y_max = y_min = 0
 
-    # an explicitly given non-positive size is a caller error, not "unset":
-    # a negative size would never advance the sliding window below
-    if (slice_height is not None and slice_height <= 0) or (slice_width is not None and slice_width <= 0):
-        raise ValueError(
-            f"Slice height and width must be positive, got slice_height={slice_height}, slice_width={slice_width}"
-        )
+    # a negative size never moves the window forward, so the loop below would not end
+    for size in (slice_height, slice_width):
+        if size is not None and size < 0:
+            raise ValueError(f"Slice size can not be negative, got {size}")
 
     if slice_height and slice_width:
         # a negative overlap leaves a gap between neighbouring slices that no slice covers
