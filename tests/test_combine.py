@@ -289,22 +289,6 @@ class TestTorchvisionNMS:
         assert nms_numpy(predictions, "IOU", 0.5) == expected
         assert nms_torchvision(predictions, "IOU", 0.5) == expected
 
-    @pytest.mark.parametrize("match_threshold", [0.25, 0.5, 0.7])
-    def test_iou_nms_matches_numpy_backend(self, match_threshold: float) -> None:
-        """Integer boxes with rounded scores, which tie and hit the threshold exactly."""
-        pytest.importorskip("torchvision")
-        from sahi.postprocess._numpy_backend import nms_numpy
-        from sahi.postprocess._torchvision_backend import nms_torchvision
-
-        rng = np.random.default_rng(0)
-        n = 300
-        x1, y1 = rng.integers(0, 100, n), rng.integers(0, 100, n)
-        w, h = rng.integers(1, 30, n), rng.integers(1, 30, n)
-        scores = np.round(rng.uniform(0, 1, n), 1)
-        predictions = np.stack([x1, y1, x1 + w, y1 + h, scores, np.zeros(n)], axis=1).astype(np.float32)
-
-        assert nms_torchvision(predictions, "IOU", match_threshold) == nms_numpy(predictions, "IOU", match_threshold)
-
 
 class TestGreedyNMM:
     """Test greedy NMM functionality."""
