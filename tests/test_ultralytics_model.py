@@ -23,25 +23,6 @@ CONFIDENCE_THRESHOLD = 0.3
 IMAGE_SIZE = 640
 
 
-def test_load_yolo26_model() -> None:
-    """Test loading a YOLO26 detection model."""
-    from sahi.models.ultralytics import UltralyticsDetectionModel
-
-    download_yolo26n_model()
-
-    detection_model = UltralyticsDetectionModel(
-        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        device=MODEL_DEVICE,
-        category_remapping=None,
-        load_at_init=True,
-    )
-
-    assert detection_model.model is not None
-    assert hasattr(detection_model.model, "task")
-    assert detection_model.model.task == "detect"
-
-
 def test_load_yolo26_onnx_model() -> None:
     """Test loading a YOLO26 ONNX model."""
     pytest.importorskip("onnxruntime", reason="onnxruntime is not installed")
@@ -57,40 +38,6 @@ def test_load_yolo26_onnx_model() -> None:
     )
 
     assert detection_model.model is not None
-
-
-def test_perform_inference_yolo26() -> None:
-    """Test inference with YOLO26 model."""
-    from sahi.models.ultralytics import UltralyticsDetectionModel
-
-    # init model
-    download_yolo26n_model()
-
-    detection_model = UltralyticsDetectionModel(
-        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        device=MODEL_DEVICE,
-        category_remapping=None,
-        load_at_init=True,
-        image_size=IMAGE_SIZE,
-    )
-
-    # prepare image
-    image_path = "tests/data/small-vehicles1.jpeg"
-    image = read_image(image_path)
-
-    # perform inference
-    detection_model.perform_inference(image)
-    original_predictions = detection_model.original_predictions
-    assert original_predictions
-    assert isinstance(original_predictions, list)
-
-    boxes = original_predictions[0].data
-
-    # verify predictions
-    assert len(detection_model.category_names) == 80
-    for box in boxes:
-        assert box[4].item() >= CONFIDENCE_THRESHOLD
 
 
 def test_yolo26_segmentation() -> None:

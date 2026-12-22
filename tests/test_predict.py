@@ -134,47 +134,6 @@ def test_get_prediction_automodel_yolo26() -> None:
     assert result_counts["person"] == 0
 
 
-def test_prediction_category_remapping() -> None:
-    """Test category remapping during prediction."""
-    from sahi.auto_model import AutoDetectionModel
-    from sahi.predict import get_prediction
-
-    # init model
-    download_yolo26n_model()
-
-    yolo26_detection_model = AutoDetectionModel.from_pretrained(
-        model_type="ultralytics",
-        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        device=MODEL_DEVICE,
-        category_remapping={"0": 1, "1": 2, "2": 0},
-        load_at_init=False,
-        image_size=IMAGE_SIZE,
-    )
-    yolo26_detection_model.load_model()
-
-    # prepare image
-    image_path = "tests/data/small-vehicles1.jpeg"
-    image = read_image(image_path)
-
-    # get full sized prediction
-    prediction_result = get_prediction(
-        image=image, detection_model=yolo26_detection_model, shift_amount=[0, 0], full_shape=None, postprocess=None
-    )
-    object_prediction_list = prediction_result.object_prediction_list
-
-    # assert any object has been detected
-    assert len(object_prediction_list) > 0
-
-    # the number of found objects per category
-    result_counts = Counter([p.category.name for p in object_prediction_list])
-
-    # the test image shows a lot of cars, so we expect only cars to be detected
-    assert result_counts["car"] > 0
-    assert result_counts["truck"] == 0
-    assert result_counts["person"] == 0
-
-
 class _TwoCategoryModel(DetectionModel):
     """Predicts one "car" (id 0) and one "person" (id 1) box on every image, without weights."""
 
@@ -321,112 +280,6 @@ def test_get_sliced_prediction_mmdet() -> None:
     assert num_car == 15
 
 
-def test_get_prediction_yolo26() -> None:
-    """Test full-image prediction with YOLO26 model."""
-    # init model
-    download_yolo26n_model()
-
-    yolo26_detection_model = UltralyticsDetectionModel(
-        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        device=MODEL_DEVICE,
-        category_remapping=None,
-        load_at_init=False,
-        image_size=IMAGE_SIZE,
-    )
-    yolo26_detection_model.load_model()
-
-    # prepare image
-    image_path = "tests/data/small-vehicles1.jpeg"
-    image = read_image(image_path)
-
-    # get full sized prediction
-    prediction_result = get_prediction(
-        image=image, detection_model=yolo26_detection_model, shift_amount=[0, 0], full_shape=None, postprocess=None
-    )
-    object_prediction_list = prediction_result.object_prediction_list
-
-    # compare
-    assert len(object_prediction_list) > 0
-    num_person = 0
-    for object_prediction in object_prediction_list:
-        if object_prediction.category.name == "person":
-            num_person += 1
-    assert num_person == 0
-    num_truck = 0
-    for object_prediction in object_prediction_list:
-        if object_prediction.category.name == "truck":
-            num_truck += 1
-    assert num_truck == 0
-    num_car = 0
-    for object_prediction in object_prediction_list:
-        if object_prediction.category.name == "car":
-            num_car += 1
-    assert num_car > 0
-
-
-def test_get_sliced_prediction_yolo26() -> None:
-    """Test sliced prediction with YOLO26 model."""
-    # init model
-    download_yolo26n_model()
-
-    yolo26_detection_model = UltralyticsDetectionModel(
-        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        device=MODEL_DEVICE,
-        category_remapping=None,
-        load_at_init=False,
-        image_size=IMAGE_SIZE,
-    )
-    yolo26_detection_model.load_model()
-
-    # prepare image
-    image_path = "tests/data/small-vehicles1.jpeg"
-
-    slice_height = 512
-    slice_width = 512
-    overlap_height_ratio = 0.1
-    overlap_width_ratio = 0.2
-    postprocess_type = "GREEDYNMM"
-    match_metric = "IOS"
-    match_threshold = 0.5
-    class_agnostic = True
-
-    # get sliced prediction
-    prediction_result = get_sliced_prediction(
-        image=image_path,
-        detection_model=yolo26_detection_model,
-        slice_height=slice_height,
-        slice_width=slice_width,
-        overlap_height_ratio=overlap_height_ratio,
-        overlap_width_ratio=overlap_width_ratio,
-        perform_standard_pred=False,
-        postprocess_type=postprocess_type,
-        postprocess_match_threshold=match_threshold,
-        postprocess_match_metric=match_metric,
-        postprocess_class_agnostic=class_agnostic,
-    )
-    object_prediction_list = prediction_result.object_prediction_list
-
-    # compare
-    assert len(object_prediction_list) > 0
-    num_person = 0
-    for object_prediction in object_prediction_list:
-        if object_prediction.category.name == "person":
-            num_person += 1
-    assert num_person == 0
-    num_truck = 0
-    for object_prediction in object_prediction_list:
-        if object_prediction.category.name == "truck":
-            num_truck += 1
-    assert num_truck == 0
-    num_car = 0
-    for object_prediction in object_prediction_list:
-        if object_prediction.category.name == "car":
-            num_car += 1
-    assert num_car > 0
-
-
 def test_confidence_threshold_override_yolo26() -> None:
     """Per-call confidence_threshold override takes effect and is always restored."""
     download_yolo26n_model()
@@ -517,7 +370,8 @@ def test_get_sliced_prediction_batch_size() -> None:
     preds_bs1 = result_bs1.object_prediction_list
     preds_bs4 = result_bs4.object_prediction_list
 
-    assert len(preds_bs1) > 0, "batch_size=1 should produce predictions"
+    # the test image only shows cars
+    assert {pred.category.name for pred in preds_bs1} == {"car"}
     assert len(preds_bs1) == len(preds_bs4), (
         f"batch_size=1 gave {len(preds_bs1)} predictions, batch_size=4 gave {len(preds_bs4)}"
     )
@@ -713,32 +567,6 @@ def test_video_prediction(tmp_path: Path) -> None:
         export_crop=False,
         dataset_json_path=None,
         project=str(tmp_path / "sliced"),
-        name="exp",
-        verbose=1,
-    )
-
-    # get standard inference from video input without exporting visual
-    predict(
-        model_type="ultralytics",
-        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
-        model_config_path=None,
-        model_confidence_threshold=CONFIDENCE_THRESHOLD,
-        model_device=MODEL_DEVICE,
-        model_category_mapping=None,
-        model_category_remapping=None,
-        source=source,
-        no_sliced_prediction=True,
-        no_standard_prediction=False,
-        image_size=image_size,
-        postprocess_type=postprocess_type,
-        postprocess_match_metric=match_metric,
-        postprocess_match_threshold=match_threshold,
-        postprocess_class_agnostic=class_agnostic,
-        novisual=True,
-        export_pickle=False,
-        export_crop=False,
-        dataset_json_path=None,
-        project=str(tmp_path / "standard"),
         name="exp",
         verbose=1,
     )

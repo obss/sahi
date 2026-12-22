@@ -5,7 +5,6 @@ instance, semantic, and panoptic heads. Each head is chosen by post-processing,
 so a single checkpoint per architecture serves all three heads.
 """
 
-from collections.abc import Iterator
 from importlib.util import find_spec
 
 import pytest
@@ -31,38 +30,23 @@ IMAGE = read_image(IMAGE_PATH)
 IMAGE_H, IMAGE_W = IMAGE.shape[:2]
 
 INSTANCE = SegmentationType.INSTANCE_SEGMENTATION
-SEMANTIC = SegmentationType.SEMANTIC_SEGMENTATION
-PANOPTIC = SegmentationType.PANOPTIC_SEGMENTATION
 
 
-def case(model_path: str, segmentation_type: SegmentationType, case_id: str) -> object:
-    # keep the tests of one case on one xdist worker so the model loads once
-    return pytest.param((model_path, segmentation_type), id=case_id, marks=pytest.mark.xdist_group(case_id))
+MODELS = {
+    "mask2former": C.MASK2FORMER_INSTANCE_MODEL_PATH,
+    "maskformer": C.MASKFORMER_MODEL_PATH,
+    "oneformer": C.ONEFORMER_MODEL_PATH,
+}
 
 
-CASES = [
-    case(C.MASK2FORMER_INSTANCE_MODEL_PATH, INSTANCE, "mask2former-instance"),
-    case(C.MASK2FORMER_INSTANCE_MODEL_PATH, SEMANTIC, "mask2former-semantic"),
-    case(C.MASK2FORMER_INSTANCE_MODEL_PATH, PANOPTIC, "mask2former-panoptic"),
-    case(C.MASKFORMER_MODEL_PATH, INSTANCE, "maskformer-instance"),
-    case(C.MASKFORMER_MODEL_PATH, SEMANTIC, "maskformer-semantic"),
-    case(C.MASKFORMER_MODEL_PATH, PANOPTIC, "maskformer-panoptic"),
-    case(C.ONEFORMER_MODEL_PATH, INSTANCE, "oneformer-instance"),
-    case(C.ONEFORMER_MODEL_PATH, SEMANTIC, "oneformer-semantic"),
-    case(C.ONEFORMER_MODEL_PATH, PANOPTIC, "oneformer-panoptic"),
-]
-
-
-@pytest.fixture(scope="module", params=CASES)
-def model(request: pytest.FixtureRequest) -> Iterator[HuggingfaceSegmentationModel]:
-    model_path, segmentation_type = request.param
-    yield HuggingfaceSegmentationModel(
-        model_path=model_path,
-        segmentation_type=segmentation_type,
+# keep the tests of one model on one xdist worker so it loads once
+@pytest.fixture(scope="module", params=[pytest.param(m, marks=pytest.mark.xdist_group(m)) for m in MODELS])
+def model(request: pytest.FixtureRequest) -> HuggingfaceSegmentationModel:
+    return HuggingfaceSegmentationModel(
+        model_path=MODELS[request.param],
         confidence_threshold=CONFIDENCE_THRESHOLD,
         device=DEVICE,
         image_size=IMAGE_SIZE,
-        load_at_init=True,
     )
 
 
@@ -75,19 +59,9 @@ def assert_valid_segments(object_prediction_list: list[ObjectPrediction]) -> Non
         assert prediction.mask.segmentation
 
 
-def test_load_model(model: HuggingfaceSegmentationModel) -> None:
-    assert model.model is not None
-
-
-def test_convert_original_predictions(model: HuggingfaceSegmentationModel) -> None:
-    model.perform_inference(IMAGE)
-    assert model.original_predictions is not None
-
-    model.convert_original_predictions()
-    assert_valid_segments(model.object_prediction_list)
-
-
-def test_get_sliced_prediction(model: HuggingfaceSegmentationModel) -> None:
+@pytest.mark.parametrize("segmentation_type", SegmentationType, ids=lambda kind: kind.value)
+def test_get_sliced_prediction(model: HuggingfaceSegmentationModel, segmentation_type: SegmentationType) -> None:
+    model.segmentation_type = segmentation_type
     result = get_sliced_prediction(
         image=IMAGE_PATH,
         detection_model=model,

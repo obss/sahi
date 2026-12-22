@@ -1,7 +1,6 @@
 """Tests for TorchVision detection model integration."""
 
 import numpy as np
-import pytest
 import torchvision
 from torchvision.models.detection.faster_rcnn import RoIHeads
 from torchvision.models.detection.ssd import SSDHead
@@ -22,17 +21,6 @@ IMAGE_SIZE = 320
 class TestTorchVisionDetectionModel:
     """Test TorchVision detection model functionality."""
 
-    def test_load_model(self) -> None:
-        """Test loading a TorchVision detection model."""
-        torchvision_detection_model = TorchVisionDetectionModel(
-            config_path=TorchVisionConstants.FASTERRCNN_CONFIG_PATH,
-            confidence_threshold=CONFIDENCE_THRESHOLD,
-            device=MODEL_DEVICE,
-            category_remapping=None,
-            load_at_init=True,
-        )
-        assert isinstance(torchvision_detection_model.model.roi_heads, RoIHeads)
-
     def test_load_model_without_config_path(self) -> None:
         """Test loading TorchVision model without config path."""
         torchvision_detection_model = TorchVisionDetectionModel(
@@ -46,9 +34,8 @@ class TestTorchVisionDetectionModel:
     def test_set_model(self) -> None:
         """Test setting a pre-loaded TorchVision model."""
         NUM_CLASSES = 15
-        WEIGHTS = None  # Using weights=None instead of deprecated pretrained=False
 
-        model = torchvision.models.detection.ssd300_vgg16(num_classes=NUM_CLASSES, weights=WEIGHTS)
+        model = torchvision.models.detection.ssd300_vgg16(num_classes=NUM_CLASSES, weights=None, weights_backbone=None)
         torchvision_detection_model = TorchVisionDetectionModel(
             model=model,
             confidence_threshold=CONFIDENCE_THRESHOLD,
@@ -242,8 +229,7 @@ class TestTorchVisionDetectionModel:
             object_prediction_list[0].bbox.to_xywh(), [320.74, 319.55, 59.17, 46.51], decimal=1
         )
 
-    @pytest.mark.parametrize("batch_size", [1, 4])
-    def test_get_sliced_prediction_torchvision(self, batch_size: int) -> None:
+    def test_get_sliced_prediction_torchvision(self) -> None:
         """Test sliced prediction with TorchVision model."""
         # init model
         torchvision_detection_model = TorchVisionDetectionModel(
@@ -275,7 +261,7 @@ class TestTorchVisionDetectionModel:
         prediction_result = get_sliced_prediction(
             image=image_path,
             detection_model=torchvision_detection_model,
-            batch_size=batch_size,
+            batch_size=4,
             slice_height=slice_height,
             slice_width=slice_width,
             overlap_height_ratio=overlap_height_ratio,

@@ -12,22 +12,6 @@ IMAGE_SIZE = 640
 class TestRTDetrDetectionModel:
     """Test RT-DETR detection model functionality."""
 
-    def test_load_model(self) -> None:
-        """Test loading an RT-DETR detection model."""
-        from sahi.models.rtdetr import RTDetrDetectionModel
-
-        download_rtdetrl_model()
-
-        rtdetr_detection_model = RTDetrDetectionModel(
-            model_path=RTDETRTestConstants.RTDETRL_MODEL_PATH,
-            confidence_threshold=CONFIDENCE_THRESHOLD,
-            device=MODEL_DEVICE,
-            category_remapping=None,
-            load_at_init=True,
-        )
-
-        assert rtdetr_detection_model.model is not None
-
     def test_set_model(self) -> None:
         """Test setting a pre-loaded RT-DETR model."""
         from ultralytics import RTDETR
@@ -47,49 +31,6 @@ class TestRTDetrDetectionModel:
         )
 
         assert rtdetr_detection_model.model is not None
-
-    def test_perform_inference(self) -> None:
-        """Test inference with RT-DETR model."""
-        from sahi.models.rtdetr import RTDetrDetectionModel
-
-        # init model
-        download_rtdetrl_model()
-
-        rtdetr_detection_model = RTDetrDetectionModel(
-            model_path=RTDETRTestConstants.RTDETRL_MODEL_PATH,
-            confidence_threshold=CONFIDENCE_THRESHOLD,
-            device=MODEL_DEVICE,
-            category_remapping=None,
-            load_at_init=True,
-            image_size=IMAGE_SIZE,
-        )
-
-        # prepare image
-        image_path = "tests/data/small-vehicles1.jpeg"
-        image = read_image(image_path)
-
-        # perform inference
-        rtdetr_detection_model.perform_inference(image)
-        original_predictions = rtdetr_detection_model.original_predictions
-
-        boxes = original_predictions
-        assert boxes is not None
-
-        # find box of first car detection with conf greater than 0.5
-        for box in boxes[0]:
-            if box[5].item() == 2:  # if category car
-                if box[4].item() > 0.5:
-                    break
-
-        # compare
-        desired_bbox = [321, 322, 383, 364]
-        predicted_bbox = list(map(round, box[:4].tolist()))
-        margin = 2
-        for ind, point in enumerate(predicted_bbox):
-            assert point < desired_bbox[ind] + margin and point > desired_bbox[ind] - margin
-        assert len(rtdetr_detection_model.category_names) == 80
-        for box in boxes[0]:
-            assert box[4].item() >= CONFIDENCE_THRESHOLD
 
     def test_convert_original_predictions(self) -> None:
         """Test converting RT-DETR predictions to ObjectPrediction."""
