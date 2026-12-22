@@ -541,6 +541,14 @@ def get_video_reader(
     # one frame is yielded per frame_skip_interval + 1 source frames
     num_frames = int(video_capture.get(cv2.CAP_PROP_FRAME_COUNT)) // (frame_skip_interval + 1)
 
+    def skip_frames(video_capture: cv2.VideoCapture, frame_skip_interval: int) -> None:
+        # Step over the skipped frames instead of seeking past them. A seek goes back to an
+        # earlier keyframe and decodes forward from there, so seeking before every read decodes
+        # many frames for each one returned, even when no frame is skipped.
+        for _ in range(frame_skip_interval):
+            if not video_capture.grab():
+                break
+
     def read_video_frame(video_capture: cv2.VideoCapture, frame_skip_interval: int) -> Generator[Image.Image]:
         if view_visual:
             window_name = f"Prediction of {video_file_name!s}"
@@ -549,8 +557,7 @@ def get_video_reader(
             cv2.imshow(window_name, default_image)
 
             while video_capture.isOpened():
-                frame_num = video_capture.get(cv2.CAP_PROP_POS_FRAMES)
-                video_capture.set(cv2.CAP_PROP_POS_FRAMES, frame_num + frame_skip_interval)
+                skip_frames(video_capture, frame_skip_interval)
 
                 k = cv2.waitKey(20)
                 frame_num = video_capture.get(cv2.CAP_PROP_POS_FRAMES)
@@ -568,7 +575,8 @@ def get_video_reader(
                     frame_num += 20  # Skip 20 frames, Key = g
                 if k == 102:
                     frame_num -= 20  # Prev 20 frames, Key = f
-                video_capture.set(cv2.CAP_PROP_POS_FRAMES, frame_num)
+                if k in (100, 97, 103, 102):
+                    video_capture.set(cv2.CAP_PROP_POS_FRAMES, frame_num)
 
                 ret, frame = video_capture.read()
                 if not ret:
@@ -578,8 +586,7 @@ def get_video_reader(
 
         else:
             while video_capture.isOpened():
-                frame_num = video_capture.get(cv2.CAP_PROP_POS_FRAMES)
-                video_capture.set(cv2.CAP_PROP_POS_FRAMES, frame_num + frame_skip_interval)
+                skip_frames(video_capture, frame_skip_interval)
 
                 ret, frame = video_capture.read()
                 if not ret:
