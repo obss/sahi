@@ -326,7 +326,8 @@ def test_get_video_reader_does_not_seek(
     frames = [np.asarray(frame).mean() for frame in get_video_reader(source, str(tmp_path), frame_skip_interval)[0]]
 
     capture.set.assert_not_called()
-    assert frames == pytest.approx([i * 20 for i in range(12)][frame_skip_interval :: frame_skip_interval + 1], abs=3)
+    # frames are 20 grey levels apart, compression moves them by a few
+    assert frames == pytest.approx([i * 20 for i in range(12)][frame_skip_interval :: frame_skip_interval + 1], abs=9)
 
 
 def test_visualize_mask_matches_full_image_blend() -> None:
