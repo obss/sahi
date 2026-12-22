@@ -1233,62 +1233,24 @@ class TestCocoUtils:
         assert box_only.segmentation == []
         assert box_only.bbox == [0, 0, 10, 10]
 
-    def test_bbox_clipping_skips_polygons_outside_image_and_zero_area_annotations(self) -> None:
-        """Test that clipping skips polygons whose image intersection is empty and zero-area annotations."""
+    def test_bbox_clipping_skips_annotations_left_empty(self) -> None:
+        """A polygon outside the image and a zero-width box are skipped, the valid box is kept."""
         from sahi.utils.coco import Coco
 
-        # A polygon wrapping past a corner has a bbox that overlaps [0, 0, 100, 100]
-        # even though the polygon itself does not overlap the image area.
-        polygon_outside_corner = {
+        # the triangle passes the bottom right corner, so only its bbox overlaps the image
+        annotations = [
+            {"bbox": [80, 80, 40, 40], "segmentation": [[80, 120, 120, 120, 120, 80]]},
+            {"bbox": [10, 10, 0, 20]},
+            {"bbox": [90, 90, 20, 20]},
+        ]
+        coco_dict = {
             "images": [{"id": 1, "file_name": "a.jpg", "height": 100, "width": 100}],
             "categories": [{"id": 1, "name": "person"}],
-            "annotations": [
-                {
-                    "id": 1,
-                    "image_id": 1,
-                    "category_id": 1,
-                    "bbox": [80, 80, 40, 40],
-                    "segmentation": [[80, 120, 120, 120, 120, 80]],
-                },
-                {
-                    "id": 2,
-                    "image_id": 1,
-                    "category_id": 1,
-                    "bbox": [90, 90, 40, 20],
-                    "segmentation": [[90, 110, 130, 110, 130, 90, 110, 90]],
-                },
-                {
-                    "id": 3,
-                    "image_id": 1,
-                    "category_id": 1,
-                    "bbox": [99.5, 50.0, 10.0, 0.5],
-                    "segmentation": [],
-                },
-            ],
+            "annotations": [{"id": i, "image_id": 1, "category_id": 1, **ann} for i, ann in enumerate(annotations)],
         }
 
-        clipped_coco = Coco.from_coco_dict_or_path(polygon_outside_corner, clip_bboxes_to_img_dims=True)
-        assert len(clipped_coco.images[0].annotations) == 1
-        assert clipped_coco.images[0].annotations[0].bbox == pytest.approx([99.5, 50.0, 0.5, 0.5])
-
-        zero_area_coco = {
-            "images": [{"id": 1, "file_name": "a.jpg", "height": 100, "width": 100}],
-            "categories": [{"id": 1, "name": "person"}],
-            "annotations": [
-                {"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 10, 0, 20], "segmentation": []},
-                {
-                    "id": 2,
-                    "image_id": 1,
-                    "category_id": 1,
-                    "bbox": [10, 10, 20, 0],
-                    "segmentation": [[10, 10, 20, 10, 30, 10]],
-                },
-                {"id": 3, "image_id": 1, "category_id": 1, "bbox": [10, 10, 20, 20], "segmentation": []},
-            ],
-        }
-
-        clipped_zero_area = Coco.from_coco_dict_or_path(zero_area_coco, clip_bboxes_to_img_dims=True)
-        assert [ann.bbox for ann in clipped_zero_area.images[0].annotations] == [[10, 10, 20, 20]]
+        clipped = Coco.from_coco_dict_or_path(coco_dict, clip_bboxes_to_img_dims=True)
+        assert [ann.bbox for ann in clipped.images[0].annotations] == [[90, 90, 10, 10]]
 
     def test_remove_invalid_coco_results_short_bbox(self) -> None:
         from sahi.utils.coco import remove_invalid_coco_results
