@@ -246,6 +246,16 @@ def test_large_input_takes_sparse_path_and_matches_dense() -> None:
     )
 
 
+def test_nmm_merges_overlapping_boxes_with_equal_scores() -> None:
+    """Of two tied boxes, the one that sorts first absorbs the other on every path."""
+    predictions = np.array([[1, 0, 11, 10, 0.9, 0], [0, 0, 10, 10, 0.9, 0]], dtype=np.float64)
+    case = _case(predictions, "IOU", 0.5)
+
+    assert nmm_from_matrix(case.matrix, case.sorted_idxs, case.scores, case.boxes, 0.5) == {1: [0]}
+    assert nmm_sparse(case.indptr, case.indices, case.sorted_idxs, case.scores, case.boxes) == {1: [0]}
+    assert nmm_streaming(case.boxes, case.areas, "IOU", 0.5, case.sorted_idxs, case.scores) == {1: [0]}
+
+
 @pytest.mark.parametrize("match_threshold", [0.1, 0.3, 0.5, 0.7])
 @pytest.mark.parametrize("match_metric", ["IOU", "IOS"])
 def test_nmm_never_merges_a_keeper_into_itself(match_metric: str, match_threshold: float) -> None:

@@ -92,15 +92,15 @@ def _dominates(left: int | np.ndarray, right: np.ndarray, scores: np.ndarray, bo
     lower_score = scores[left] > scores[right]
     score_equal = scores[left] == scores[right]
 
-    left_lt = np.zeros(len(right), dtype=bool)
+    right_lt = np.zeros(len(right), dtype=bool)
     still_equal = np.ones(len(right), dtype=bool)
     for col in range(4):
-        col_lt = boxes[left, col] < boxes[right, col]
-        col_eq = boxes[left, col] == boxes[right, col]
-        left_lt |= still_equal & col_lt
+        col_lt = boxes[right, col] < boxes[left, col]
+        col_eq = boxes[right, col] == boxes[left, col]
+        right_lt |= still_equal & col_lt
         still_equal &= col_eq
 
-    return lower_score | (score_equal & ~left_lt)
+    return lower_score | (score_equal & ~right_lt)
 
 
 def should_stream(boxes: np.ndarray, max_degree: float) -> bool:

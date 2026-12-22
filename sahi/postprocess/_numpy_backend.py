@@ -161,14 +161,11 @@ def greedy_nmm_match_all(predictions: np.ndarray) -> dict[int, list[int]]:
 
 
 def nmm_match_all(predictions: np.ndarray) -> dict[int, list[int]]:
-    """NMM when every pair matches: the top-scoring box absorbs what it dominates.
+    """NMM when every pair matches: the top-scoring box absorbs the rest.
 
     A box only claims another that scores lower, or that scores equal without
-    sorting before it by coordinates. The top-scoring box sorts first among its
-    own score, so it claims every lower-scored box plus any exact coordinate
-    duplicate of itself, and nothing else. Boxes sharing the top score are left
-    as keepers with nothing merged into them, which is what the dense loop
-    produces once every pair is a match.
+    sorting before it by coordinates. The top-scoring box sorts first, so it
+    claims every other box, including the ones that share its score.
 
     The merged indices come out in ascending index order, matching the
     ``np.where`` the dense loop collects them with.
@@ -177,21 +174,8 @@ def nmm_match_all(predictions: np.ndarray) -> dict[int, list[int]]:
     if n == 0:
         return {}
 
-    boxes, scores = predictions[:, :4], predictions[:, 4]
-    order = _match_all_order(predictions)
-    top = int(order[0])
-
-    tied = scores == scores[top]
-    duplicate = tied & np.all(boxes == boxes[top], axis=1)
-
-    claimed = ~tied | duplicate
-    claimed[top] = False
-
-    result: dict[int, list[int]] = {top: np.flatnonzero(claimed).tolist()}
-    for idx in order:
-        if tied[idx] and not duplicate[idx]:
-            result[int(idx)] = []
-    return result
+    top = int(_match_all_order(predictions)[0])
+    return {top: [i for i in range(n) if i != top]}
 
 
 def _prepare_matrix(predictions: np.ndarray, match_metric: str) -> tuple[np.ndarray, np.ndarray]:
@@ -306,26 +290,26 @@ def nmm_from_matrix(
 
     # Precompute a boolean dominance matrix: dominates[i, j] = True means
     # box i can claim box j as a merge candidate (j has lower score, or
-    # equal score with j's coordinates <= i's coordinates).
+    # equal score with j's coordinates >= i's coordinates, so j comes after
+    # i in sorted_idxs).
     s = scores  # (N,)
     cand_lower_score = s[:, None] > s[None, :]  # s[i] > s[j]: j has strictly lower score
     score_equal = s[:, None] == s[None, :]
 
-    # Lexicographic comparison: cur_lt_cand[i, j] = coords(i) < coords(j).
-    # We need: coords(j) <= coords(i), which is NOT (coords(j) > coords(i))
-    # = NOT (coords(i) < coords(j)) = ~cur_lt_cand[i, j].
+    # Lexicographic comparison: cand_lt_cur[i, j] = coords(j) < coords(i).
+    # We need: coords(j) >= coords(i), which is ~cand_lt_cur[i, j].
     b = boxes  # (N, 4)
-    cur_lt_cand = np.zeros((n, n), dtype=bool)
+    cand_lt_cur = np.zeros((n, n), dtype=bool)
     still_eq = np.ones((n, n), dtype=bool)
     for col in range(4):
-        col_lt = b[:, col][:, None] < b[:, col][None, :]
-        col_eq = b[:, col][:, None] == b[:, col][None, :]
-        cur_lt_cand |= still_eq & col_lt
+        col_lt = b[:, col][None, :] < b[:, col][:, None]
+        col_eq = b[:, col][None, :] == b[:, col][:, None]
+        cand_lt_cur |= still_eq & col_lt
         still_eq &= col_eq
 
     # dominates[i, j]: i can merge j (j is a valid candidate for i)
     eye_mask = np.eye(n, dtype=bool)
-    dominates = (~eye_mask) & (cand_lower_score | (score_equal & ~cur_lt_cand))
+    dominates = (~eye_mask) & (cand_lower_score | (score_equal & ~cand_lt_cur))
 
     # Threshold mask from the metric matrix
     above_thresh = matrix >= match_threshold
