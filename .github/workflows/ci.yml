@@ -74,7 +74,8 @@ jobs:
             python-version: "3.10"
             opencv: "4"
             skip-huggingface: true
-          - os: macos-latest
+          # macOS runners are scarce, so on main this is the Ubuntu 3.12 job again, not an extra one
+          - os: ${{ github.event_name == 'pull_request' && 'macos-latest' || 'ubuntu-latest' }}
             python-version: "3.12"
             skip-huggingface: true
           - os: windows-latest
