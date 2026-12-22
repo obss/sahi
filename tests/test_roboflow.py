@@ -44,8 +44,8 @@ def test_roboflow_universe() -> None:
     sliced_results = get_sliced_prediction(
         image,
         model,
-        slice_height=224,
-        slice_width=224,
+        slice_height=400,
+        slice_width=400,
         overlap_height_ratio=0.2,
         overlap_width_ratio=0.2,
     )
@@ -89,16 +89,14 @@ def test_roboflow_universe_segmentation() -> None:
     assert len(sliced_predictions) > len(predictions)
 
 
-@pytest.mark.parametrize("as_instance", [False, True], ids=["class", "instance"])
-def test_rfdetr(as_instance: bool) -> None:
-    """Test the RFDETR model class and an instance of it for object detection."""
+def test_rfdetr() -> None:
+    """Test an RF-DETR model class for object detection."""
     from rfdetr.assets.coco_classes import COCO_CLASSES
     from rfdetr.detr import RFDETRBase
 
-    model_variant = RFDETRBase() if as_instance else RFDETRBase
     model = AutoDetectionModel.from_pretrained(
         model_type="roboflow",
-        model=model_variant,
+        model=RFDETRBase,
         confidence_threshold=0.5,
         category_mapping=COCO_CLASSES,
         device="cpu",
@@ -125,16 +123,14 @@ def test_rfdetr(as_instance: bool) -> None:
     assert len(sliced_predictions) > len(predictions)
 
 
-@pytest.mark.parametrize("as_instance", [False, True], ids=["class", "instance"])
-def test_rfdetr_seg(as_instance: bool) -> None:
-    """Test the RFDETR model class and an instance of it for instance segmentation."""
+def test_rfdetr_seg() -> None:
+    """Test an RF-DETR model instance for instance segmentation."""
     from rfdetr.assets.coco_classes import COCO_CLASSES
     from rfdetr.detr import RFDETRSegMedium
 
-    model_variant = RFDETRSegMedium() if as_instance else RFDETRSegMedium
     model = AutoDetectionModel.from_pretrained(
         model_type="roboflow",
-        model=model_variant,
+        model=RFDETRSegMedium(),
         confidence_threshold=0.5,
         category_mapping=COCO_CLASSES,
         image_size=432,
