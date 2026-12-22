@@ -265,6 +265,31 @@ class TestNMM:
         assert merged_any
 
 
+class TestTorchvisionNMS:
+    """The torchvision backend keeps the same boxes as the numpy backend."""
+
+    @pytest.mark.parametrize(
+        ("preds", "expected"),
+        [
+            # IoU = 100 / 200, exactly the threshold
+            ([make_pred(0, 0, 10, 10, 0.9, 1), make_pred(0, 0, 10, 20, 0.8, 1)], [0]),
+            # equal scores: the box that sorts first by coordinates is kept
+            ([make_pred(1, 0, 11, 10, 0.9, 1), make_pred(0, 0, 10, 10, 0.9, 1)], [1]),
+            # scores that are only equal once cast to float32
+            ([make_pred(1, 0, 11, 10, 0.9, 1), make_pred(0, 0, 10, 10, 0.9 + 1e-9, 1)], [1]),
+        ],
+    )
+    def test_iou_nms_edge_cases(self, preds: list, expected: list[int]) -> None:
+        """Ties and overlaps equal to the threshold are settled as on the other backends."""
+        pytest.importorskip("torchvision")
+        from sahi.postprocess._numpy_backend import nms_numpy
+        from sahi.postprocess._torchvision_backend import nms_torchvision
+
+        predictions = np.array(preds, dtype=np.float64)
+        assert nms_numpy(predictions, "IOU", 0.5) == expected
+        assert nms_torchvision(predictions, "IOU", 0.5) == expected
+
+
 class TestGreedyNMM:
     """Test greedy NMM functionality."""
 

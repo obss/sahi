@@ -90,10 +90,22 @@ def nms_torchvision(
 
     if match_metric == "IOU":
         device = "cpu" if len(predictions) < GPU_MATRIX_MIN_BOXES else _get_device()
-        boxes = torch.tensor(predictions[:, :4], dtype=torch.float32, device=device)
-        scores = torch.tensor(predictions[:, 4], dtype=torch.float32, device=device)
-        keep = torchvision.ops.nms(boxes, scores, match_threshold)
-        return keep.cpu().tolist()
+        # Visit the boxes in the same order as the other backends: torchvision
+        # would break score ties its own way, and float32 scores can tie when
+        # float64 ones do not, so hand it strictly decreasing ranks instead.
+        order = _score_tiebreak_order(
+            predictions[:, 0], predictions[:, 1], predictions[:, 2], predictions[:, 3], predictions[:, 4]
+        )
+        boxes = torch.tensor(predictions[order, :4], dtype=torch.float32, device=device)
+        ranks = torch.arange(len(order), 0, -1, dtype=torch.float32, device=device)
+        # torchvision suppresses a box whose IoU is above the threshold, the other
+        # backends one whose IoU reaches it. IoU is a float32 here, so pass the
+        # largest float32 below the threshold.
+        threshold = np.float32(match_threshold)
+        while threshold >= match_threshold:
+            threshold = np.nextafter(threshold, np.float32(-np.inf))
+        keep = torchvision.ops.nms(boxes, ranks, float(threshold))
+        return order[keep.cpu().numpy()].tolist()
 
     # IOS: compute matrix on GPU, greedy loop on CPU
     if should_use_sparse(len(predictions), match_threshold):
