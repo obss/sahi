@@ -100,7 +100,8 @@ def test_rfdetr(as_instance: bool) -> None:
         model_type="roboflow",
         model=model_variant,
         confidence_threshold=0.5,
-        category_mapping=COCO_CLASSES,
+        # str keys as in the docs, the segmentation tests pass the int keys of rfdetr
+        category_mapping={str(key): name for key, name in COCO_CLASSES.items()},
         device="cpu",
     )
 
@@ -111,6 +112,7 @@ def test_rfdetr(as_instance: bool) -> None:
     predictions = result.object_prediction_list
 
     assert len(predictions) > 0
+    assert "car" in {prediction.category.name for prediction in predictions}
 
     sliced_results = get_sliced_prediction(
         image,
@@ -206,20 +208,3 @@ def test_rfdetr_unresolvable_model_raises() -> None:
     detection_model = RoboflowDetectionModel(model=None, load_at_init=False)
     with pytest.raises(ValueError, match="Could not resolve a local RF-DETR model"):
         detection_model.load_model()
-
-
-@pytest.mark.parametrize("category_mapping", [{"0": "cat", "1": "dog"}, {0: "cat", 1: "dog"}], ids=["str", "int"])
-def test_rfdetr_category_names_from_mapping(category_mapping: dict) -> None:
-    """RF-DETR predictions are named from a category_mapping with str keys, as documented, or int keys."""
-    import numpy as np
-    from supervision import Detections
-
-    model = RoboflowDetectionModel(model="RFDETRNano", category_mapping=category_mapping, load_at_init=False)
-    model._original_predictions = [
-        Detections(
-            xyxy=np.array([[0, 0, 10, 10], [5, 5, 20, 20]]), confidence=np.array([0.9, 0.8]), class_id=np.array([1, 0])
-        )
-    ]
-    model.convert_original_predictions(full_shape=[32, 32])
-
-    assert [p.category.name for p in model.object_prediction_list] == ["dog", "cat"]

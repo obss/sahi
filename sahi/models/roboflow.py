@@ -279,6 +279,9 @@ class RoboflowDetectionModel(DetectionModel):
         else:
             from supervision.detection.core import Detections
 
+            # rfdetr's own COCO_CLASSES has int keys, the documented mapping has str keys
+            category_names = {str(key): name for key, name in (self.category_mapping or {}).items()}
+
             original_detections: list[Detections] = self._original_predictions
 
             assert len(original_detections) == len(shift_amount_list_typed) == len(full_shape_list_typed or []), (
@@ -297,19 +300,12 @@ class RoboflowDetectionModel(DetectionModel):
                     original_detection.class_id,
                 ):
                     segmentation = get_coco_segmentation_from_bool_mask(mask) if mask is not None else None
-                    category_id = int(class_id)
-                    category_name = None
-                    if self.category_mapping:
-                        # str keys as documented and as loaded from JSON; int keys as in rfdetr's COCO_CLASSES
-                        category_name = self.category_mapping.get(
-                            str(category_id), self.category_mapping.get(category_id)
-                        )
 
                     object_prediction = ObjectPrediction(
                         bbox=xyxy,
                         segmentation=segmentation,
-                        category_id=category_id,
-                        category_name=category_name,
+                        category_id=int(class_id),
+                        category_name=category_names.get(str(int(class_id))),
                         score=float(confidence),
                         shift_amount=shift_amount,
                         full_shape=full_shape,
