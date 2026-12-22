@@ -123,6 +123,51 @@ result = get_sliced_prediction(
 
 ---
 
+## SAM 3
+
+Segments every object that matches a text prompt. The names in `category_mapping`
+are the prompts. Download `sam3.pt` from
+[Hugging Face](https://huggingface.co/facebook/sam3) after accepting its license.
+
+```bash
+pip install -U ultralytics
+```
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="sam3",
+    model_path="sam3.pt",
+    category_mapping={"0": "car", "1": "person"},
+    confidence_threshold=0.4,
+    device="cuda:0",
+    half=True,
+)
+
+result = get_sliced_prediction(
+    "image.jpg",
+    detection_model,
+    slice_height=512,
+    slice_width=512,
+)
+```
+
+SAM 3 predicts slices one at a time, so slicing finds more small objects but is
+much slower than one full image prediction.
+
+### Masks for the boxes of another detector
+
+SAM and SAM 2 have no text prompts. Find the boxes with SAHI and pass them to SAM:
+
+```python
+from ultralytics import SAM
+
+result = get_sliced_prediction("image.jpg", detection_model, slice_height=512, slice_width=512)
+boxes = [prediction.bbox.to_xyxy() for prediction in result.object_prediction_list]
+masks = SAM("sam2.1_b.pt")("image.jpg", bboxes=boxes)[0].masks
+```
+
+---
+
 ## YOLO-World (Zero-Shot)
 
 Open-vocabulary detection: detect objects by text description without
