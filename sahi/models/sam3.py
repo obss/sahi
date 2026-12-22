@@ -12,7 +12,7 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
     """Segment every object that matches a text prompt with SAM 3.
 
     The names in ``category_mapping`` are the text prompts, e.g. ``{"0": "car", "1": "person"}``.
-    Slices are predicted one at a time, SAM 3 does not support batches.
+    Slices are predicted one at a time, the Ultralytics predictor takes a single image.
     """
 
     def load_model(self) -> None:

@@ -151,8 +151,9 @@ result = get_sliced_prediction(
 )
 ```
 
-SAM 3 predicts slices one at a time, so slicing finds more small objects but is
-much slower than one full image prediction.
+Slices are predicted one at a time, so slicing finds more small objects but is
+much slower than one full image prediction. The default `image_size` is 1008. With
+`image_size=672` slices run about 3 times faster and a few small objects can be missed.
 
 ### Masks for the boxes of another detector
 
