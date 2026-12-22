@@ -153,6 +153,23 @@ class TestCvUtils:
         assert result.sum() == 4
         assert result[1:3, 1:3].all()
 
+    def test_bool_mask_shared_crossings(self) -> None:
+        """Two adjacent polygons toggle the shared edge twice, so no gap appears."""
+        left: list[float] = [1, 1, 3, 1, 3, 4, 1, 4]
+        right: list[float] = [3, 1, 6, 1, 6, 4, 3, 4]
+        expected = np.zeros((5, 8), dtype=bool)
+        expected[1:4, 1:6] = True
+        result = get_bool_mask_from_coco_segmentation([left, right], width=8, height=5)
+        np.testing.assert_array_equal(result, expected)
+
+    def test_bool_mask_vertices_on_pixel_centers(self) -> None:
+        """Include the first row center of each edge and exclude the last, in either direction."""
+        triangle = [1.5, 1.5, 5.5, 1.5, 1.5, 5.5]
+        expected = np.zeros((7, 8), dtype=bool)
+        expected[1:5, 1:5] = np.tri(4, dtype=bool)[::-1]
+        result = get_bool_mask_from_coco_segmentation([triangle], width=8, height=7)
+        np.testing.assert_array_equal(result, expected)
+
     def test_coco_segmentation_from_bool_mask_follows_pixel_edges(self) -> None:
         """The polygon of a mask has the bbox and area of the mask, as COCO reads polygons."""
         mask = np.zeros((10, 12), dtype=bool)
@@ -308,6 +325,26 @@ def test_get_video_reader_frame_skip(tmp_path: Path, frame_skip_interval: int) -
     exported = cv2.VideoCapture(str(save_dir / "source.mp4"))
     assert exported.get(cv2.CAP_PROP_FPS) == pytest.approx(fps / (frame_skip_interval + 1))
     exported.release()
+
+
+@pytest.mark.parametrize("frame_skip_interval", [0, 2])
+def test_get_video_reader_does_not_seek(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frame_skip_interval: int
+) -> None:
+    """A seek decodes again from a keyframe, so the reader steps over skipped frames instead."""
+    source = str(tmp_path / "source.mp4")
+    writer = cv2.VideoWriter(source, cv2.VideoWriter.fourcc(*"mp4v"), 30.0, (64, 64))
+    for i in range(12):
+        writer.write(np.full((64, 64, 3), i * 20, dtype=np.uint8))
+    writer.release()
+
+    capture = MagicMock(wraps=cv2.VideoCapture(source))
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: capture)
+    frames = [np.asarray(frame).mean() for frame in get_video_reader(source, str(tmp_path), frame_skip_interval)[0]]
+
+    capture.set.assert_not_called()
+    # frames are 20 grey levels apart, compression moves them by a few
+    assert frames == pytest.approx([i * 20 for i in range(12)][frame_skip_interval :: frame_skip_interval + 1], abs=9)
 
 
 def test_visualize_mask_matches_full_image_blend() -> None:

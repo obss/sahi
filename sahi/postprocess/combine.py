@@ -11,7 +11,6 @@ from sahi.logger import logger
 from sahi.postprocess.backends import disable_auto_numba, resolve_backend, resolve_operation_backend
 from sahi.postprocess.utils import (
     ObjectPredictionList,
-    has_match,
     merge_object_prediction_pair,
     object_prediction_list_to_numpy,
 )
@@ -353,26 +352,21 @@ class PostprocessPredictions(ABC):
 def _apply_merge(
     object_prediction_list: ObjectPredictionList | list[ObjectPrediction],
     keep_to_merge_list: dict[int, list[int]],
-    match_metric: str,
-    match_threshold: float,
-    recheck_match: bool = True,
 ) -> list[ObjectPrediction]:
     """Apply merge operations using the keep-to-merge mapping.
 
     Shared merge logic for NMM and GreedyNMM postprocess classes.
-    For each kept prediction, iteratively merges all matched predictions
-    (bounding boxes, masks, scores, and categories) into it.
+    For each kept prediction, merges every listed prediction (bounding
+    boxes, masks, scores, and categories) into it. The backend already
+    grouped the predictions, so no overlap is checked again: a check against
+    the kept prediction, which grows with every merge, would drop a
+    prediction that joined transitively (NMM) or that matched the kept
+    prediction before an earlier merge grew it (greedy NMM).
 
     Args:
         object_prediction_list: The full list of object predictions.
         keep_to_merge_list: Dict mapping each kept index to a list of
             indices that should be merged into it.
-        match_metric: Overlap metric used for the merge check, "IOU"
-            or "IOS".
-        match_threshold: Minimum overlap to confirm and apply a merge.
-        recheck_match: If True, a listed prediction is merged only when it
-            still matches the kept prediction as merged so far, and is
-            dropped otherwise. If False, every listed prediction is merged.
 
     Returns:
         List of merged ObjectPrediction instances.
@@ -387,15 +381,7 @@ def _apply_merge(
         keep_pred = preds[keep_ind]
 
         for merge_ind in merge_ind_list:
-            merge_pred = preds[merge_ind]
-
-            if not recheck_match or has_match(
-                keep_pred,
-                merge_pred,
-                match_metric,
-                match_threshold,
-            ):
-                keep_pred = merge_object_prediction_pair(keep_pred, merge_pred)
+            keep_pred = merge_object_prediction_pair(keep_pred, preds[merge_ind])
 
         selected.append(keep_pred)
     return selected
@@ -436,9 +422,6 @@ class NMMPostprocess(PostprocessPredictions):
 
     _agnostic_func = staticmethod(nmm)
     _batched_func = staticmethod(batched_nmm)
-    # A transitively merged box may not overlap the kept box itself, so
-    # checking it against the kept box again would drop it.
-    _recheck_match = False
 
     def __call__(self, object_predictions: list[ObjectPrediction]) -> list[ObjectPrediction]:
         """Apply Non-Maximum Merging to merge overlapping predictions.
@@ -454,9 +437,7 @@ class NMMPostprocess(PostprocessPredictions):
         preds_np = object_prediction_list_to_numpy(object_predictions)
         func = self._agnostic_func if self.class_agnostic else self._batched_func
         keep_to_merge = func(preds_np, match_threshold=self.match_threshold, match_metric=self.match_metric)
-        return _apply_merge(
-            object_predictions, keep_to_merge, self.match_metric, self.match_threshold, self._recheck_match
-        )
+        return _apply_merge(object_predictions, keep_to_merge)
 
 
 class GreedyNMMPostprocess(NMMPostprocess):
@@ -469,7 +450,6 @@ class GreedyNMMPostprocess(NMMPostprocess):
 
     _agnostic_func = staticmethod(greedy_nmm)
     _batched_func = staticmethod(batched_greedy_nmm)
-    _recheck_match = True
 
 
 class LSNMSPostprocess(PostprocessPredictions):
