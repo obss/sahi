@@ -153,6 +153,33 @@ class TestCvUtils:
         assert result.sum() == 4
         assert result[1:3, 1:3].all()
 
+    def test_bool_mask_clipped_edges_and_hole(self) -> None:
+        """Crossings beyond the right edge must not toggle the last pixel or the next row."""
+        outer: list[float] = [-2, 1, 10, 1, 10, 5, -2, 5]
+        hole: list[float] = [2, 2, 5, 2, 5, 4, 2, 4]
+        expected = np.zeros((6, 8), dtype=bool)
+        expected[1:5] = True
+        expected[2:4, 2:5] = False
+        result = get_bool_mask_from_coco_segmentation([outer, hole], width=8, height=6)
+        np.testing.assert_array_equal(result, expected)
+
+    def test_bool_mask_shared_crossings(self) -> None:
+        """Two adjacent polygons toggle the shared edge twice, so no gap appears."""
+        left: list[float] = [1, 1, 3, 1, 3, 4, 1, 4]
+        right: list[float] = [3, 1, 6, 1, 6, 4, 3, 4]
+        expected = np.zeros((5, 8), dtype=bool)
+        expected[1:4, 1:6] = True
+        result = get_bool_mask_from_coco_segmentation([left, right], width=8, height=5)
+        np.testing.assert_array_equal(result, expected)
+
+    def test_bool_mask_vertices_on_pixel_centers(self) -> None:
+        """Include the first row center of each edge and exclude the last, in either direction."""
+        triangle = [1.5, 1.5, 5.5, 1.5, 1.5, 5.5]
+        expected = np.zeros((7, 8), dtype=bool)
+        expected[1:5, 1:5] = np.tri(4, dtype=bool)[::-1]
+        result = get_bool_mask_from_coco_segmentation([triangle], width=8, height=7)
+        np.testing.assert_array_equal(result, expected)
+
     def test_coco_segmentation_from_bool_mask_follows_pixel_edges(self) -> None:
         """The polygon of a mask has the bbox and area of the mask, as COCO reads polygons."""
         mask = np.zeros((10, 12), dtype=bool)
