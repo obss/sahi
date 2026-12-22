@@ -4,7 +4,6 @@ from typing import Any, cast
 
 import pytest
 
-from sahi.logger import logger
 from sahi.models.huggingface import HuggingfaceDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction
 from sahi.prediction import ObjectPrediction
@@ -56,54 +55,6 @@ def test_set_model() -> None:
     assert huggingface_detection_model.model is not None
 
 
-def test_perform_inference() -> None:
-    """Test inference with HuggingFace model."""
-    huggingface_detection_model = HuggingfaceDetectionModel(
-        model_path=HuggingfaceConstants.RTDETRV2_MODEL_PATH,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        device=MODEL_DEVICE,
-        category_remapping=None,
-        load_at_init=True,
-        image_size=IMAGE_SIZE,
-    )
-
-    # prepare image
-    image_path = "tests/data/small-vehicles1.jpeg"
-    image = read_image(image_path)
-
-    # perform inference
-    huggingface_detection_model.perform_inference(image)
-    original_predictions = huggingface_detection_model.original_predictions
-    assert original_predictions
-
-    scores, cat_ids, boxes = huggingface_detection_model.get_valid_predictions(
-        logits=original_predictions.logits[0], pred_boxes=original_predictions.pred_boxes[0]
-    )
-
-    # find box of first car detection with conf greater than 0.5
-    assert huggingface_detection_model.category_mapping is not None
-    for i, box in enumerate(boxes):
-        if huggingface_detection_model.category_mapping[cat_ids[i].item()] == "car":  # if category car
-            break
-
-    from sahi.utils.cv import yolo_bbox_to_voc_bbox
-
-    image_height, image_width, _ = huggingface_detection_model.image_shapes[0]
-    box = yolo_bbox_to_voc_bbox(
-        box.tolist(),
-        image_width=image_width,
-        image_height=image_height,
-    )
-    desired_bbox = [451, 312, 490, 341]
-    predicted_bbox = list(map(int, box[:4]))
-    logger.debug(predicted_bbox)
-    margin = 2
-    for ind, point in enumerate(predicted_bbox):
-        assert desired_bbox[ind] - margin < point < desired_bbox[ind] + margin
-    for score in scores:
-        assert score.item() >= CONFIDENCE_THRESHOLD
-
-
 def test_convert_original_predictions() -> None:
     """Test converting HuggingFace predictions to ObjectPrediction."""
     huggingface_detection_model = HuggingfaceDetectionModel(
@@ -150,51 +101,9 @@ def test_convert_original_predictions() -> None:
         assert object_prediction.score.value >= CONFIDENCE_THRESHOLD
 
 
-def test_get_prediction_huggingface() -> None:
-    """Test full-image prediction with HuggingFace model."""
-    huggingface_detection_model = HuggingfaceDetectionModel(
-        model_path=HuggingfaceConstants.RTDETRV2_MODEL_PATH,
-        confidence_threshold=CONFIDENCE_THRESHOLD,
-        device=MODEL_DEVICE,
-        category_remapping=None,
-        load_at_init=False,
-        image_size=IMAGE_SIZE,
-    )
-    huggingface_detection_model.load_model()
-
-    # prepare image
-    image_path = "tests/data/small-vehicles1.jpeg"
-    image = read_image(image_path)
-
-    # get full sized prediction
-    prediction_result = get_prediction(
-        image=image,
-        detection_model=huggingface_detection_model,
-        shift_amount=[0, 0],
-        full_shape=None,
-        postprocess=None,
-    )
-    object_prediction_list = prediction_result.object_prediction_list
-
-    # compare
-    assert len(object_prediction_list) == 14
-    num_person = num_truck = num_car = 0
-    for object_prediction in object_prediction_list:
-        if object_prediction.category.name == "person":
-            num_person += 1
-        elif object_prediction.category.name == "truck":
-            num_truck += 1
-        elif object_prediction.category.name == "car":
-            num_car += 1
-    assert num_person == 0
-    assert num_truck == 0
-    assert num_car == 14
-
-
 def test_get_prediction_automodel_huggingface() -> None:
     """Test HuggingFace model via AutoDetectionModel."""
     from sahi.auto_model import AutoDetectionModel
-    from sahi.predict import get_prediction
     from tests.utils.huggingface import HuggingfaceConstants
 
     huggingface_detection_model = AutoDetectionModel.from_pretrained(
