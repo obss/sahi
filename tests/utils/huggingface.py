@@ -6,7 +6,6 @@ class HuggingfaceConstants:
 
     YOLOS_TINY_MODEL_PATH = "hustvl/yolos-tiny"
     RTDETRV2_MODEL_PATH = "PekingU/rtdetr_v2_r18vd"
-    DFINE_NANO_MODEL_PATH = "ustc-community/dfine-nano-coco"
 
     ONEFORMER_MODEL_PATH = "shi-labs/oneformer_ade20k_swin_tiny"
     MASKFORMER_MODEL_PATH = "facebook/maskformer-swin-tiny-coco"

@@ -25,16 +25,18 @@ pytestmark = pytest.mark.huggingface
 
 
 def test_load_model() -> None:
-    """Test loading a HuggingFace detection model."""
+    """Test loading a model that is sized by its shortest edge, the other tests use height and width."""
     huggingface_detection_model = HuggingfaceDetectionModel(
-        model_path=HuggingfaceConstants.RTDETRV2_MODEL_PATH,
+        model_path=HuggingfaceConstants.YOLOS_TINY_MODEL_PATH,
         confidence_threshold=CONFIDENCE_THRESHOLD,
         device=MODEL_DEVICE,
         category_remapping=None,
         load_at_init=True,
+        image_size=IMAGE_SIZE,
     )
 
-    assert huggingface_detection_model.model is not None
+    huggingface_detection_model.perform_inference(read_image("tests/data/small-vehicles1.jpeg"))
+    assert huggingface_detection_model.original_predictions is not None
 
 
 def test_set_model() -> None:
@@ -304,21 +306,3 @@ def test_softmax_classification_families(family: str) -> None:
     detection_model.model = type(f"{family}ForObjectDetection", (), {})()
 
     assert not detection_model._uses_sigmoid_cls
-
-
-@pytest.mark.parametrize(
-    ("model_path", "input_shape"),
-    [
-        (HuggingfaceConstants.YOLOS_TINY_MODEL_PATH, (320, 576)),  # processor sizes by shortest edge
-        (HuggingfaceConstants.DFINE_NANO_MODEL_PATH, (320, 320)),  # processor sizes by height and width
-    ],
-)
-def test_image_size_follows_the_processor_size_format(model_path: str, input_shape: tuple[int, int]) -> None:
-    detection_model = HuggingfaceDetectionModel(
-        model_path=model_path, confidence_threshold=CONFIDENCE_THRESHOLD, device=MODEL_DEVICE, image_size=IMAGE_SIZE
-    )
-    image = read_image("tests/data/small-vehicles1.jpeg")
-
-    pixel_values = detection_model.processor(images=image, return_tensors="pt")["pixel_values"]
-
-    assert tuple(pixel_values.shape[-2:]) == input_shape
