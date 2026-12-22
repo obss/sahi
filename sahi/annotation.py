@@ -4,6 +4,7 @@ Contains classes for handling bounding boxes, categories, masks, and annotations
 """
 
 import copy
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, cast
@@ -54,8 +55,15 @@ class BoundingBox:
 
     def __post_init__(self) -> None:
         """Validate bounding box coordinates and shift amount."""
-        if len(self.box) != 4 or any(coord < 0 for coord in self.box):
-            raise ValueError("box must be 4 non-negative floats: [minx, miny, maxx, maxy]")
+        if (
+            len(self.box) != 4
+            or any(not math.isfinite(coord) or coord < 0 for coord in self.box)
+            or self.box[2] < self.box[0]
+            or self.box[3] < self.box[1]
+        ):
+            raise ValueError(
+                "box must be 4 finite non-negative floats with maxx >= minx and maxy >= miny: [minx, miny, maxx, maxy]"
+            )
         if len(self.shift_amount) != 2:
             raise ValueError("shift_amount must be 2 integers: [shift_x, shift_y]")
 
@@ -115,10 +123,14 @@ class BoundingBox:
         h = self.maxy - self.miny
         y_mar = int(h * ratio)
         x_mar = int(w * ratio)
-        maxx = min(max_x, self.maxx + x_mar) if max_x else self.maxx + x_mar
+        maxx = min(max_x, self.maxx + x_mar) if max_x is not None else self.maxx + x_mar
         minx = max(0, self.minx - x_mar)
-        maxy = min(max_y, self.maxy + y_mar) if max_y else self.maxy + y_mar
+        if max_x is not None:
+            minx = min(minx, maxx)
+        maxy = min(max_y, self.maxy + y_mar) if max_y is not None else self.maxy + y_mar
         miny = max(0, self.miny - y_mar)
+        if max_y is not None:
+            miny = min(miny, maxy)
         box: list[float] = [minx, miny, maxx, maxy]
         return BoundingBox(box, shift_amount=self.shift_amount)
 

@@ -37,6 +37,31 @@ class TestAnnotation:
         assert expanded.to_xyxy() == [0, 5, 50, 32]
         assert expanded.get_shifted_box().to_xyxy() == [100, 205, 150, 232]
 
+    def test_bounding_box_rejects_inverted_and_non_finite(self) -> None:
+        """Inverted or non-finite coordinates must not slip past validation."""
+        from sahi.annotation import BoundingBox
+
+        for box in [
+            (50.0, 50.0, 10.0, 10.0),  # inverted on both axes
+            (50.0, 10.0, 10.0, 50.0),  # inverted x only
+            (10.0, 50.0, 50.0, 10.0),  # inverted y only
+            (float("nan"), 0.0, 10.0, 10.0),
+            (0.0, 0.0, float("inf"), 10.0),
+            (0.0, 0.0, 10.0, float("inf")),
+        ]:
+            with pytest.raises(ValueError, match="maxx >= minx"):
+                BoundingBox(box)
+
+        # Zero-area boxes remain valid
+        assert BoundingBox((10.0, 10.0, 10.0, 10.0)).area == 0
+
+    def test_expanded_box_respects_zero_max(self) -> None:
+        """max_x/max_y of 0 are real bounds, not "no bound"."""
+        from sahi.annotation import BoundingBox
+
+        expanded = BoundingBox((10, 10, 50, 50)).get_expanded_box(0.1, max_x=0, max_y=0)
+        assert expanded.to_xyxy() == [0, 0, 0, 0]
+
     def test_bounding_box_immutability(self) -> None:
         """Test that BoundingBox instances are immutable."""
         import dataclasses
