@@ -25,16 +25,18 @@ pytestmark = pytest.mark.huggingface
 
 
 def test_load_model() -> None:
-    """Test loading a HuggingFace detection model."""
+    """Test loading a model that is sized by its shortest edge, the other tests use height and width."""
     huggingface_detection_model = HuggingfaceDetectionModel(
-        model_path=HuggingfaceConstants.RTDETRV2_MODEL_PATH,
+        model_path=HuggingfaceConstants.YOLOS_TINY_MODEL_PATH,
         confidence_threshold=CONFIDENCE_THRESHOLD,
         device=MODEL_DEVICE,
         category_remapping=None,
         load_at_init=True,
+        image_size=IMAGE_SIZE,
     )
 
-    assert huggingface_detection_model.model is not None
+    huggingface_detection_model.perform_inference(read_image("tests/data/small-vehicles1.jpeg"))
+    assert huggingface_detection_model.original_predictions is not None
 
 
 def test_set_model() -> None:

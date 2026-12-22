@@ -5,6 +5,7 @@ and instance segmentation models like DETR variants.
 """
 
 import os
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -101,18 +102,17 @@ class HuggingfaceDetectionModel(DetectionModel):
         else:
             model_class = AutoModelForObjectDetection
         model = model_class.from_pretrained(self.model_path, token=hf_token)
+        # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
+        processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
         if self.image_size is not None:
-            # RT-DETR family expects explicit height/width; other models use shortest_edge
-            if model.__class__.__name__.startswith("RTDetr"):
-                size: dict[str, int | None] = {"height": self.image_size, "width": self.image_size}
+            # zero-shot processors wrap the image processor
+            image_processor = getattr(processor, "image_processor", processor)
+            image_processor.do_resize = True
+            if image_processor.size.get("height"):
+                image_processor.size = {"height": self.image_size, "width": self.image_size}
             else:
-                size = {"shortest_edge": self.image_size, "longest_edge": None}
-            # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
-            processor = AutoProcessor.from_pretrained(
-                self.model_path, size=size, do_resize=True, use_fast=False, token=hf_token
-            )
-        else:
-            processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
+                # transformers 5 rejects None as longest edge, so set a limit that is never reached
+                image_processor.size = {"shortest_edge": self.image_size, "longest_edge": sys.maxsize}
         self.set_model(model, processor)
 
     def set_model(self, model: Any, processor: Any | None = None, **kwargs: Any) -> None:
