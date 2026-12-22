@@ -105,15 +105,14 @@ class HuggingfaceDetectionModel(DetectionModel):
         # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
         processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
         if self.image_size is not None:
-            # override the size in the form the model's own processor uses (zero-shot processors wrap it)
-            if getattr(processor, "image_processor", processor).size.get("height"):
-                size = {"height": self.image_size, "width": self.image_size}
+            # zero-shot processors wrap the image processor
+            image_processor = getattr(processor, "image_processor", processor)
+            image_processor.do_resize = True
+            if image_processor.size.get("height"):
+                image_processor.size = {"height": self.image_size, "width": self.image_size}
             else:
-                # transformers 5 rejects longest_edge=None, so pass a cap that never applies
-                size = {"shortest_edge": self.image_size, "longest_edge": sys.maxsize}
-            processor = AutoProcessor.from_pretrained(
-                self.model_path, size=size, do_resize=True, use_fast=False, token=hf_token
-            )
+                # transformers 5 rejects None as longest edge, so set a limit that is never reached
+                image_processor.size = {"shortest_edge": self.image_size, "longest_edge": sys.maxsize}
         self.set_model(model, processor)
 
     def set_model(self, model: Any, processor: Any | None = None, **kwargs: Any) -> None:
