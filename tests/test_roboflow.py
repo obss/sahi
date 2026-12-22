@@ -100,7 +100,8 @@ def test_rfdetr(as_instance: bool) -> None:
         model_type="roboflow",
         model=model_variant,
         confidence_threshold=0.5,
-        category_mapping=COCO_CLASSES,
+        # str keys as in the docs, the segmentation tests pass the int keys of rfdetr
+        category_mapping={str(key): name for key, name in COCO_CLASSES.items()},
         device="cpu",
     )
 
@@ -111,6 +112,7 @@ def test_rfdetr(as_instance: bool) -> None:
     predictions = result.object_prediction_list
 
     assert len(predictions) > 0
+    assert "car" in {prediction.category.name for prediction in predictions}
 
     sliced_results = get_sliced_prediction(
         image,

@@ -279,6 +279,9 @@ class RoboflowDetectionModel(DetectionModel):
         else:
             from supervision.detection.core import Detections
 
+            # rfdetr's own COCO_CLASSES has int keys, the documented mapping has str keys
+            category_names = {str(key): name for key, name in (self.category_mapping or {}).items()}
+
             original_detections: list[Detections] = self._original_predictions
 
             assert len(original_detections) == len(shift_amount_list_typed) == len(full_shape_list_typed or []), (
@@ -302,7 +305,7 @@ class RoboflowDetectionModel(DetectionModel):
                         bbox=xyxy,
                         segmentation=segmentation,
                         category_id=int(class_id),
-                        category_name=self.category_mapping.get(int(class_id), None) if self.category_mapping else None,
+                        category_name=category_names.get(str(int(class_id))),
                         score=float(confidence),
                         shift_amount=shift_amount,
                         full_shape=full_shape,
