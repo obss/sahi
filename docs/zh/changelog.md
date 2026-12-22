@@ -8,6 +8,43 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.16.0 发布说明
+
+此版本新增支持文本提示词的 SAM 3，加快了视频读取，并修复了后处理和 Hugging Face 模型中检测框丢失或合并结果不一致的问题。
+
+### ✨ 新功能
+
+- **支持 SAM 3** ([#1580](https://github.com/obss/sahi/pull/1580))。设置 `model_type="sam3"` 后，SAHI 会分割与 `category_mapping` 中名称匹配的所有目标。模型指南还介绍了如何用 SAM 或 SAM 2 为 SAHI 得到的检测框生成掩码。
+
+### ⚡ 性能
+
+- **视频按顺序读取，不再在每一帧之前跳转** ([#1576](https://github.com/obss/sahi/pull/1576))。在一段 10 秒的 1080p 视频上快约 5 到 7 倍，读取的帧相同。
+- **将 COCO 多边形转换为掩码所需的内存大幅减少** ([#1579](https://github.com/obss/sahi/pull/1579))，像素结果相同。
+
+### 👀 值得注意
+
+- **DETR、YOLOS 和 Table Transformer 模型可能返回更多检测结果** ([#1570](https://github.com/obss/sahi/pull/1570))。当“无目标”类别分数更高时，高于置信度阈值的检测结果也会保留，与 Hugging Face 相同。
+- **NMM 会合并分数相同的重叠框** ([#1572](https://github.com/obss/sahi/pull/1572))。之前两个框会作为单独的预测返回。
+- **使用 IOU 指标的 NMS 在 GPU 机器和 CPU 上保留相同的框** ([#1573](https://github.com/obss/sahi/pull/1573))。
+- **切片大小为负数时会报错，不再无限运行** ([#1583](https://github.com/obss/sahi/pull/1583))。
+
+### 🐛 修复
+
+- **Greedy NMM 会合并所有已匹配的框** ([#1578](https://github.com/obss/sahi/pull/1578))，合并后的框和掩码不再偏小。
+- **匹配阈值为零时，Greedy NMM 会保留面积为零的框** ([#1569](https://github.com/obss/sahi/pull/1569))。
+- **在 transformers 5 上，`image_size` 适用于所有 Hugging Face 检测模型** ([#1582](https://github.com/obss/sahi/pull/1582))，D-FINE 也会得到所需的正方形输入。
+- **RF-DETR 预测可以从使用字符串键的 `category_mapping` 中获取名称** ([#1577](https://github.com/obss/sahi/pull/1577))。
+- **将 COCO 框裁剪到图像范围内时，不再因裁剪后为空的标注而失败** ([#1571](https://github.com/obss/sahi/pull/1571))。
+
+### 📚 文档
+
+- **SAM 3 文档新增土耳其语和中文版本** ([#1585](https://github.com/obss/sahi/pull/1585))。
+- **切片推理指南新增批大小提示** ([#1574](https://github.com/obss/sahi/pull/1574))。
+
+### 🧹 维护
+
+- **移除了重复的慢速测试** ([#1581](https://github.com/obss/sahi/pull/1581))，CLI 检查改为并行运行 ([#1567](https://github.com/obss/sahi/pull/1567))。
+
 ## 🚀 SAHI v0.15.0 发布说明
 
 此版本让切片推理更快，为 Ultralytics 模型增加了 FP16 和编译选项，从核心安装中移除了三个依赖，并修复了 COCO、YOLO 导出、切片和 Hugging Face 模型中的许多问题。
@@ -126,7 +163,7 @@ tags:
 以下改进的输出与之前完全相同 ([#1503](https://github.com/obss/sahi/pull/1503))。
 
 | 基准测试 | v0.13.1 | v0.14.0 |
-|---|---|---|
+| --- | --- | --- |
 | 在 50 张 VisDrone 图像上运行 `slice_coco`，共 6493 个切片标注 | 1.48 秒 | 0.92 秒 |
 | 在 4K 图像上绘制 80 个掩码 | 2.09 秒 | 0.15 秒 |
 | 在 OpenCV `vtest.avi` 视频的 100 帧上绘制掩码 | 1.20 秒 | 0.12 秒 |

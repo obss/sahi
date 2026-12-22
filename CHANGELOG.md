@@ -1,5 +1,46 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.16.0 Release Notes
+
+A release that adds SAM 3 with text prompts, reads videos faster and fixes boxes that were lost or merged differently in postprocessing and in Hugging Face models.
+
+### ✨ New
+
+- **SAM 3 support** ([#1580](https://github.com/obss/sahi/pull/1580)). Set `model_type="sam3"` and SAHI segments every object that matches the names in `category_mapping`. The model guide also shows how to get SAM or SAM 2 masks for boxes found with SAHI.
+
+### ⚡ Performance
+
+- **Videos are read in order instead of seeking before every frame** ([#1576](https://github.com/obss/sahi/pull/1576)), about 5 to 7 times faster on a 10 second 1080p clip with the same frames.
+- **COCO polygons need much less memory to become masks** ([#1579](https://github.com/obss/sahi/pull/1579)), with the same pixels.
+
+### 👀 Worth knowing
+
+- **DETR, YOLOS and Table Transformer models can return more detections** ([#1570](https://github.com/obss/sahi/pull/1570)). Detections above the confidence threshold are kept when the no-object class scores higher, as in Hugging Face.
+- **NMM merges overlapping boxes with equal scores** ([#1572](https://github.com/obss/sahi/pull/1572)). Before, both came back as separate predictions.
+- **NMS with the IOU metric keeps the same boxes on a GPU machine as on a CPU** ([#1573](https://github.com/obss/sahi/pull/1573)).
+- **A negative slice size raises an error instead of running forever** ([#1583](https://github.com/obss/sahi/pull/1583)).
+
+### 🐛 Fixes
+
+- **Greedy NMM merges every box it matched** ([#1578](https://github.com/obss/sahi/pull/1578)), so merged boxes and masks are no longer too small.
+- **Greedy NMM keeps boxes with no area at a match threshold of zero** ([#1569](https://github.com/obss/sahi/pull/1569)).
+- **`image_size` works for all Hugging Face detection models on transformers 5** ([#1582](https://github.com/obss/sahi/pull/1582)), and D-FINE gets the square input it needs.
+- **RF-DETR predictions get their names from a `category_mapping` with string keys** ([#1577](https://github.com/obss/sahi/pull/1577)).
+- **Clipping COCO boxes to the image no longer fails on annotations that end up empty** ([#1571](https://github.com/obss/sahi/pull/1571)).
+
+### 📚 Documentation
+
+- **The SAM 3 docs are also in Turkish and Chinese** ([#1585](https://github.com/obss/sahi/pull/1585)).
+- **The sliced inference guide has a batch size tip** ([#1574](https://github.com/obss/sahi/pull/1574)).
+
+### 🧹 Maintenance
+
+- **Repeated slow tests are removed** ([#1581](https://github.com/obss/sahi/pull/1581)) and the CLI checks run in parallel ([#1567](https://github.com/obss/sahi/pull/1567)).
+
+### 🙏 Thanks
+
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@codemaster844](https://github.com/codemaster844), [@MohammadHijjawi97](https://github.com/MohammadHijjawi97), [@M-Colley](https://github.com/M-Colley), [@Zetianuser](https://github.com/Zetianuser), [@krishna-bairagi](https://github.com/krishna-bairagi), [@Niyam-Paneru](https://github.com/Niyam-Paneru), [@Zephyr4772](https://github.com/Zephyr4772) and [@baimocn](https://github.com/baimocn) for their work in this release.
+
 ## 🚀 SAHI v0.15.0 Release Notes
 
 A release that makes sliced inference faster, adds FP16 and compile options for Ultralytics models, removes three dependencies from the core install and fixes many bugs in COCO, YOLO export, slicing and Hugging Face models.
@@ -122,7 +163,7 @@ A minor release that moves the tests, docs and examples to YOLO26, defaults YOLO
 All of these give the same output as before ([#1503](https://github.com/obss/sahi/pull/1503)).
 
 | Benchmark | v0.13.1 | v0.14.0 |
-|---|---|---|
+| --- | --- | --- |
 | `slice_coco` on 50 VisDrone images, 6493 sliced annotations | 1.48 s | 0.92 s |
 | Drawing 80 masks on a 4K image | 2.09 s | 0.15 s |
 | Drawing masks on 100 frames of the OpenCV `vtest.avi` video | 1.20 s | 0.12 s |
