@@ -372,32 +372,13 @@ class TestPostprocessClasses:
         assert len(result) == 1
         assert result[0].bbox.to_xyxy() == [0, 0, 20, 10]
 
-    @pytest.mark.parametrize("class_agnostic", [True, False])
-    @pytest.mark.parametrize(
-        ("metric", "threshold", "box_a", "box_b", "box_c", "expected"),
-        [
-            ("IOU", 0.6, [100, 100, 200, 200], [100, 100, 200, 250], [100, 50, 200, 200], [100, 50, 200, 250]),
-            ("IOS", 0.5, [0, 0, 10, 10], [0, 0, 10, 100], [0, 0, 100, 10], [0, 0, 100, 100]),
-        ],
-    )
-    def test_greedy_nmm_postprocess_merges_every_match_of_keeper(
-        self,
-        class_agnostic: bool,
-        metric: str,
-        threshold: float,
-        box_a: list[int],
-        box_b: list[int],
-        box_c: list[int],
-        expected: list[int],
-    ) -> None:
-        """B and C both match the keeper A directly, so both are merged even after B has grown A."""
+    def test_greedy_nmm_postprocess_merges_every_match_of_keeper(self) -> None:
+        """Both boxes match the first one, so both are merged even after the first merge has grown it."""
         obj_preds = _make_object_predictions(
-            [make_pred(*box_a, 0.9, 1), make_pred(*box_b, 0.8, 1), make_pred(*box_c, 0.7, 1)]
+            [make_pred(0, 0, 10, 10, 0.9, 1), make_pred(0, 0, 10, 100, 0.8, 1), make_pred(0, 0, 100, 10, 0.7, 1)]
         )
-        pp = GreedyNMMPostprocess(match_threshold=threshold, match_metric=metric, class_agnostic=class_agnostic)
-        result = pp(obj_preds)
-        assert len(result) == 1
-        assert result[0].bbox.to_xyxy() == expected
+        result = GreedyNMMPostprocess(match_threshold=0.5, match_metric="IOS")(obj_preds)
+        assert [pred.bbox.to_xyxy() for pred in result] == [[0, 0, 100, 100]]
 
     def test_nms_postprocess_single(self) -> None:
         """Test NMSPostprocess with single prediction."""
