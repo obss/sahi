@@ -5,6 +5,7 @@ and instance segmentation models like DETR variants.
 """
 
 import os
+import sys
 from collections.abc import Callable
 from typing import Any
 
@@ -101,18 +102,18 @@ class HuggingfaceDetectionModel(DetectionModel):
         else:
             model_class = AutoModelForObjectDetection
         model = model_class.from_pretrained(self.model_path, token=hf_token)
+        # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
+        processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
         if self.image_size is not None:
-            # RT-DETR family expects explicit height/width; other models use shortest_edge
-            if model.__class__.__name__.startswith("RTDetr"):
-                size: dict[str, int | None] = {"height": self.image_size, "width": self.image_size}
+            # override the size in the form the model's own processor uses (zero-shot processors wrap it)
+            if getattr(processor, "image_processor", processor).size.get("height"):
+                size = {"height": self.image_size, "width": self.image_size}
             else:
-                size = {"shortest_edge": self.image_size, "longest_edge": None}
-            # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
+                # transformers 5 rejects longest_edge=None, so pass a cap that never applies
+                size = {"shortest_edge": self.image_size, "longest_edge": sys.maxsize}
             processor = AutoProcessor.from_pretrained(
                 self.model_path, size=size, do_resize=True, use_fast=False, token=hf_token
             )
-        else:
-            processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
         self.set_model(model, processor)
 
     def set_model(self, model: Any, processor: Any | None = None, **kwargs: Any) -> None:
