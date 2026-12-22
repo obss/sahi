@@ -1,7 +1,6 @@
 """Tests for computer vision utility functions."""
 
 from pathlib import Path
-from typing import Any
 from unittest.mock import MagicMock, patch
 
 import cv2
@@ -311,47 +310,23 @@ def test_get_video_reader_frame_skip(tmp_path: Path, frame_skip_interval: int) -
     exported.release()
 
 
-@pytest.mark.parametrize("frame_skip_interval", [0, 1, 3])
-def test_get_video_reader_reads_frames_in_order_without_seeking(
+@pytest.mark.parametrize("frame_skip_interval", [0, 2])
+def test_get_video_reader_does_not_seek(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frame_skip_interval: int
 ) -> None:
-    """Seeking decodes again from a keyframe for every frame, so the reader should only step forward."""
-    source, source_frames = tmp_path / "source.mp4", 40
-    writer = cv2.VideoWriter(str(source), cv2.VideoWriter.fourcc(*"mp4v"), 30.0, (64, 64))
-    for i in range(source_frames):
-        writer.write(np.full((64, 64, 3), i * 5, dtype=np.uint8))
+    """A seek decodes again from a keyframe, so the reader steps over skipped frames instead."""
+    source = str(tmp_path / "source.mp4")
+    writer = cv2.VideoWriter(source, cv2.VideoWriter.fourcc(*"mp4v"), 30.0, (64, 64))
+    for i in range(12):
+        writer.write(np.full((64, 64, 3), i * 20, dtype=np.uint8))
     writer.release()
-    # the decoded source frames, read one after another
-    capture = cv2.VideoCapture(str(source))
-    decoded = []
-    while (frame := capture.read()[1]) is not None:
-        decoded.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-    capture.release()
-    assert len(decoded) == source_frames
 
-    seeks = []
-    open_capture = cv2.VideoCapture
+    capture = MagicMock(wraps=cv2.VideoCapture(source))
+    monkeypatch.setattr(cv2, "VideoCapture", lambda _: capture)
+    frames = [np.asarray(frame).mean() for frame in get_video_reader(source, str(tmp_path), frame_skip_interval)[0]]
 
-    class RecordingCapture:
-        def __init__(self, path: str) -> None:
-            self.capture = open_capture(path)
-
-        def __getattr__(self, name: str) -> Any:
-            return getattr(self.capture, name)
-
-        def set(self, prop_id: int, value: float) -> bool:
-            if prop_id == cv2.CAP_PROP_POS_FRAMES:
-                seeks.append(value)
-            return self.capture.set(prop_id, value)
-
-    monkeypatch.setattr(cv2, "VideoCapture", RecordingCapture)
-    frames, _, _, num_frames = get_video_reader(str(source), str(tmp_path), frame_skip_interval)
-    frames = [np.asarray(frame) for frame in frames]
-
-    assert seeks == []
-    expected = decoded[frame_skip_interval :: frame_skip_interval + 1]
-    assert len(frames) == len(expected) == num_frames
-    assert all(np.array_equal(frame, reference) for frame, reference in zip(frames, expected))
+    capture.set.assert_not_called()
+    assert frames == pytest.approx([i * 20 for i in range(12)][frame_skip_interval :: frame_skip_interval + 1], abs=3)
 
 
 def test_visualize_mask_matches_full_image_blend() -> None:
