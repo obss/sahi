@@ -116,6 +116,50 @@ result = get_sliced_prediction(
 
 ---
 
+## SAM 3
+
+分割与文本提示词匹配的所有目标。`category_mapping` 中的名称就是提示词。请先在
+[Hugging Face](https://huggingface.co/facebook/sam3) 上接受许可协议，再下载 `sam3.pt`。
+
+```bash
+pip install -U ultralytics
+```
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="sam3",
+    model_path="sam3.pt",
+    category_mapping={"0": "car", "1": "person"},
+    confidence_threshold=0.4,
+    device="cuda:0",
+    half=True,
+)
+
+result = get_sliced_prediction(
+    "image.jpg",
+    detection_model,
+    slice_height=512,
+    slice_width=512,
+)
+```
+
+切片会逐个预测，因此切片推理能找到更多小目标，但比整图预测一次慢得多。
+`image_size` 默认为 1008。设为 `image_size=672` 时，切片速度约快 3 倍，但可能漏掉少量小目标。
+
+### 为其他检测器的检测框生成掩码
+
+SAM 和 SAM 2 不支持文本提示词。可以先用 SAHI 得到检测框，再传给 SAM：
+
+```python
+from ultralytics import SAM
+
+result = get_sliced_prediction("image.jpg", detection_model, slice_height=512, slice_width=512)
+boxes = [prediction.bbox.to_xyxy() for prediction in result.object_prediction_list]
+masks = SAM("sam2.1_b.pt")("image.jpg", bboxes=boxes)[0].masks
+```
+
+---
+
 ## YOLO-World（零样本）
 
 开放词汇检测：无需重新训练，即可通过文本描述检测目标。
