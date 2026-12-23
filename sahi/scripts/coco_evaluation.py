@@ -68,6 +68,24 @@ def _cocoeval_summarize(
     return mean_s
 
 
+def load_mask_results(coco_gt: Any, coco_dt: Any) -> Any:
+    """Reload results without their boxes, so that their area is the mask area.
+
+    `COCO.loadRes` sets the area to the box area when a result has a box, which puts masks in the wrong size group.
+    """
+    return coco_gt.loadRes(
+        [
+            {
+                "image_id": ann["image_id"],
+                "category_id": ann["category_id"],
+                "score": ann["score"],
+                "segmentation": coco_dt.annToRLE(ann),
+            }
+            for ann in coco_dt.dataset["annotations"]
+        ]
+    )
+
+
 def evaluate_core(
     dataset_path: str,
     result_path: str,
@@ -157,6 +175,8 @@ def evaluate_core(
                 print("The testing results of the whole dataset is empty.")
                 break
             cocoDt = cocoGt.loadRes(results)
+            if metric == "segm":
+                cocoDt = load_mask_results(cocoGt, cocoDt)
 
             cocoEval = COCOeval(cocoGt, cocoDt, iou_type)
             if areas is not None:
