@@ -37,16 +37,17 @@ _dispatch_cache: dict[tuple[str, str], Callable[..., Any]] = {}
 VALID_MATCH_METRICS = ("IOU", "IOS")
 
 
-def _validate_match_metric(match_metric: str) -> None:
-    """Reject an unknown match metric instead of silently treating it as IOS.
+def _validate_match_metric(match_metric: str) -> str:
+    """Return the upper case match metric, or raise for an unknown one.
 
     Every backend branches on ``match_metric == "IOU"`` and computes IOS
-    otherwise, so a typo such as "iou" would quietly change the overlap
-    metric and the suppression result. Fail fast, like ``has_match`` and
-    ``set_postprocess_backend`` already do for their arguments.
+    otherwise, so "iou" or a typo would quietly switch to IOS. Case and
+    surrounding spaces are ignored, anything else raises.
     """
-    if match_metric not in VALID_MATCH_METRICS:
+    normalized = str(match_metric).strip().upper()
+    if normalized not in VALID_MATCH_METRICS:
         raise ValueError(f"Unknown match_metric {match_metric!r}. Choose from {VALID_MATCH_METRICS}")
+    return normalized
 
 
 def _dispatch(func_type: str, match_metric: str, num_predictions: int) -> Callable[..., Any]:
@@ -137,7 +138,7 @@ def _batched_apply(
         For NMM-style functions: a dict mapping each kept global index to
         a list of merged global indices.
     """
-    _validate_match_metric(match_metric)
+    match_metric = _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return [] if func is nms else {}
 
@@ -193,9 +194,9 @@ def nms(
         List of indices of the kept predictions, sorted by score descending.
 
     Raises:
-        ValueError: If match_metric is not "IOU" or "IOS".
+        ValueError: If match_metric is not "IOU" or "IOS" (case insensitive).
     """
-    _validate_match_metric(match_metric)
+    match_metric = _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return []
     if len(predictions) == 1:
@@ -242,9 +243,9 @@ def greedy_nmm(
         Dict mapping each kept index to a list of indices merged into it.
 
     Raises:
-        ValueError: If match_metric is not "IOU" or "IOS".
+        ValueError: If match_metric is not "IOU" or "IOS" (case insensitive).
     """
-    _validate_match_metric(match_metric)
+    match_metric = _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return {}
     if len(predictions) == 1:
@@ -294,9 +295,9 @@ def nmm(
         Dict mapping each kept index to a list of indices merged into it.
 
     Raises:
-        ValueError: If match_metric is not "IOU" or "IOS".
+        ValueError: If match_metric is not "IOU" or "IOS" (case insensitive).
     """
-    _validate_match_metric(match_metric)
+    match_metric = _validate_match_metric(match_metric)
     if len(predictions) == 0:
         return {}
     if len(predictions) == 1:
@@ -360,9 +361,9 @@ class PostprocessPredictions(ABC):
                 categories. If False, apply per category independently.
 
         Raises:
-            ValueError: If match_metric is not "IOU" or "IOS".
+            ValueError: If match_metric is not "IOU" or "IOS" (case insensitive).
         """
-        _validate_match_metric(match_metric)
+        match_metric = _validate_match_metric(match_metric)
         self.match_threshold = match_threshold
         self.class_agnostic = class_agnostic
         self.match_metric = match_metric

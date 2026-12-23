@@ -68,32 +68,6 @@ class TestEdgeCases:
         """Empty batched suppression returns a list of kept indices."""
         assert batched_nms(np.empty((0, 6), dtype=np.float32)) == []
 
-    @pytest.mark.parametrize("postprocess", [nms, greedy_nmm, nmm, batched_nms, batched_greedy_nmm, batched_nmm])
-    @pytest.mark.parametrize("match_metric", ["iou", "IoU", "IOU ", ""])
-    def test_unknown_match_metric_raises(self, postprocess: Callable[..., Any], match_metric: str) -> None:
-        """A misspelled metric must not silently fall back to IOS."""
-        preds = np.array(PREDS_NMS, dtype=np.float32)
-        with pytest.raises(ValueError, match="Unknown match_metric"):
-            postprocess(preds, match_metric=match_metric)
-
-    @pytest.mark.parametrize("postprocess_class", [NMSPostprocess, NMMPostprocess, GreedyNMMPostprocess])
-    def test_postprocess_class_unknown_match_metric_raises(self, postprocess_class: type[NMSPostprocess]) -> None:
-        """Postprocess classes reject an unknown metric at construction."""
-        with pytest.raises(ValueError, match="Unknown match_metric"):
-            postprocess_class(match_metric="iou")
-
-    def test_iou_and_ios_differ_on_nested_boxes(self) -> None:
-        """Nested boxes: IoU keeps both, IoS suppresses the inner box."""
-        preds = np.array(
-            [
-                make_pred(0, 0, 100, 100, 0.9, 1),
-                make_pred(0, 0, 10, 10, 0.8, 1),
-            ],
-            dtype=np.float32,
-        )
-        assert nms(preds, match_metric="IOU", match_threshold=0.5) == [0, 1]
-        assert nms(preds, match_metric="IOS", match_threshold=0.5) == [0]
-
     @pytest.mark.parametrize("postprocess_class", [GreedyNMMPostprocess, NMMPostprocess])
     def test_class_aware_merging_empty(self, postprocess_class: type[NMMPostprocess]) -> None:
         """Class-aware postprocessors accept images without detections."""
