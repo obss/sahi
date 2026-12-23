@@ -4,6 +4,7 @@ Provides integration with Ultralytics YOLO models for object detection,
 instance segmentation, and oriented bounding box detection.
 """
 
+import math
 from collections.abc import Callable
 from contextlib import nullcontext
 from functools import partial
@@ -170,6 +171,14 @@ class UltralyticsDetectionModel(DetectionModel):
                 List of numpy arrays (H, W, C) in RGB order.
         """
         self._predict([rgb_to_bgr(img) for img in images], [img.shape for img in images])
+
+    def native_image_size(self, height: int, width: int) -> int | None:
+        """Return the longer side of the image, rounded up to a multiple of 32 as YOLO models need."""
+        # Exports have a fixed or a largest size. The format is known after the first prediction
+        network = getattr(getattr(self.model, "predictor", None), "model", None)
+        if not self.image_size_per_call or getattr(network, "format", "pt") != "pt":
+            return None
+        return math.ceil(max(height, width) / 32) * 32
 
     def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
         """Use tensor input only for PyTorch or TensorRT YOLO tiles that need no letterbox or channel conversion."""

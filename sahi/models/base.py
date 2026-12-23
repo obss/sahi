@@ -34,6 +34,10 @@ class DetectionModel:
     # True when changing ``image_size`` after loading changes the next prediction
     image_size_per_call: bool = False
 
+    def native_image_size(self, height: int, width: int) -> int | None:
+        """Return the input size that keeps an image at its native resolution, None if the model cannot change size."""
+        return None
+
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Give a new inference implementation contiguous images unless it explicitly opts out."""
         super().__init_subclass__(**kwargs)
