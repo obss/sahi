@@ -15,6 +15,8 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
     Slices are predicted one at a time, the Ultralytics predictor takes a single image.
     """
 
+    image_size_per_call = False
+
     def load_model(self) -> None:
         """Create the SAM 3 predictor. The weights are read on the first prediction."""
         from ultralytics.models.sam import SAM3SemanticPredictor

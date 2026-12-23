@@ -31,6 +31,8 @@ class DetectionModel:
 
     required_packages: list[str] | None = None
     requires_contiguous_input: bool = True
+    # True when changing ``image_size`` after loading changes the next prediction
+    image_size_per_call: bool = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Give a new inference implementation contiguous images unless it explicitly opts out."""

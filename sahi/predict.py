@@ -209,6 +209,7 @@ def get_sliced_prediction(
     batch_size: int = 1,
     force_postprocess_type: bool = False,
     confidence_threshold: float | None = None,
+    standard_pred_image_size: int | None = None,
 ) -> PredictionResult:
     """Function for slice image + get predicion for each slice + combine predictions in full image.
 
@@ -281,6 +282,10 @@ def get_sliced_prediction(
         confidence_threshold: float, optional
             Override the model's confidence threshold for this call only.
             The model's original threshold is restored after the call.
+        standard_pred_image_size: int, optional
+            Input size of the standard prediction, which runs only if the image has more than one slice.
+            Default: the model's ``image_size``. For Ultralytics models except SAM 3. Models exported
+            without ``dynamic=True`` keep their own size.
 
     Example:
         >>> from sahi import AutoDetectionModel
@@ -312,6 +317,10 @@ def get_sliced_prediction(
             f"but given as {postprocess_type}"
         )
 
+    if standard_pred_image_size is not None and not detection_model.image_size_per_call:
+        raise ValueError(f"{type(detection_model).__name__} does not support standard_pred_image_size")
+
+    original_image_size = detection_model.image_size
     original_confidence_threshold = detection_model.confidence_threshold
     if confidence_threshold is not None:
         detection_model.confidence_threshold = confidence_threshold
@@ -404,6 +413,8 @@ def get_sliced_prediction(
                 progress_callback(slices_processed, num_slices)
 
         if num_slices > 1 and perform_standard_pred:
+            if standard_pred_image_size is not None:
+                detection_model.image_size = standard_pred_image_size
             prediction_result = get_prediction(
                 # the slicing pass already decoded this, and every slice is a view
                 # into it, so reusing it costs nothing and saves a second decode
@@ -432,6 +443,7 @@ def get_sliced_prediction(
             print("Postprocessing performed in", durations_in_seconds["postprocess"], "seconds.")
     finally:
         detection_model.confidence_threshold = original_confidence_threshold
+        detection_model.image_size = original_image_size
 
     return PredictionResult(
         image=image, object_prediction_list=object_prediction_list, durations_in_seconds=durations_in_seconds

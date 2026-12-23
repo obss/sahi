@@ -336,3 +336,38 @@ def test_device_tiles_match_host_tiles(batch_size: int) -> None:
     assert sum(len(b) for b in batches) == len(result) == len(model.seen)
     for tensor, tile in model.seen:
         np.testing.assert_array_equal(tensor.cpu().numpy(), tile.image)
+
+
+def test_standard_pred_image_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the full image runs at the given size, and the next slices still qualify for the tensor path."""
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.predict import get_prediction, get_sliced_prediction
+
+    download_yolo26n_model()
+    model = UltralyticsDetectionModel(model_path=UltralyticsConstants.YOLO26N_MODEL_PATH, device="cpu", image_size=320)
+    get_prediction("tests/data/small-vehicles1.jpeg", model)
+    had_tensor_path = model._tensor_slice_predictor((320, 320, 3)) is not None
+    sizes: list[list[int]] = []
+    predict = model._predict
+
+    def record(*args: Any, **kwargs: Any) -> None:
+        predict(*args, **kwargs)
+        sizes.append(model.model.predictor.imgsz)
+
+    monkeypatch.setattr(model, "_predict", record)
+    get_sliced_prediction("tests/data/small-vehicles1.jpeg", model, 320, 320, standard_pred_image_size=640)
+
+    assert sizes[-1] == [640, 640]
+    assert len(sizes) > 2 and all(size == [320, 320] for size in sizes[:-1])
+    assert model.image_size == 320
+    assert (model._tensor_slice_predictor((320, 320, 3)) is not None) == had_tensor_path
+
+
+def test_standard_pred_image_size_needs_a_size_per_call() -> None:
+    """SAM 3 reads its size only while loading, so another size is an error instead of being ignored."""
+    from sahi.models.sam3 import SAM3DetectionModel
+    from sahi.predict import get_sliced_prediction
+
+    model = SAM3DetectionModel(device="cpu", load_at_init=False)
+    with pytest.raises(ValueError, match="does not support"):
+        get_sliced_prediction("tests/data/small-vehicles1.jpeg", model, standard_pred_image_size=1920)

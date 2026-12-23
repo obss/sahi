@@ -58,9 +58,9 @@ Each tile is passed through the object detection model independently. Because th
 tiles are small, objects that were tiny in the full image now occupy a meaningful
 portion of the input and can be detected reliably.
 
-Optionally, SAHI also runs the detector on the **full image** at its native
-resolution (`perform_standard_pred=True`, the default). This catches large objects
-that might get split across multiple tiles.
+Optionally, SAHI also runs the detector on the **full image**, resized to the
+model's `image_size` (`perform_standard_pred=True`, the default). This catches
+large objects that might get split across multiple tiles.
 
 ### 3. Merge predictions back to the full image
 
@@ -110,7 +110,10 @@ inference.
 
 **Standard prediction**: Keep `perform_standard_pred=True` unless you are certain
 all objects of interest are small. The full-image pass catches large objects that
-would be split across tiles.
+would be split across tiles. With Ultralytics models except SAM 3 it can run at a
+larger size, for example `standard_pred_image_size=1920`, to find more small objects
+too. Compare that with `get_prediction` and a model loaded at the same `image_size`:
+without tiles it is faster and may be accurate enough.
 
 **Postprocessing threshold**: The `postprocess_match_threshold` controls how
 aggressively duplicates are merged. Lower values merge more; higher values keep
