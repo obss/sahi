@@ -13,6 +13,7 @@ import fire
 import numpy as np
 
 from sahi.logger import logger
+from sahi.scripts.coco_evaluation import load_mask_results
 
 if TYPE_CHECKING:
     import matplotlib.axes
@@ -355,7 +356,7 @@ def _analyse_results(
 
     try:
         cocoGt = COCO(temp_ann_file)
-        cocoDt = cocoGt.loadRes(res_file)
+        cocoRes = cocoGt.loadRes(res_file)
         imgIds = cocoGt.getImgIds()
         for res_type in res_types:
             res_out_dir = out_dir + "/" + res_type + "/"
@@ -364,6 +365,7 @@ def _analyse_results(
                 print(f"-------------create {res_out_dir}-----------------")
                 os.makedirs(res_directory)
             iou_type = res_type
+            cocoDt = load_mask_results(cocoGt, cocoRes) if iou_type == "segm" else cocoRes
             # pycocotools types params and eval loosely, so keep the evaluator untyped here
             cocoEval: Any = COCOeval(copy.deepcopy(cocoGt), copy.deepcopy(cocoDt), iou_type)
             cocoEval.params.imgIds = imgIds
