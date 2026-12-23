@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
@@ -8,11 +9,14 @@ pytest.importorskip("pycocotools")
 pytest.importorskip("matplotlib")
 
 from sahi.scripts import coco_error_analysis
+from tests.utils.coco import write_masks_with_boxes
 
 DATA = Path(__file__).parent / "data" / "coco_evaluate"
 
 
-def analyse_classwise(tmp_path: Path, dataset: Path, result: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+def analyse_classwise(
+    tmp_path: Path, dataset: Path, result: Path, monkeypatch: pytest.MonkeyPatch, **kwargs: Any
+) -> dict:
     # collect the precision arrays that get plotted for every class, drawing them is left to the CLI check
     plotted = {}
 
@@ -21,7 +25,7 @@ def analyse_classwise(tmp_path: Path, dataset: Path, result: Path, monkeypatch: 
         return []
 
     monkeypatch.setattr(coco_error_analysis, "_makeplot", spy)
-    coco_error_analysis.analyse(str(dataset), str(result), out_dir=str(tmp_path / "out"), no_extraplots=True)
+    coco_error_analysis.analyse(str(dataset), str(result), out_dir=str(tmp_path / "out"), no_extraplots=True, **kwargs)
     return plotted
 
 
@@ -46,3 +50,11 @@ def test_non_contiguous_category_ids(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert plotted.keys() == expected.keys()
     for class_name, ps in expected.items():
         np.testing.assert_array_equal(plotted[class_name], ps, err_msg=class_name)
+
+
+def test_segm_size_groups_use_mask_area(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    dataset, result = write_masks_with_boxes(tmp_path)
+    ps = analyse_classwise(tmp_path, dataset, result, monkeypatch, type="segm")["car"]
+    # precision at IoU 0.5 for small and medium, the false positive counts against the small objects
+    small, medium = ps[1, :, 1:3, 0].mean(axis=0)
+    assert (small, medium) == pytest.approx((0.5, 1.0))
