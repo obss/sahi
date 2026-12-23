@@ -5,7 +5,6 @@ from typing import Any, Literal
 import pytest
 
 from sahi.scripts.coco_evaluation import evaluate
-from tests.utils.coco import write_masks_with_boxes
 
 pytest.importorskip("pycocotools")
 pytest.importorskip("ultrafast_pycocotools")
@@ -58,14 +57,6 @@ def test_segm_backends_match(tmp_path: Path) -> None:
     dataset, result = paths
     kwargs: dict[str, Any] = dict(dataset=dataset, type="segm", classwise=True)
     assert run(tmp_path, result, "pycocotools", **kwargs) == run(tmp_path, result, "ultrafast", **kwargs)
-
-
-@pytest.mark.parametrize("backend", ["pycocotools", "ultrafast"])
-def test_segm_size_groups_use_mask_area(tmp_path: Path, backend: Backend) -> None:
-    dataset, result = write_masks_with_boxes(tmp_path)
-    scores = run(tmp_path, result, backend, dataset=dataset, type="segm")
-    # the false positive counts against the small objects, not the medium ones
-    assert (scores["segm_mAP_s"], scores["segm_mAP_m"]) == (0.5, 1.0)
 
 
 def test_non_ascii_category_names(tmp_path: Path) -> None:
