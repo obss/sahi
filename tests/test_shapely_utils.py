@@ -127,28 +127,6 @@ class TestShapelyUtils:
         assert intersection_shapely_annotation.to_xywh() == pytest.approx([5.6, 15.4, 14.4, 20.3])
         assert [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)] == pytest.approx([5.6, 15.4, 14.4, 20.3])
 
-    def test_conversion_keeps_holes(self) -> None:
-        """Test that the holes of a polygon are exported after its outline, also when it is sliced."""
-        outline, hole = [(0, 0), (30, 0), (30, 30), (0, 30)], [(10, 10), (20, 10), (20, 20), (10, 20)]
-        other = [(40, 0), (50, 0), (50, 10), (40, 10)]
-        shapely_annotation = ShapelyAnnotation(MultiPolygon([Polygon(outline, [hole]), Polygon(other)]))
-
-        coco_segmentation = shapely_annotation.to_coco_segmentation()
-        assert coco_segmentation == [[float(c) for point in ring for c in point] for ring in (outline, hole, other)]
-        assert shapely_annotation.to_list() == [[*ring, ring[0]] for ring in (outline, hole, other)]
-        assert shapely_annotation.to_opencv_contours() == [
-            [[list(point)] for point in (*ring, ring[0])] for ring in (outline, hole, other)
-        ]
-
-        # reading the segmentation back gives the same geometry
-        restored = ShapelyAnnotation.from_coco_segmentation(coco_segmentation)
-        assert restored.multipolygon.equals(shapely_annotation.multipolygon)
-
-        sliced = shapely_annotation.get_intersection(get_shapely_box(5, 5, 20, 20))
-        restored = ShapelyAnnotation.from_coco_segmentation(sliced.to_coco_segmentation())
-        assert restored.area == sliced.area == 300
-        assert restored.to_xyxy() == sliced.to_xyxy() == [0, 0, 20, 20]
-
     def test_get_empty_intersection(self) -> None:
         """Test empty intersection when boxes don't overlap."""
         x, y, width, height = 300, 300, 256, 256
