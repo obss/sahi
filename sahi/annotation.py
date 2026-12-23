@@ -422,8 +422,8 @@ class ObjectAnnotation:
             # bottom edge keeps its original minimum and comes out inverted
             xmin = min(xmin, full_shape[1])
             ymin = min(ymin, full_shape[0])
-            xmax = min(max(bbox[2], 0), full_shape[1])
-            ymax = min(max(bbox[3], 0), full_shape[0])
+            xmax = min(max(bbox[2], xmin), full_shape[1])
+            ymax = min(max(bbox[3], ymin), full_shape[0])
         else:
             xmax = max(bbox[2], xmin)
             ymax = max(bbox[3], ymin)
