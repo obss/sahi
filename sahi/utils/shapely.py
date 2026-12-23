@@ -125,8 +125,25 @@ class ShapelyAnnotation:
         """Get the total area of all polygons."""
         return int(self.__area)
 
+    def _get_ring_coords(self) -> list[tuple[list[float], list[float]]]:
+        """Return the x and y coords of every ring, relative to slice_bbox.
+
+        The exterior of each polygon is followed by its holes, which are rings of their own: with the even-odd rule
+        that sahi uses to fill polygons, a ring inside another one is a hole. A polygon without area gives empty coords.
+        """
+        minx, miny = self.slice_bbox[:2] if self.slice_bbox else (0, 0)
+        ring_coords: list[tuple[list[float], list[float]]] = []
+        for shapely_polygon in self.multipolygon.geoms:
+            if shapely_polygon.area == 0:
+                ring_coords.append(([], []))
+                continue
+            for ring in (shapely_polygon.exterior, *shapely_polygon.interiors):
+                x_coords, y_coords = ring.coords.xy
+                ring_coords.append(([x - minx for x in x_coords], [y - miny for y in y_coords]))
+        return ring_coords
+
     def to_list(self) -> list[list[tuple[float, float]]]:
-        """Convert to nested list of coordinate tuples.
+        """Convert to nested list of coordinate tuples. Holes are separate lists after the outline they belong to.
 
         Returns:
             List format: [
@@ -135,28 +152,10 @@ class ShapelyAnnotation:
                 ...
             ].
         """
-        list_of_list_of_points: list = []
-        for shapely_polygon in self.multipolygon.geoms:
-            # create list_of_points for selected shapely_polygon
-            if shapely_polygon.area != 0:
-                x_coords = shapely_polygon.exterior.coords.xy[0]
-                y_coords = shapely_polygon.exterior.coords.xy[1]
-                # fix coord by slice_bbox
-                if self.slice_bbox:
-                    minx = self.slice_bbox[0]
-                    miny = self.slice_bbox[1]
-                    x_coords = [x_coord - minx for x_coord in x_coords]
-                    y_coords = [y_coord - miny for y_coord in y_coords]
-                list_of_points = list(zip(x_coords, y_coords))
-            else:
-                list_of_points = []
-            # append list_of_points to list_of_list_of_points
-            list_of_list_of_points.append(list_of_points)
-        # return result
-        return list_of_list_of_points
+        return [list(zip(x_coords, y_coords)) for x_coords, y_coords in self._get_ring_coords()]
 
     def to_coco_segmentation(self) -> list[list[float]]:
-        """Convert to COCO segmentation format.
+        """Convert to COCO segmentation format. Holes are separate polygons after the outline they belong to.
 
         Returns:
             List format: [
@@ -165,53 +164,20 @@ class ShapelyAnnotation:
                 ...
             ].
         """
-        coco_segmentation: list = []
-        for shapely_polygon in self.multipolygon.geoms:
-            # create list_of_points for selected shapely_polygon
-            if shapely_polygon.area != 0:
-                x_coords = shapely_polygon.exterior.coords.xy[0]
-                y_coords = shapely_polygon.exterior.coords.xy[1]
-                # fix coord by slice_bbox
-                if self.slice_bbox:
-                    minx = self.slice_bbox[0]
-                    miny = self.slice_bbox[1]
-                    x_coords = [x_coord - minx for x_coord in x_coords]
-                    y_coords = [y_coord - miny for y_coord in y_coords]
-                # convert intersection to coco style segmentation annotation
-                coco_polygon: list[float | None] = [None] * (len(x_coords) * 2)
-                coco_polygon[0::2] = [float(coord) for coord in x_coords]
-                coco_polygon[1::2] = [float(coord) for coord in y_coords]
-            else:
-                coco_polygon = []
+        coco_segmentation: list[list[float]] = []
+        for x_coords, y_coords in self._get_ring_coords():
+            coco_polygon = [float(coord) for point in zip(x_coords, y_coords) for coord in point]
             # remove if first and last points are duplicate
             if coco_polygon[:2] == coco_polygon[-2:]:
                 del coco_polygon[-2:]
-            # append coco_polygon to coco_segmentation
-            coco_polygon = [point for point in coco_polygon] if coco_polygon else coco_polygon
             coco_segmentation.append(coco_polygon)
         return coco_segmentation
 
     def to_opencv_contours(self) -> list[list[list[list[int]]]]:
-        """Convert to OpenCV contours format."""
-        opencv_contours: list = []
-        for shapely_polygon in self.multipolygon.geoms:
-            # create opencv_contour for selected shapely_polygon
-            if shapely_polygon.area != 0:
-                x_coords = shapely_polygon.exterior.coords.xy[0]
-                y_coords = shapely_polygon.exterior.coords.xy[1]
-                # fix coord by slice_bbox
-                if self.slice_bbox:
-                    minx = self.slice_bbox[0]
-                    miny = self.slice_bbox[1]
-                    x_coords = [x_coord - minx for x_coord in x_coords]
-                    y_coords = [y_coord - miny for y_coord in y_coords]
-                opencv_contour = [[[int(x_coords[ind]), int(y_coords[ind])]] for ind in range(len(x_coords))]
-            else:
-                opencv_contour = []
-            # append opencv_contour to opencv_contours
-            opencv_contours.append(opencv_contour)
-        # return result
-        return opencv_contours
+        """Convert to OpenCV contours format. Holes are separate contours after the outline they belong to."""
+        return [
+            [[[int(x), int(y)]] for x, y in zip(x_coords, y_coords)] for x_coords, y_coords in self._get_ring_coords()
+        ]
 
     def to_xywh(self) -> list[float]:
         """[xmin, ymin, width, height]."""
