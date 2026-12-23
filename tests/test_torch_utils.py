@@ -55,6 +55,16 @@ class TestTorchUtils:
         img = torch_to_numpy(img_t)
         assert img.shape == (10, 10, 3)
 
+    @pytest.mark.parametrize("dtype", [torch.uint8, torch.float32])
+    def test_torch_to_numpy_rescales_without_changing_the_input(self, dtype: torch.dtype) -> None:
+        """A [0, 255] image is rescaled to [0, 1], for uint8 too, and the input tensor keeps its values."""
+        img_t = torch.tensor([[[0, 51], [102, 255]]] * 3, dtype=dtype)
+        original = img_t.clone()
+        img = torch_to_numpy(img_t)
+        assert img.shape == (2, 2, 3)
+        np.testing.assert_allclose(img[..., 0], [[0.0, 0.2], [0.4, 1.0]], rtol=1e-6)
+        assert torch.equal(img_t, original)
+
 
 @pytest.mark.usefixtures("keep_cuda_visible_devices")
 class TestSelectDevice:
