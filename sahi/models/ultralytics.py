@@ -30,7 +30,6 @@ class UltralyticsDetectionModel(DetectionModel):
     """
 
     requires_contiguous_input: bool = False
-    image_size_per_call: bool = True
 
     def __init__(
         self,
@@ -170,6 +169,14 @@ class UltralyticsDetectionModel(DetectionModel):
                 List of numpy arrays (H, W, C) in RGB order.
         """
         self._predict([rgb_to_bgr(img) for img in images], [img.shape for img in images])
+
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """The size is passed with every prediction, but exports without ``dynamic=True`` ignore it."""
+        # The format is known after the first prediction
+        network = getattr(getattr(self.model, "predictor", None), "model", None)
+        if getattr(network, "format", "pt") != "pt" and not getattr(network, "dynamic", False):
+            raise ValueError(f"{self.model_path} has a fixed input size, export it with dynamic=True to change it")
+        return [(self, {"image_size": image_size})]
 
     def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
         """Use tensor input only for PyTorch or TensorRT YOLO tiles that need no letterbox or channel conversion."""

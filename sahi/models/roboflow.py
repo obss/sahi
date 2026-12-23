@@ -81,6 +81,7 @@ class RoboflowDetectionModel(DetectionModel):
         self._model = model
         self._device = device
         self._api_key = api_key
+        self._predict_shape: tuple[int, int] | None = None
 
         if self._use_universe:
             existing_packages = getattr(self, "required_packages", None) or []
@@ -187,7 +188,14 @@ class RoboflowDetectionModel(DetectionModel):
         if self._use_universe:
             self._original_predictions = self.model.infer(image, confidence=self.confidence_threshold)
         else:
-            self._original_predictions = [self.model.predict(image, threshold=self.confidence_threshold)]
+            size = {"shape": self._predict_shape} if self._predict_shape else {}
+            self._original_predictions = [self.model.predict(image, threshold=self.confidence_threshold, **size)]
+
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """Local RF-DETR models take a size with every prediction, Roboflow Universe models have a fixed one."""
+        if self._use_universe:
+            raise ValueError("Roboflow Universe models have a fixed input size")
+        return [(self, {"_predict_shape": (image_size, image_size)})]
 
     @property
     def has_mask(self) -> bool:

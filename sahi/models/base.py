@@ -4,7 +4,8 @@ Provides a unified interface for loading, inference, and prediction conversion
 across different detection frameworks.
 """
 
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -31,8 +32,6 @@ class DetectionModel:
 
     required_packages: list[str] | None = None
     requires_contiguous_input: bool = True
-    # True when changing ``image_size`` after loading changes the next prediction
-    image_size_per_call: bool = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Give a new inference implementation contiguous images unless it explicitly opts out."""
@@ -113,6 +112,25 @@ class DetectionModel:
         pkgs = packages if packages is not None else getattr(self, "required_packages", [])
         if pkgs:
             check_requirements(pkgs)
+
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """List the objects and attribute values that make the loaded model predict at another input size."""
+        raise ValueError(f"{type(self).__name__} cannot change its input size after loading")
+
+    @contextmanager
+    def use_image_size(self, image_size: int | None) -> Generator[None, None, None]:
+        """Predict at another input size inside this block. None keeps the size of the model."""
+        attributes = [] if image_size is None else self._image_size_attributes(image_size)
+        previous = [(target, {name: getattr(target, name) for name in values}) for target, values in attributes]
+        try:
+            for target, values in attributes:
+                for name, value in values.items():
+                    setattr(target, name, value)
+            yield
+        finally:
+            for target, values in previous:
+                for name, value in values.items():
+                    setattr(target, name, value)
 
     def load_model(self) -> None:
         """Load the detection model from disk and assign it to ``self.model``.

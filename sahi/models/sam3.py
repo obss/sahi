@@ -15,8 +15,6 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
     Slices are predicted one at a time, the Ultralytics predictor takes a single image.
     """
 
-    image_size_per_call = False
-
     def load_model(self) -> None:
         """Create the SAM 3 predictor. The weights are read on the first prediction."""
         from ultralytics.models.sam import SAM3SemanticPredictor
@@ -56,6 +54,10 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
     def is_obb(self) -> bool:
         """SAM 3 has no oriented boxes."""
         return False
+
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """SAM 3 reads the size from its predictor."""
+        return [(self.model.args, {"imgsz": image_size})]
 
     def perform_batch_inference(self, images: list[np.ndarray]) -> None:
         """Predict the images one by one with the category names as text prompts.

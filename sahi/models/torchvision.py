@@ -125,6 +125,14 @@ class TorchVisionDetectionModel(DetectionModel):
             return
         self._predict_tensor_batch(torch.from_numpy(np.stack(images)).to(self.device))
 
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """Every prediction copies ``image_size`` to the transform, so that needs its own values back too."""
+        transform = self.model.transform
+        return [
+            (self, {"image_size": image_size}),
+            (transform, {"min_size": transform.min_size, "max_size": transform.max_size}),
+        ]
+
     def _predict_tensor_batch(self, batch: "torch.Tensor") -> None:
         """Normalize the tile intensities independently and run one forward pass."""
         import torch

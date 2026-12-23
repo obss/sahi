@@ -73,6 +73,10 @@ class Yolov5DetectionModel(DetectionModel):
 
         self._original_predictions = prediction_result
 
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """The size is passed with every prediction."""
+        return [(self, {"image_size": image_size})]
+
     @property
     def num_categories(self) -> int:
         """Returns number of categories."""

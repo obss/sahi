@@ -59,7 +59,7 @@ tiles are small, objects that were tiny in the full image now occupy a meaningfu
 portion of the input and can be detected reliably.
 
 Optionally, SAHI also runs the detector on the **full image**, resized to the
-model's `image_size` (`perform_standard_pred=True`, the default). This catches
+model's input size, `image_size` (`perform_standard_pred=True`, the default). This catches
 large objects that might get split across multiple tiles.
 
 ### 3. Merge predictions back to the full image
@@ -110,12 +110,13 @@ inference.
 
 **Standard prediction**: Keep `perform_standard_pred=True` unless you are certain
 all objects of interest are small. The full-image pass catches large objects that
-would be split across tiles. With Ultralytics models except SAM 3 it can run at a
-larger size, for example `standard_pred_image_size=1920`, to find more small objects
-too. That takes longer, needs much more memory above about 4000 pixels, and can miss
-objects that fill a large part of a high-resolution image. Compare it with
-`get_prediction` and a model loaded at the same `image_size`: without tiles it is
-faster and may be accurate enough.
+would be split across tiles. It can run at a larger size than the tiles, for example
+`standard_pred_image_size=1920`. With YOLO models this found more small objects, but
+it takes longer, needs much more memory above about 4000 pixels, and can miss objects
+that fill a large part of a high-resolution image. Compare it with `get_prediction`
+and a model loaded at the same `image_size`: without tiles it is faster and may be
+accurate enough. The option works with every model type. Only models with a fixed
+input size raise an error: exports without `dynamic=True` and Roboflow Universe models.
 
 **Postprocessing threshold**: The `postprocess_match_threshold` controls how
 aggressively duplicates are merged. Lower values merge more; higher values keep

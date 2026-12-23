@@ -87,6 +87,12 @@ class Detectron2DetectionModel(DetectionModel):
         else:
             self.category_names = list(self.category_mapping.values())
 
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """The size belongs to the resize step of the predictor."""
+        from detectron2.data.transforms import ResizeShortestEdge
+
+        return [(self.model, {"aug": ResizeShortestEdge([image_size, image_size], image_size)})]
+
     def perform_inference(self, image: np.ndarray) -> None:
         """Prediction is performed using self.model and the prediction result is set to self._original_predictions.
 

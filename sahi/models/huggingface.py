@@ -105,15 +105,21 @@ class HuggingfaceDetectionModel(DetectionModel):
         # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
         processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
         if self.image_size is not None:
-            # zero-shot processors wrap the image processor
-            image_processor = getattr(processor, "image_processor", processor)
-            image_processor.do_resize = True
-            if image_processor.size.get("height"):
-                image_processor.size = {"height": self.image_size, "width": self.image_size}
-            else:
-                # transformers 5 rejects None as longest edge, so set a limit that is never reached
-                image_processor.size = {"shortest_edge": self.image_size, "longest_edge": sys.maxsize}
+            self._processor = processor
+            for image_processor, values in self._image_size_attributes(self.image_size):
+                for name, value in values.items():
+                    setattr(image_processor, name, value)
         self.set_model(model, processor)
+
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """The size belongs to the image processor, which zero-shot processors wrap."""
+        image_processor = getattr(self.processor, "image_processor", self.processor)
+        if image_processor.size.get("height"):
+            size = {"height": image_size, "width": image_size}
+        else:
+            # transformers 5 rejects None as longest edge, so set a limit that is never reached
+            size = {"shortest_edge": image_size, "longest_edge": sys.maxsize}
+        return [(image_processor, {"size": size, "do_resize": True})]
 
     def set_model(self, model: Any, processor: Any | None = None, **kwargs: Any) -> None:
         """Set the detection model and processor."""

@@ -104,6 +104,10 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
         self._processor = processor
         self.category_mapping = self.model.config.id2label
 
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """The size belongs to the processor, and is square as in ``load_model``."""
+        return [(self.processor, {"size": {"height": image_size, "width": image_size}, "do_resize": True})]
+
     def perform_inference(self, image: list[np.ndarray] | np.ndarray) -> None:
         import torch
 

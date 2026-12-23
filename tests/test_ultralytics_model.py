@@ -361,13 +361,3 @@ def test_standard_pred_image_size(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(sizes) > 2 and all(size == [320, 320] for size in sizes[:-1])
     assert model.image_size == 320
     assert (model._tensor_slice_predictor((320, 320, 3)) is not None) == had_tensor_path
-
-
-def test_standard_pred_image_size_needs_a_size_per_call() -> None:
-    """SAM 3 reads its size only while loading, so another size is an error instead of being ignored."""
-    from sahi.models.sam3 import SAM3DetectionModel
-    from sahi.predict import get_sliced_prediction
-
-    model = SAM3DetectionModel(device="cpu", load_at_init=False)
-    with pytest.raises(ValueError, match="does not support"):
-        get_sliced_prediction("tests/data/small-vehicles1.jpeg", model, standard_pred_image_size=1920)

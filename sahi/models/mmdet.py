@@ -150,6 +150,11 @@ class MmdetDetectionModel(DetectionModel):
             category_mapping = {str(ind): category_name for ind, category_name in enumerate(self.category_names)}
             self.category_mapping = category_mapping
 
+    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
+        """The size belongs to the resize step of the pipeline."""
+        resize = next(step for step in self.model.pipeline.transforms if type(step).__name__ == "Resize")
+        return [(resize, {"scale": (image_size, image_size)})]
+
     def perform_inference(self, image: np.ndarray) -> None:
         """Prediction is performed using self.model and the prediction result is set to self._original_predictions.
 

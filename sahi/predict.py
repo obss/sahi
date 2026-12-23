@@ -284,8 +284,8 @@ def get_sliced_prediction(
             The model's original threshold is restored after the call.
         standard_pred_image_size: int, optional
             Input size of the standard prediction, which runs only if the image has more than one slice.
-            Default: the model's ``image_size``. For Ultralytics models except SAM 3. Models exported
-            without ``dynamic=True`` keep their own size.
+            It means the same as ``image_size`` of the model, which is the default. Raises a ValueError for
+            models with a fixed size: exports without ``dynamic=True`` and Roboflow Universe models.
 
     Example:
         >>> from sahi import AutoDetectionModel
@@ -317,10 +317,10 @@ def get_sliced_prediction(
             f"but given as {postprocess_type}"
         )
 
-    if standard_pred_image_size is not None and not detection_model.image_size_per_call:
-        raise ValueError(f"{type(detection_model).__name__} does not support standard_pred_image_size")
+    # models that cannot change size fail here and not after all slices
+    with detection_model.use_image_size(standard_pred_image_size):
+        pass
 
-    original_image_size = detection_model.image_size
     original_confidence_threshold = detection_model.confidence_threshold
     if confidence_threshold is not None:
         detection_model.confidence_threshold = confidence_threshold
@@ -413,19 +413,18 @@ def get_sliced_prediction(
                 progress_callback(slices_processed, num_slices)
 
         if num_slices > 1 and perform_standard_pred:
-            if standard_pred_image_size is not None:
-                detection_model.image_size = standard_pred_image_size
-            prediction_result = get_prediction(
-                # the slicing pass already decoded this, and every slice is a view
-                # into it, so reusing it costs nothing and saves a second decode
-                image=slice_image_result.original_image if slice_image_result.original_image is not None else image,
-                detection_model=detection_model,
-                shift_amount=[0, 0],
-                full_shape=[slice_image_result.original_image_height, slice_image_result.original_image_width],
-                postprocess=None,
-                exclude_classes_by_name=exclude_classes_by_name,
-                exclude_classes_by_id=exclude_classes_by_id,
-            )
+            with detection_model.use_image_size(standard_pred_image_size):
+                prediction_result = get_prediction(
+                    # the slicing pass already decoded this, and every slice is a view
+                    # into it, so reusing it costs nothing and saves a second decode
+                    image=slice_image_result.original_image if slice_image_result.original_image is not None else image,
+                    detection_model=detection_model,
+                    shift_amount=[0, 0],
+                    full_shape=[slice_image_result.original_image_height, slice_image_result.original_image_width],
+                    postprocess=None,
+                    exclude_classes_by_name=exclude_classes_by_name,
+                    exclude_classes_by_id=exclude_classes_by_id,
+                )
             object_prediction_list.extend(prediction_result.object_prediction_list)
 
         if len(object_prediction_list) > 1:
@@ -443,7 +442,6 @@ def get_sliced_prediction(
             print("Postprocessing performed in", durations_in_seconds["postprocess"], "seconds.")
     finally:
         detection_model.confidence_threshold = original_confidence_threshold
-        detection_model.image_size = original_image_size
 
     return PredictionResult(
         image=image, object_prediction_list=object_prediction_list, durations_in_seconds=durations_in_seconds
