@@ -513,7 +513,7 @@ result = get_sliced_prediction(
 
 Kullanılabilir RF-DETR modelleri: `RFDETRBase`, `RFDETRNano`, `RFDETRSmall`, `RFDETRMedium`, `RFDETRLarge`, `RFDETRSegNano`, `RFDETRSegSmall`, `RFDETRSegMedium`, `RFDETRSegLarge`, `RFDETRSegXLarge`, `RFDETRSeg2XLarge`.
 
-`category_mapping` değeri `num_classes` parametresini belirler, bu nedenle özel bir model buna ihtiyaç duyar aksi takdirde başlık checkpoint ile eşleşmez. `image_size` yalnızca `model_path` ayarlandığında uygulanır.
+`category_mapping` değeri `num_classes` parametresini belirler, bu nedenle özel bir model buna ihtiyaç duyar aksi takdirde başlık checkpoint ile eşleşmez. `category_mapping` verilmezse model rfdetr'ın varsayılan sınıflarını kullanır, bu yüzden önceden eğitilmiş COCO modelleri eşleme gerektirmez. rfdetr 1.7 ve sonrasında tahminler rfdetr'ın sınıf adlarını da alır. `image_size` yalnızca `model_path` ayarlandığında uygulanır.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_roboflow.ipynb)
 
