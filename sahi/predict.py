@@ -494,7 +494,7 @@ def agg_prediction(result: PredictionResult, thresh: float) -> list:
         return bbox_sort(a, b, thresh)
 
     cnts = sorted(coord_list, key=cmp_to_key(_cmp))
-    for pred in range(len(res) - 1):
+    for pred in range(len(res)):
         res[pred]["image_id"] = cnts.index(tuple(res[pred]["bbox"]))
 
     return res
