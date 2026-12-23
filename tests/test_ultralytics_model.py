@@ -338,55 +338,29 @@ def test_device_tiles_match_host_tiles(batch_size: int) -> None:
         np.testing.assert_array_equal(tensor.cpu().numpy(), tile.image)
 
 
-@pytest.mark.parametrize(
-    ("options", "out_of_memory", "expected"),
-    [
-        ({}, False, [320, 1088]),
-        ({}, True, [320]),
-        ({"standard_pred_image_size": 640}, False, [640]),
-    ],
-)
-def test_standard_pred_sizes(
-    options: dict, out_of_memory: bool, expected: list[int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The full image runs at the model's size and the native one, or once at the given size."""
+def test_standard_pred_image_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only the full image runs at the given size, and the next slices still qualify for the tensor path."""
     from sahi.models.ultralytics import UltralyticsDetectionModel
     from sahi.predict import get_prediction, get_sliced_prediction
 
     download_yolo26n_model()
-    image = "tests/data/small-vehicles1.jpeg"  # 1068 x 580
     model = UltralyticsDetectionModel(model_path=UltralyticsConstants.YOLO26N_MODEL_PATH, device="cpu", image_size=320)
-    get_prediction(image, model)
+    get_prediction("tests/data/small-vehicles1.jpeg", model)
     had_tensor_path = model._tensor_slice_predictor((320, 320, 3)) is not None
-    sizes: list[int] = []
+    sizes: list[list[int]] = []
     predict = model._predict
 
     def record(*args: Any, **kwargs: Any) -> None:
-        if out_of_memory and model.image_size == 1088:
-            raise RuntimeError("CUDA out of memory")
         predict(*args, **kwargs)
-        sizes.append(max(model.model.predictor.imgsz))
+        sizes.append(model.model.predictor.imgsz)
 
     monkeypatch.setattr(model, "_predict", record)
-    result = get_sliced_prediction(image, model, 320, 320, **options)
+    get_sliced_prediction("tests/data/small-vehicles1.jpeg", model, 320, 320, standard_pred_image_size=640)
 
-    assert sizes[-len(expected) :] == expected
-    assert len(sizes) > len(expected) and set(sizes[: -len(expected)]) == {320}
-    assert result.object_prediction_list
+    assert sizes[-1] == [640, 640]
+    assert len(sizes) > 2 and all(size == [320, 320] for size in sizes[:-1])
     assert model.image_size == 320
     assert (model._tensor_slice_predictor((320, 320, 3)) is not None) == had_tensor_path
-
-
-def test_exports_have_no_native_size() -> None:
-    """Exports have a fixed or a largest size, so the full image runs only at the model's size."""
-    from types import SimpleNamespace
-
-    from sahi.models.ultralytics import UltralyticsDetectionModel
-
-    model = UltralyticsDetectionModel(device="cpu", load_at_init=False)
-    assert model.native_image_size(765, 1360) == 1376
-    model.model = SimpleNamespace(predictor=SimpleNamespace(model=SimpleNamespace(format="engine", dynamic=True)))
-    assert model.native_image_size(765, 1360) is None
 
 
 def test_standard_pred_image_size_needs_a_size_per_call() -> None:
@@ -395,6 +369,5 @@ def test_standard_pred_image_size_needs_a_size_per_call() -> None:
     from sahi.predict import get_sliced_prediction
 
     model = SAM3DetectionModel(device="cpu", load_at_init=False)
-    assert model.native_image_size(1080, 1920) is None
     with pytest.raises(ValueError, match="does not support"):
         get_sliced_prediction("tests/data/small-vehicles1.jpeg", model, standard_pred_image_size=1920)

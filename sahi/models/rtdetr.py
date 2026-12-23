@@ -12,9 +12,6 @@ class RTDetrDetectionModel(UltralyticsDetectionModel):
     Wraps Ultralytics RT-DETR for real-time detection inference.
     """
 
-    # Accepts other sizes, but was less accurate at the native resolution of images than at its training size
-    image_size_per_call = False
-
     def load_model(self) -> None:
         """Detection model is initialized and set to self.model."""
         from ultralytics import RTDETR

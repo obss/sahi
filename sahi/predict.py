@@ -283,10 +283,9 @@ def get_sliced_prediction(
             Override the model's confidence threshold for this call only.
             The model's original threshold is restored after the call.
         standard_pred_image_size: int, optional
-            Run the standard prediction once, at this input size, for Ultralytics models except SAM 3 and
-            RT-DETR. By default these models run it twice if they are PyTorch weights, at ``image_size`` and
-            at the native resolution of the image. All others run it once at ``image_size``. Models exported
-            without ``dynamic=True`` keep their own size. It runs only if the image has more than one slice.
+            Input size of the standard prediction, which runs only if the image has more than one slice.
+            Default: the model's ``image_size``. For Ultralytics models except SAM 3. Models exported
+            without ``dynamic=True`` keep their own size.
 
     Example:
         >>> from sahi import AutoDetectionModel
@@ -414,40 +413,20 @@ def get_sliced_prediction(
                 progress_callback(slices_processed, num_slices)
 
         if num_slices > 1 and perform_standard_pred:
-            full_image_sizes = [standard_pred_image_size or original_image_size]
-            if standard_pred_image_size is None:
-                native_size = detection_model.native_image_size(
-                    slice_image_result.original_image_height, slice_image_result.original_image_width
-                )
-                # The model's own size finds objects that are too large at the native resolution, so keep both
-                if native_size is not None and native_size > (original_image_size or 0):
-                    full_image_sizes.append(native_size)
-            for full_image_size in full_image_sizes:
-                detection_model.image_size = full_image_size
-                try:
-                    prediction_result = get_prediction(
-                        # the slicing pass already decoded this, and every slice is a view
-                        # into it, so reusing it costs nothing and saves a second decode
-                        image=slice_image_result.original_image
-                        if slice_image_result.original_image is not None
-                        else image,
-                        detection_model=detection_model,
-                        shift_amount=[0, 0],
-                        full_shape=[slice_image_result.original_image_height, slice_image_result.original_image_width],
-                        postprocess=None,
-                        exclude_classes_by_name=exclude_classes_by_name,
-                        exclude_classes_by_id=exclude_classes_by_id,
-                    )
-                except RuntimeError as error:
-                    # The first size runs without a safety net, as before
-                    if full_image_size == full_image_sizes[0] or "memory" not in str(error).lower():
-                        raise
-                    logger.warning(
-                        f"Skipped the full image at its native resolution: {full_image_size} pixels need too much "
-                        "memory. Set standard_pred_image_size to use one smaller size instead."
-                    )
-                    continue
-                object_prediction_list.extend(prediction_result.object_prediction_list)
+            if standard_pred_image_size is not None:
+                detection_model.image_size = standard_pred_image_size
+            prediction_result = get_prediction(
+                # the slicing pass already decoded this, and every slice is a view
+                # into it, so reusing it costs nothing and saves a second decode
+                image=slice_image_result.original_image if slice_image_result.original_image is not None else image,
+                detection_model=detection_model,
+                shift_amount=[0, 0],
+                full_shape=[slice_image_result.original_image_height, slice_image_result.original_image_width],
+                postprocess=None,
+                exclude_classes_by_name=exclude_classes_by_name,
+                exclude_classes_by_id=exclude_classes_by_id,
+            )
+            object_prediction_list.extend(prediction_result.object_prediction_list)
 
         if len(object_prediction_list) > 1:
             postprocess_time_start = time.time()
@@ -575,7 +554,6 @@ def predict(
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
     batch_size: int = 1,
-    standard_pred_image_size: int | None = None,
     **kwargs: Any,
 ) -> dict | None:
     """Performs prediction for all present images in given folder.
@@ -683,9 +661,6 @@ def predict(
             Whether to show a progress bar. Default is False.
         batch_size: int
             Batch size for processing images. Default is 1.
-        standard_pred_image_size: int
-            Run the standard prediction once, at this input size. By default it runs twice, at image_size
-            and at the native resolution of the image. See get_sliced_prediction for the supported models.
         **kwargs: Additional keyword arguments passed to the prediction pipeline.
     """
     # assert prediction type
@@ -796,7 +771,6 @@ def predict(
                 exclude_classes_by_id=exclude_classes_by_id,
                 progress_bar=progress_bar,
                 batch_size=batch_size,
-                standard_pred_image_size=standard_pred_image_size,
                 force_postprocess_type=force_postprocess_type,
             )
             object_prediction_list = prediction_result.object_prediction_list
