@@ -79,7 +79,9 @@ def select_device(device: "str | torch.device | None" = None) -> "str | torch.de
     Returns:
         A ``torch.device``, or the string ``"cpu"`` when torch is not installed.
     """
-    name = "" if device is None else str(device).strip().lower().replace("none", "")
+    name = "" if device is None else str(device).strip().lower()
+    if name == "none":
+        name = ""
     if not is_available("torch"):
         if name not in ("", "cpu"):
             raise ImportError(f"torch is required to use device='{device}'. Install it with: pip install torch")
