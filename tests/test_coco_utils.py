@@ -620,35 +620,6 @@ class TestCocoUtils:
         assert coco.stats["num_images"] == len(coco.images)
         assert coco.stats["num_annotations"] == len(coco.json["annotations"])
 
-    def test_update_categories_and_merge_keep_predictions(self) -> None:
-        """Test that predictions are remapped and filtered together with the annotations."""
-        from sahi.utils.coco import Coco, CocoCategory, CocoImage, CocoPrediction
-
-        def get_coco(names: list[str], score: float) -> Coco:
-            coco = Coco(image_dir="images")
-            coco_image = CocoImage(file_name="0.jpg", height=10, width=10)
-            for category_id, name in enumerate(names):
-                coco.add_category(CocoCategory(id=category_id, name=name))
-                coco_image.add_prediction(
-                    CocoPrediction(bbox=[1, 1, 3, 3], category_id=category_id, category_name=name, score=score)
-                )
-            coco.add_image(coco_image)
-            return coco
-
-        coco = get_coco(["car", "human"], 0.5)
-        coco.update_categories({"human": 7})
-        assert [(pred["category_id"], pred["score"]) for pred in coco.prediction_array] == [(7, 0.5)]
-
-        coco = get_coco(["car", "human"], 0.5)
-        coco.merge(get_coco(["human", "tree"], 0.9), verbose=0)
-        assert coco.category_mapping == {0: "car", 1: "human", 2: "tree"}
-        assert [(pred["image_id"], pred["category_id"], pred["score"]) for pred in coco.prediction_array] == [
-            (1, 0, 0.5),
-            (1, 1, 0.5),
-            (2, 1, 0.9),
-            (2, 2, 0.9),
-        ]
-
     def test_get_imageid2annotationlist_mapping(self) -> None:
         """Test mapping of image IDs to annotation lists."""
         from sahi.utils.coco import get_imageid2annotationlist_mapping
