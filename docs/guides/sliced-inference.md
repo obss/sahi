@@ -110,13 +110,10 @@ inference.
 
 **Standard prediction**: Keep `perform_standard_pred=True` unless you are certain
 all objects of interest are small. The full-image pass catches large objects that
-would be split across tiles. It can run at a larger size than the tiles, for example
-`standard_pred_image_size=1920`. With YOLO models this found more small objects, but
-it takes longer, needs much more memory above about 4000 pixels, and can miss objects
-that fill a large part of a high-resolution image. Compare it with `get_prediction`
-and a model loaded at the same `image_size`: without tiles it is faster and may be
-accurate enough. The option works with every model type. Only models with a fixed
-input size raise an error: exports without `dynamic=True` and Roboflow Universe models.
+would be split across tiles. Set `standard_pred_image_size`, for example to 1920, to
+run it at a larger size than the tiles. This can find more small objects, but it is
+slower and needs more memory on very large images. Models with a fixed input size
+raise an error: exports without `dynamic=True` and Roboflow Universe models.
 
 **Postprocessing threshold**: The `postprocess_match_threshold` controls how
 aggressively duplicates are merged. Lower values merge more; higher values keep

@@ -176,7 +176,7 @@ class UltralyticsDetectionModel(DetectionModel):
         network = getattr(getattr(self.model, "predictor", None), "model", None)
         if getattr(network, "format", "pt") != "pt" and not getattr(network, "dynamic", False):
             raise ValueError(f"{self.model_path} has a fixed input size, export it with dynamic=True to change it")
-        return [(self, {"image_size": image_size})]
+        return super()._image_size_attributes(image_size)
 
     def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
         """Use tensor input only for PyTorch or TensorRT YOLO tiles that need no letterbox or channel conversion."""

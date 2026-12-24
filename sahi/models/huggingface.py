@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from sahi.models.base import DetectionModel
+from sahi.models.base import DetectionModel, set_attributes
 from sahi.prediction import ObjectPrediction
 from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.import_utils import ensure_package_minimum_version
@@ -104,12 +104,9 @@ class HuggingfaceDetectionModel(DetectionModel):
         model = model_class.from_pretrained(self.model_path, token=hf_token)
         # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
         processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
-        if self.image_size is not None:
-            self._processor = processor
-            for image_processor, values in self._image_size_attributes(self.image_size):
-                for name, value in values.items():
-                    setattr(image_processor, name, value)
         self.set_model(model, processor)
+        if self.image_size is not None:
+            set_attributes(self._image_size_attributes(self.image_size))
 
     def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
         """The size belongs to the image processor, which zero-shot processors wrap."""

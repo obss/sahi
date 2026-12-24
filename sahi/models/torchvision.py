@@ -129,7 +129,7 @@ class TorchVisionDetectionModel(DetectionModel):
         """Every prediction copies ``image_size`` to the transform, so that needs its own values back too."""
         transform = self.model.transform
         return [
-            (self, {"image_size": image_size}),
+            *super()._image_size_attributes(image_size),
             (transform, {"min_size": transform.min_size, "max_size": transform.max_size}),
         ]
 
