@@ -86,8 +86,6 @@ class DetectionModel:
         self.category_mapping = category_mapping
         self.category_remapping = category_remapping
         self.image_size = image_size
-        # used by get_sliced_prediction for arguments that are not given
-        self.preset_settings: dict[str, Any] = {}
         self._original_predictions: Any = None
         self._object_prediction_list_per_image: list[list[ObjectPrediction]] | None = None
         self._batch_images: list[np.ndarray] | None = None

@@ -1,5 +1,7 @@
 """High-level prediction API for object detection."""
 
+import functools
+import inspect
 import os
 import time
 from collections.abc import Callable, Collection, Generator, Iterable
@@ -12,7 +14,7 @@ from PIL import Image
 from tqdm import tqdm
 
 from sahi.annotation import ObjectAnnotation
-from sahi.auto_model import AutoDetectionModel
+from sahi.auto_model import MODEL_TYPE_TO_MODEL_CLASS_NAME, AutoDetectionModel
 from sahi.logger import logger
 from sahi.models.base import DetectionModel, predict_slice_batches
 from sahi.postprocess.backends import postprocess_device
@@ -24,7 +26,7 @@ from sahi.postprocess.combine import (
     PostprocessPredictions,
 )
 from sahi.prediction import ObjectPrediction, PredictionResult
-from sahi.presets import first_given
+from sahi.presets import load_preset
 from sahi.slicing import slice_image
 from sahi.utils.coco import Coco, CocoImage
 from sahi.utils.cv import (
@@ -36,7 +38,7 @@ from sahi.utils.cv import (
     read_image_as_pil,
     visualize_object_predictions,
 )
-from sahi.utils.file import Path, increment_path, list_files, save_json, save_pickle
+from sahi.utils.file import Path, import_model_class, increment_path, list_files, save_json, save_pickle
 from sahi.utils.import_utils import check_requirements
 
 POSTPROCESS_NAME_TO_CLASS: dict[str, Callable[..., PostprocessPredictions]] = {
@@ -196,7 +198,7 @@ def get_sliced_prediction(
     slice_width: int | None = None,
     overlap_height_ratio: float = 0.2,
     overlap_width_ratio: float = 0.2,
-    perform_standard_pred: bool | None = None,
+    perform_standard_pred: bool = True,
     postprocess_type: str = "GREEDYNMM",
     postprocess_match_metric: str = "IOS",
     postprocess_match_threshold: float = 0.5,
@@ -210,7 +212,7 @@ def get_sliced_prediction(
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
     progress_callback: Callable | None = None,
-    batch_size: int | None = None,
+    batch_size: int = 1,
     force_postprocess_type: bool = False,
     confidence_threshold: float | None = None,
     standard_pred_image_size: int | None = None,
@@ -221,7 +223,6 @@ def get_sliced_prediction(
         image: str or np.ndarray
             Location of image or numpy image matrix to slice
         detection_model: model.DetectionModel
-            If it was loaded with a preset, the preset fills in the arguments that are not given.
         slice_height: int
             Height of each slice.  Defaults to ``None``.
         slice_width: int
@@ -310,18 +311,10 @@ def get_sliced_prediction(
             object_prediction_list: a list of sahi.prediction.ObjectPrediction
             durations_in_seconds: a dict containing elapsed times for profiling
     """
-    if detection_model is None:
-        raise ValueError("detection_model must be provided for sliced prediction")
-
-    # a given argument wins over the preset of the model, and the preset over the default
-    settings = detection_model.preset_settings
-    slice_height = first_given(slice_height, settings.get("slice_height"))
-    slice_width = first_given(slice_width, settings.get("slice_width"))
-    perform_standard_pred = first_given(perform_standard_pred, settings.get("perform_standard_pred"), True)
-    standard_pred_image_size = first_given(standard_pred_image_size, settings.get("standard_pred_image_size"))
-    batch_size = first_given(batch_size, settings.get("batch_size"), 1)
     if batch_size < 1:
         raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+    if detection_model is None:
+        raise ValueError("detection_model must be provided for sliced prediction")
     # check the given type before slicing, and before the low confidence and OBB switches replace it
     if postprocess_type not in POSTPROCESS_NAME_TO_CLASS.keys():
         raise ValueError(
@@ -544,6 +537,35 @@ def _prefetch_images(image_paths: Iterable[str | Image.Image]) -> Generator[np.n
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _fill_from_preset(predict: Callable) -> Callable:
+    """Let the preset of predict fill in the arguments that are not given."""
+    signature = inspect.signature(predict)
+
+    @functools.wraps(predict)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        given = signature.bind_partial(*args, **kwargs).arguments
+        if given.get("preset") is None:
+            return predict(*args, **kwargs)
+        preset = load_preset(given["preset"])
+        settings = dict(preset.predict)
+        if "perform_standard_pred" in settings:
+            settings["no_standard_prediction"] = not settings.pop("perform_standard_pred")
+        # image_size and half are tuned for Ultralytics models, and only used when predict loads the model
+        model_type = given.get("model_type", signature.parameters["model_type"].default)
+        if given.get("detection_model") is None and model_type in MODEL_TYPE_TO_MODEL_CLASS_NAME:
+            model_class = import_model_class(model_type, MODEL_TYPE_TO_MODEL_CLASS_NAME[model_type])
+            if "half" in inspect.signature(model_class).parameters:
+                settings.update({name: value for name, value in preset.model.items() if name != "half"})
+                if "half" in preset.model:
+                    given.setdefault("kwargs", {}).setdefault("half", preset.model["half"])
+        for name, value in settings.items():
+            given.setdefault(name, value)
+        return predict(**given.pop("kwargs", {}), **given)
+
+    return wrapper
+
+
+@_fill_from_preset
 def predict(
     detection_model: DetectionModel | None = None,
     model_type: str = "ultralytics",
@@ -554,11 +576,11 @@ def predict(
     model_category_mapping: dict | None = None,
     model_category_remapping: dict | None = None,
     source: str | None = None,
-    no_standard_prediction: bool | None = None,
+    no_standard_prediction: bool = False,
     no_sliced_prediction: bool = False,
     image_size: int | None = None,
-    slice_height: int | None = None,
-    slice_width: int | None = None,
+    slice_height: int = 512,
+    slice_width: int = 512,
     overlap_height_ratio: float = 0.2,
     overlap_width_ratio: float = 0.2,
     postprocess_type: str = "GREEDYNMM",
@@ -585,7 +607,7 @@ def predict(
     exclude_classes_by_name: list[str] | None = None,
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
-    batch_size: int | None = None,
+    batch_size: int = 1,
     standard_pred_image_size: int | None = None,
     preset: str | None = None,
     **kwargs: Any,
@@ -595,8 +617,8 @@ def predict(
     Args:
         detection_model: sahi.model.DetectionModel
             Optionally provide custom DetectionModel to be used for inference. When provided,
-            model_type, model_path, config_path, model_device, model_category_mapping, image_size,
-            preset params will be ignored
+            model_type, model_path, config_path, model_device, model_category_mapping, image_size
+            params will be ignored
         model_type: str
             mmdet for 'MmdetDetectionModel', 'yolov5' for 'Yolov5DetectionModel'.
         model_path: str
@@ -754,13 +776,9 @@ def predict(
             category_remapping=model_category_remapping,
             load_at_init=False,
             image_size=image_size,
-            preset=preset,
             **kwargs,
         )
         detection_model.load_model()
-    # get_sliced_prediction would pick a slice size per image instead of 512
-    slice_height = first_given(slice_height, detection_model.preset_settings.get("slice_height"), 512)
-    slice_width = first_given(slice_width, detection_model.preset_settings.get("slice_width"), 512)
     time_end = time.time() - time_start
     durations_in_seconds["model_load"] = time_end
 
@@ -824,7 +842,7 @@ def predict(
                 slice_width=slice_width,
                 overlap_height_ratio=overlap_height_ratio,
                 overlap_width_ratio=overlap_width_ratio,
-                perform_standard_pred=None if no_standard_prediction is None else not no_standard_prediction,
+                perform_standard_pred=not no_standard_prediction,
                 postprocess_type=postprocess_type,
                 postprocess_match_metric=postprocess_match_metric,
                 postprocess_match_threshold=postprocess_match_threshold,
