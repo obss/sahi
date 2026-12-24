@@ -179,7 +179,7 @@ Bu komut, veri kümesini görselleştiren ve yanlış tespitlere göre sıralanm
 
 ### Seçenekler
 
-- `--iou_threshold 0.5` - FP/TP sınıflandırması için IOU eşiğini belirler
+- `--iou_thresh 0.5` - FP/TP sınıflandırması için IOU eşiğini belirler
 
 ---
 
