@@ -5,97 +5,78 @@ import warnings
 import numpy as np
 import pytest
 import torch
+from PIL import Image
 
+from sahi.utils import torch_utils
 from sahi.utils.torch_utils import empty_cuda_cache, select_device, to_float_tensor, torch_to_numpy
 
 MPS_AVAILABLE = torch.backends.mps.is_available()
 
 
-def _device_type(device: str | torch.device) -> str:
-    """Return the device type, select_device gives a torch.device when torch is installed."""
-    assert isinstance(device, torch.device)
-    return device.type
+def test_tensor_conversions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Arrays and images become CHW floats in [0, 1] and back to HWC arrays."""
+    array = np.random.default_rng(0).integers(0, 256, (10, 12, 3), dtype=np.uint8)
+    for image in (array, Image.fromarray(array)):
+        tensor = to_float_tensor(image)
+        assert tensor.shape == (3, 10, 12)
+        assert float(tensor.max()) <= 1
+        np.testing.assert_allclose(torch_to_numpy(tensor), array / 255, atol=1e-6)
+    # values above 1 are scaled down
+    np.testing.assert_allclose(torch_to_numpy(torch.full((3, 2, 2), 255.0)), np.ones((2, 2, 3)))
+
+    empty_cuda_cache()
+    monkeypatch.setattr(torch_utils, "is_available", lambda name: False)
+    empty_cuda_cache()
 
 
-def patch_availability(monkeypatch: pytest.MonkeyPatch, *, cuda: bool, mps: bool) -> None:
-    """Pretend the current machine has (or lacks) CUDA and MPS."""
+@pytest.mark.parametrize(
+    ("device", "cuda", "mps", "expected"),
+    [
+        pytest.param(None, True, True, "cuda:0", id="auto-prefers-cuda"),
+        pytest.param(None, False, True, "mps", id="auto-mps"),
+        pytest.param("None", False, False, "cpu", id="auto-cpu"),
+        # an explicit request is never overridden by auto-detection
+        pytest.param("cpu", True, True, "cpu", id="explicit-cpu"),
+        pytest.param(" CUDA ", True, False, "cuda:0", id="cuda"),
+        pytest.param("0", True, False, "cuda:0", id="index"),
+        pytest.param(torch.device("cuda", 0), True, False, "cuda:0", id="torch-device"),
+        # a device that is not there falls back to the CPU instead of raising
+        pytest.param("cuda:1", True, False, "cpu", id="missing-gpu"),
+        pytest.param("cuda", False, False, "cpu", id="no-cuda"),
+        pytest.param("mps", False, False, "cpu", id="no-mps"),
+        pytest.param("tpu", False, False, "cpu", id="unknown"),
+    ],
+)
+def test_select_device(
+    monkeypatch: pytest.MonkeyPatch, device: str | None, cuda: bool, mps: bool, expected: str
+) -> None:
     monkeypatch.setattr(torch.cuda, "is_available", lambda: cuda)
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: mps)
     monkeypatch.setattr(torch.cuda, "device_count", lambda: int(cuda))
+    # torch.has_mps warns on every access and is gone in newer torch
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        selected = select_device(device)
+    assert not [w for w in caught if "has_mps" in str(w.message)]
+    assert isinstance(selected, torch.device)
+    assert str(selected) == expected
 
 
-class TestTorchUtils:
-    """Test PyTorch utility functions."""
-
-    def test_empty_cuda_cache(self) -> None:
-        """Test CUDA cache clearing."""
-        if torch.cuda.is_available():
-            empty_cuda_cache()  # should not raise
-
-    def test_to_float_tensor(self) -> None:
-        """Test converting NumPy array to float tensor."""
-        img = to_float_tensor(np.random.randint(0, 256, (10, 10, 3), dtype=np.uint8))
-        assert img.shape == (3, 10, 10)
-
-    def test_torch_to_numpy(self) -> None:
-        """Test converting PyTorch tensor to NumPy array."""
-        img_t = torch.tensor(np.random.rand(3, 10, 10))
-        img = torch_to_numpy(img_t)
-        assert img.shape == (10, 10, 3)
-
-
-class TestSelectDevice:
-    """Test automatic device selection."""
-
-    def test_auto_prefers_cuda(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """CUDA wins over MPS when both are available."""
-        patch_availability(monkeypatch, cuda=True, mps=True)
-        assert _device_type(select_device()) == "cuda"
-
-    def test_auto_falls_back_to_mps(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """MPS is picked when CUDA is missing."""
-        patch_availability(monkeypatch, cuda=False, mps=True)
-        assert _device_type(select_device()) == "mps"
-
-    def test_auto_falls_back_to_cpu(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """CPU is the last resort."""
-        patch_availability(monkeypatch, cuda=False, mps=False)
-        assert _device_type(select_device()) == "cpu"
-
-    def test_explicit_cpu(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """An explicit request is never overridden by auto-detection."""
-        patch_availability(monkeypatch, cuda=True, mps=True)
-        assert _device_type(select_device("cpu")) == "cpu"
-
-    def test_explicit_mps_without_mps_falls_back(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """Asking for MPS on a machine without it returns CPU rather than raising."""
-        patch_availability(monkeypatch, cuda=False, mps=False)
-        assert _device_type(select_device("mps")) == "cpu"
-
-    def test_does_not_use_deprecated_has_mps(self, monkeypatch: pytest.MonkeyPatch) -> None:
-        """torch.has_mps warns on every access and is gone in newer torch."""
-        patch_availability(monkeypatch, cuda=False, mps=True)
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            select_device("mps")
-        assert not [w for w in caught if "has_mps" in str(w.message)]
+@pytest.mark.parametrize(("device", "expected"), [(None, "cpu"), ("cpu", "cpu"), ("cuda", ImportError)])
+def test_select_device_without_torch(monkeypatch: pytest.MonkeyPatch, device: str | None, expected: object) -> None:
+    monkeypatch.setattr(torch_utils, "is_available", lambda name: False)
+    if expected is ImportError:
+        with pytest.raises(ImportError, match="torch is required"):
+            select_device(device)
+    else:
+        assert select_device(device) == expected
 
 
 @pytest.mark.skipif(not MPS_AVAILABLE, reason="requires an Apple Silicon machine with MPS")
-class TestMPS:
-    """Tests that need real MPS hardware."""
-
-    def test_auto_selects_mps(self) -> None:
-        """On a Mac without CUDA, auto-detection lands on MPS."""
-        assert _device_type(select_device()) == "mps"
-
-    def test_explicit_mps(self) -> None:
-        """An explicit "mps" request is honoured."""
-        assert _device_type(select_device("mps")) == "mps"
-
-    def test_tensor_roundtrip_on_mps(self) -> None:
-        """Tensors actually run on the selected device."""
-        device = select_device("mps")
-        tensor = torch.ones(4, 4, device=device)
-        assert tensor.device.type == "mps"
-        assert torch.equal((tensor * 2).cpu(), torch.full((4, 4), 2.0))
+def test_mps() -> None:
+    """On a Mac without CUDA auto-detection lands on MPS, and tensors run there."""
+    assert str(select_device()) == "mps"
+    device = select_device("mps")
+    tensor = torch.ones(4, 4, device=device)
+    assert tensor.device.type == "mps"
+    assert torch.equal((tensor * 2).cpu(), torch.full((4, 4), 2.0))
