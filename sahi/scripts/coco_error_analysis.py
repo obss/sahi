@@ -348,7 +348,8 @@ def _analyse_results(
         ann_dict["info"] = {}
     # a category without a supercategory is its own one, as in CocoCategory
     for category in ann_dict["categories"]:
-        category.setdefault("supercategory", category["name"])
+        if not category.get("supercategory"):
+            category["supercategory"] = category["name"]
 
     # Create temporary file with updated annotations
     import tempfile
