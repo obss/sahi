@@ -1,5 +1,6 @@
 """Tests for prediction and model inference."""
 
+import json
 import re
 import shutil
 import sys
@@ -10,6 +11,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from sahi.models.base import DetectionModel
 from sahi.models.ultralytics import UltralyticsDetectionModel
@@ -671,6 +673,53 @@ def test_predict_export_keeps_file_names_containing_source_folder_name(
     assert result is not None
     pickle_names = sorted(path.name for path in (Path(result["export_dir"]) / "pickles").iterdir())
     assert pickle_names == ["frames_01.pickle", "left_frames_01.pickle"]
+
+
+@pytest.mark.parametrize(
+    "zero_area_annotation",
+    [
+        {"bbox": [2, 2, 0, 5], "segmentation": []},
+        {"bbox": [2, 2, 6, 0], "segmentation": [[2, 2, 5, 2, 8, 2]]},
+    ],
+    ids=["zero-width bbox", "collinear polygon"],
+)
+def test_predict_skips_zero_area_ground_truth_in_visuals(tmp_path: Path, zero_area_annotation: dict) -> None:
+    """A ground truth annotation without area is not drawn, the valid one is and all predictions are exported."""
+    source = tmp_path / "images"
+    source.mkdir()
+    Image.new("RGB", (20, 20)).save(source / "image.png")
+    annotations = [zero_area_annotation, {"bbox": [10, 10, 6, 6], "segmentation": []}]
+    dataset = {
+        "images": [{"id": 1, "file_name": "image.png", "height": 20, "width": 20}],
+        "categories": [{"id": 0, "name": "car"}],
+        "annotations": [
+            {"id": ind, "image_id": 1, "category_id": 0, "iscrowd": 0, **annotation}
+            for ind, annotation in enumerate(annotations, 1)
+        ],
+    }
+    dataset_json_path = tmp_path / "dataset.json"
+    dataset_json_path.write_text(json.dumps(dataset))
+
+    result = predict(
+        detection_model=_TwoCategoryModel(confidence_threshold=0.3),
+        source=str(source),
+        dataset_json_path=str(dataset_json_path),
+        no_sliced_prediction=True,
+        visual_bbox_thickness=1,
+        visual_hide_labels=True,
+        project=str(tmp_path / "predict_result"),
+        return_dict=True,
+        verbose=0,
+    )
+
+    assert result is not None
+    export_dir = Path(result["export_dir"])
+    predictions = json.loads((export_dir / "result.json").read_text())
+    assert [prediction["bbox"] for prediction in predictions] == [[1, 1, 4, 4], [6, 6, 3, 3]]
+    # ground truth boxes are green: only the outline of the valid one is there
+    visual = read_image(str(export_dir / "visuals_with_gt" / "image.png"))
+    rows, cols = np.nonzero((visual == (0, 255, 0)).all(axis=2))
+    assert (rows.min(), rows.max(), cols.min(), cols.max()) == (10, 16, 10, 16)
 
 
 def test_source_image_is_decoded_once_per_sliced_prediction(monkeypatch: pytest.MonkeyPatch) -> None:
