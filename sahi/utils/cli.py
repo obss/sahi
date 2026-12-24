@@ -2,6 +2,7 @@
 
 import ast
 import inspect
+import json
 import re
 import sys
 from collections.abc import Callable, Mapping
@@ -21,7 +22,7 @@ def parse_value(text: str) -> Any:
     """Read a command line value as a Python literal, or keep it as text."""
     try:
         return ast.literal_eval(_BareWords().visit(ast.parse(text, mode="eval")))
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return text
 
 
@@ -38,8 +39,8 @@ def _usage(name: str, target: Any) -> str:
         if param.kind is param.VAR_POSITIONAL:
             params.append(f"[{param.name.upper()} ...]")
         elif param.kind is not param.VAR_KEYWORD:
-            default = "" if param.default is param.empty else f"={param.default!r}"
-            params.append(f"[--{param.name}{default}]")
+            required = param.default is param.empty
+            params.append(f"--{param.name}" if required else f"[--{param.name}={param.default!r}]")
     summary = (inspect.getdoc(target) or "").split("\n\n")[0]
     return f"Usage: {name} {' '.join(params)}\n\n{summary}".rstrip()
 
@@ -60,7 +61,7 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
         key, has_value, value = arg.lstrip("-").partition("=")
         key = key.replace("-", "_")
         bare = not has_value and (index == len(args) or _FLAG.match(args[index]))
-        if bare and key not in names and key.startswith("no") and key[2:] in names:
+        if bare and key not in names and key.startswith("no") and (key[2:] in names or takes_any):
             keywords[key[2:]] = False
             continue
         if key not in names and not takes_any:
@@ -91,11 +92,25 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
     return func(*ordered, *positional, **keywords)
 
 
+def _one_line(value: Any) -> str:
+    if isinstance(value, str):
+        return value.replace("\n", " ")
+    try:
+        return json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        return str(value).replace("\n", " ")
+
+
 def _print_result(result: Any) -> None:
-    if isinstance(result, Mapping) and result:
-        width = max(len(str(key)) for key in result) + 1
-        for key, value in result.items():
-            print(f"{key!s:{width}s} {value}")
+    """Print a returned value the way fire did: a dict as aligned lines, a list one item per line."""
+    if isinstance(result, Mapping):
+        width = max((len(str(key)) for key in result), default=0) + 1
+        print("\n".join(f"{f'{key}:':{width}s} {_one_line(value)}" for key, value in result.items()) or "{}")
+    elif isinstance(result, (list, set, frozenset)):
+        for item in result:
+            print(_one_line(item))
+    elif isinstance(result, tuple):
+        print(_one_line(result))
     elif result is not None:
         print(result)
 
@@ -117,9 +132,9 @@ def run_cli(target: Callable | Mapping, args: list[str] | None = None, name: str
         if command not in target:
             _fail(f"unknown command {command}", _usage(name, target))
         target, name = target[command], f"{name} {command}"
-    if "-h" in args or "--help" in args:
-        print(_usage(name, target))
-    elif callable(target):
-        _print_result(_call(name, target, args))
-    else:
+    if not callable(target):
         print(target)
+    elif "-h" in args or "--help" in args:
+        print(_usage(name, target))
+    else:
+        _print_result(_call(name, target, args))
