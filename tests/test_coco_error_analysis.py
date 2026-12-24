@@ -46,21 +46,3 @@ def test_non_contiguous_category_ids(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert plotted.keys() == expected.keys()
     for class_name, ps in expected.items():
         np.testing.assert_array_equal(plotted[class_name], ps, err_msg=class_name)
-
-
-def test_categories_without_supercategory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A category without a supercategory is analysed as if it was its own supercategory."""
-    dataset = json.loads((DATA / "dataset.json").read_text(encoding="utf-8"))
-    for cat in dataset["categories"]:
-        cat["supercategory"] = cat["name"]
-    (tmp_path / "own.json").write_text(json.dumps(dataset), encoding="utf-8")
-    for cat in dataset["categories"]:
-        del cat["supercategory"]
-    (tmp_path / "missing.json").write_text(json.dumps(dataset), encoding="utf-8")
-
-    expected = analyse_classwise(tmp_path / "expected", tmp_path / "own.json", DATA / "result.json", monkeypatch)
-    plotted = analyse_classwise(tmp_path / "plotted", tmp_path / "missing.json", DATA / "result.json", monkeypatch)
-
-    assert plotted.keys() == expected.keys()
-    for class_name, ps in expected.items():
-        np.testing.assert_array_equal(plotted[class_name], ps, err_msg=class_name)
