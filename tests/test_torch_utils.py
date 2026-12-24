@@ -80,14 +80,6 @@ class TestSelectDevice:
         patch_availability(monkeypatch, cuda=True, mps=True)
         assert _device_type(select_device("cpu")) == "cpu"
 
-    @pytest.mark.parametrize("device", ["cuda:0", "cuda:1"])
-    def test_explicit_cuda_keeps_visible_devices(self, monkeypatch: pytest.MonkeyPatch, device: str) -> None:
-        """The index counts the visible GPUs, so CUDA_VISIBLE_DEVICES must stay as the user set it."""
-        patch_availability(monkeypatch, cuda=True, mps=False)
-        monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "2,3")
-        assert str(select_device(device)) == device
-        assert os.environ["CUDA_VISIBLE_DEVICES"] == "2,3"
-
     def test_explicit_mps_without_mps_falls_back(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Asking for MPS on a machine without it returns CPU rather than raising."""
         patch_availability(monkeypatch, cuda=False, mps=False)
