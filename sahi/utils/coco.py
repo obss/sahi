@@ -1,6 +1,7 @@
 """COCO dataset format utilities and classes for handling annotations and predictions."""
 
 import copy
+import json
 import os
 import random
 import warnings
@@ -1342,11 +1343,6 @@ class Coco:
             mp: If True, multiprocess mode is on (should be in 'if __name__ == "__main__":' block).
             disable_symlink: If True, images will be copied instead of creating symlinks.
         """
-        try:
-            import yaml
-        except ImportError:
-            raise ImportError('Please run "pip install -U pyyaml" to install yaml first for yolo formatted exporting.')
-
         # set split_mode
         if 0 < train_split_rate and train_split_rate < 1:
             split_mode = "TRAINVAL"
@@ -1403,9 +1399,7 @@ class Coco:
             "nc": len(self.category_mapping),
             "names": list(self.category_mapping.values()),
         }
-        yaml_path = str(Path(output_dir) / "data.yml")
-        with open(yaml_path, "w") as outfile:
-            yaml.dump(data, outfile, default_flow_style=None)
+        write_yolo_data_yaml(data, Path(output_dir) / "data.yml")
 
     def _copy_without_images(self) -> "Coco":
         """Return a new Coco with the same settings and categories but no images."""
@@ -2351,6 +2345,12 @@ def remove_invalid_coco_results(
     return fixed_result_list
 
 
+def write_yolo_data_yaml(data: dict, path: str | Path) -> None:
+    """Write the YOLO data.yml. JSON values are valid YAML, so any YAML reader gets the same data back."""
+    with open(path, "w", encoding="utf-8") as outfile:
+        outfile.writelines(f"{key}: {json.dumps(value, ensure_ascii=False)}\n" for key, value in data.items())
+
+
 def export_coco_as_yolo(
     output_dir: str,
     train_coco: Coco | None = None,
@@ -2383,11 +2383,6 @@ def export_coco_as_yolo(
         yaml_path: str
             Path for the exported YOLO data.yml
     """
-    try:
-        import yaml
-    except ImportError:
-        raise ImportError('Please run "pip install -U pyyaml" to install yaml first for YOLO formatted exporting.')
-
     # set split_mode
     if train_coco and not val_coco:
         split_mode = True
@@ -2449,9 +2444,7 @@ def export_coco_as_yolo(
         "names": names,
     }
     yaml_path = str(Path(output_dir) / "data.yml")
-    with open(yaml_path, "w") as outfile:
-        yaml.dump(data, outfile, default_flow_style=False)
-
+    write_yolo_data_yaml(data, yaml_path)
     return yaml_path
 
 
@@ -2485,7 +2478,7 @@ def export_coco_as_yolo_via_yml(
     try:
         import yaml
     except ImportError:
-        raise ImportError('Please run "pip install -U pyyaml" to install yaml first for YOLO formatted exporting.')
+        raise ImportError('Please run "pip install -U pyyaml" to read the yml config.')
 
     with open(yml_path) as stream:
         config_dict = yaml.safe_load(stream)

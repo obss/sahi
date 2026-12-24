@@ -8,7 +8,6 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import yaml
 
 from sahi.constants import COCO_CLASSES
 from sahi.logger import logger
@@ -44,6 +43,11 @@ class TorchVisionDetectionModel(DetectionModel):
         model_name = None
         num_classes = None
         if self.config_path is not None:
+            try:
+                import yaml
+            except ImportError:
+                raise ImportError('Please run "pip install -U pyyaml" to read the torchvision config file.')
+
             with open(self.config_path) as stream:
                 try:
                     config = yaml.safe_load(stream)
