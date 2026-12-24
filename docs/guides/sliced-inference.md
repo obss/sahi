@@ -153,7 +153,8 @@ All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` 
 \* Compared with `get_sliced_prediction` without a preset, which runs the slices one at a time. Measured on drone images with YOLO26 models on an NVIDIA GPU.
 
 The presets assume a model trained at 640x640. Pass `image_size` as well if yours was trained at another size. RT-DETR
-models and exports without `dynamic=True` can miss many objects with `precise`.
+models and exports without `dynamic=True` can miss many objects with `precise`. Use `precise` only for images larger than
+about 2000 pixels, because it scales smaller images up and then misses large objects.
 
 To use your own settings, put them in a YAML file and pass its path, `load_preset("my_preset.yaml")` or `--preset my_preset.yaml`. Every line is optional.
 This file has the settings of `thorough`:

@@ -123,7 +123,7 @@ result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict
 
 \* 与不使用预设的 `get_sliced_prediction`（逐个处理切片）相比，在 NVIDIA GPU 上使用 YOLO26 模型对无人机图像测得。
 
-预设假定模型以 640x640 训练。如果模型以其他尺寸训练，请同时传入 `image_size`。RT-DETR 模型以及未使用 `dynamic=True` 导出的模型，使用 `precise` 时可能漏检许多目标。
+预设假定模型以 640x640 训练。如果模型以其他尺寸训练，请同时传入 `image_size`。RT-DETR 模型以及未使用 `dynamic=True` 导出的模型，使用 `precise` 时可能漏检许多目标。`precise` 只适用于大于约 2000 像素的图像，因为它会放大较小的图像，从而漏检大型目标。
 
 如需使用自己的参数，将其写入 YAML 文件并传入路径，`load_preset("my_preset.yaml")` 或 `--preset my_preset.yaml`。每一行都是可选的。下面是 `thorough` 的参数：
 

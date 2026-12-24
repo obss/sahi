@@ -123,7 +123,7 @@ Tüm ön ayarlar, NVIDIA GPU'da Ultralytics modellerini FP16 ile çalıştırır
 
 \* Dilimleri tek tek işleyen ön ayarsız `get_sliced_prediction` ile karşılaştırma. Drone görsellerinde, YOLO26 modelleriyle ve bir NVIDIA GPU'da ölçülmüştür.
 
-Ön ayarlar 640x640 boyutunda eğitilmiş bir model varsayar. Modeliniz başka bir boyutta eğitildiyse `image_size` değerini de verin. RT-DETR modelleri ve `dynamic=True` olmadan dışa aktarılan modeller `precise` ile birçok nesneyi kaçırabilir.
+Ön ayarlar 640x640 boyutunda eğitilmiş bir model varsayar. Modeliniz başka bir boyutta eğitildiyse `image_size` değerini de verin. RT-DETR modelleri ve `dynamic=True` olmadan dışa aktarılan modeller `precise` ile birçok nesneyi kaçırabilir. `precise` ön ayarını yalnızca yaklaşık 2000 pikselden büyük görsellerde kullanın, çünkü küçük görselleri büyütür ve büyük nesneleri kaçırır.
 
 Kendi ayarlarınızı kullanmak için bir YAML dosyasına yazın ve yolunu verin, `load_preset("my_preset.yaml")` veya `--preset my_preset.yaml`. Her satır isteğe bağlıdır. Bu dosyada `thorough` ayarları var:
 
