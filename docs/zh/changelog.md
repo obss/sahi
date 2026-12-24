@@ -10,7 +10,7 @@ tags:
 
 ## 🚀 SAHI v0.18.0 发布说明
 
-此版本去掉了两个依赖，更可靠地选择设备，在模型所在的设备上合并检测框，并修复了 FiftyOne、错误分析、导出文件名以及 YOLOv5 阈值的问题。
+此版本去掉了两个依赖，更可靠地选择设备，在模型所在的设备上合并检测框，使导出的视频完整，并修复了 FiftyOne、错误分析、COCO 导出、导出文件名以及 YOLOv5 阈值的问题。
 
 ### ✨ 新功能
 
@@ -32,6 +32,13 @@ tags:
 - **类别没有 supercategory 时 `sahi coco analyse` 也能运行** ([#1605](https://github.com/obss/sahi/pull/1605))。
 - **YOLOv5 模型使用每次调用传入的 `confidence_threshold`** ([#1607](https://github.com/obss/sahi/pull/1607))，不再一直使用创建模型时的阈值。
 - **`sahi predict` 使用 `--dataset_json_path` 时，遇到面积为零的真实标注框不再崩溃** ([#1610](https://github.com/obss/sahi/pull/1610))。绘制时会跳过这些框，本次运行的预测结果都会保存。
+- **`sahi predict` 导出的视频是完整的** ([#1620](https://github.com/obss/sahi/pull/1620))。之前视频写入器从未关闭，文件可能缺少最后几帧或无法播放。
+- **设置 `ignore_negative_samples` 时，COCO 预测导出与数据集导出一致** ([#1613](https://github.com/obss/sahi/pull/1613))。两者都会跳过没有标注的图像，因此图像 id 能对应上。
+- **`update_categories` 和合并 `Coco` 对象时会保留预测结果** ([#1614](https://github.com/obss/sahi/pull/1614))。类别不在新列表中的预测会被删除。
+- **scikit-image 后备读取方式可以读取灰度和 RGBA 图像** ([#1615](https://github.com/obss/sahi/pull/1615))，并像主读取方式一样返回 RGB。
+- **`shift_bboxes` 可以处理空的框批次** ([#1616](https://github.com/obss/sahi/pull/1616))。
+- **numpy 分数会转换为 Python float** ([#1617](https://github.com/obss/sahi/pull/1617))，因此带 numpy 分数的预测可以保存为 JSON。
+- **`increment_path` 会忽略上级文件夹名称中的数字** ([#1618](https://github.com/obss/sahi/pull/1618))，因此在 `exp2/` 中运行不会被当作之前的运行。
 - **命令行中未知的命令和参数会指明是哪一个出错** ([#1601](https://github.com/obss/sahi/pull/1601))。
 
 ### 📚 文档
@@ -39,9 +46,13 @@ tags:
 - **FiftyOne 和 CLI 页面使用正确的 `--iou_thresh` 参数** ([#1608](https://github.com/obss/sahi/pull/1608))，包括英文、土耳其文和中文版本。
 - **后处理后端页面说明检测框合并跟随模型所在的设备** ([#1609](https://github.com/obss/sahi/pull/1609))。
 
+### 🧪 测试
+
+- **测试套件已重构** ([#1619](https://github.com/obss/sahi/pull/1619))。重复的测试合并为参数表，CI 覆盖率从 79% 提高到 98%，低于 97% 时 CI 会失败。
+
 ### 🙏 致谢
 
-感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@gvdnikhil](https://github.com/gvdnikhil) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@gvdnikhil](https://github.com/gvdnikhil)、[@Ishaan3H](https://github.com/Ishaan3H)、[@loka0001](https://github.com/loka0001)、[@alierguney1](https://github.com/alierguney1) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
 
 ## 🚀 SAHI v0.17.0 发布说明
 
