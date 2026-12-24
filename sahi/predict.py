@@ -981,7 +981,7 @@ def predict(
     return None
 
 
-def predict_fiftyone(
+def predict_fiftyone(  # pragma: no cover, needs a local FiftyOne app and MongoDB, test by hand
     model_type: str = "mmdet",
     model_path: str | None = None,
     model_config_path: str | None = None,

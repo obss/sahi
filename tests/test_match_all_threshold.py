@@ -11,6 +11,7 @@ import pytest
 
 from sahi.postprocess._numpy_backend import (
     _prepare_matrix,
+    _prepare_sparse,
     _score_tiebreak_order,
     greedy_nmm_from_matrix,
     greedy_nmm_numpy,
@@ -18,8 +19,10 @@ from sahi.postprocess._numpy_backend import (
     nmm_from_matrix,
     nmm_numpy,
     nms_from_matrix,
+    nms_match_all,
     nms_numpy,
 )
+from sahi.postprocess._sparse_backend import nmm_sparse
 
 BACKENDS: list[tuple[str, tuple]] = [("numpy", (nms_numpy, greedy_nmm_numpy, nmm_numpy))]
 
@@ -135,13 +138,19 @@ def test_tied_top_score_matches_dense_path(funcs: tuple, match_metric: str) -> N
 
 
 @pytest.mark.parametrize("funcs", BACKEND_FUNCS, ids=BACKEND_IDS)
-def test_empty_input(funcs: tuple) -> None:
-    """Empty predictions stay empty."""
+@pytest.mark.parametrize("match_threshold", [0.0, 0.5])
+def test_empty_input(funcs: tuple, match_threshold: float) -> None:
+    """Empty predictions stay empty, on the match-all path and on the dense and sparse paths."""
     f_nms, f_greedy, f_nmm = funcs
     empty = np.zeros((0, 6), dtype=np.float32)
-    assert f_nms(empty, "IOU", 0.0) == []
-    assert f_greedy(empty, "IOU", 0.0) == {}
-    assert f_nmm(empty, "IOU", 0.0) == {}
+    assert f_nms(empty, "IOU", match_threshold) == []
+    assert f_greedy(empty, "IOU", match_threshold) == {}
+    assert f_nmm(empty, "IOU", match_threshold) == {}
+    assert nms_match_all(empty) == []
+    matrix, sorted_idxs = _prepare_matrix(empty, "IOU")
+    assert nmm_from_matrix(matrix, sorted_idxs, empty[:, 4], empty[:, :4], match_threshold) == {}
+    indptr, indices, sorted_idxs = _prepare_sparse(empty, "IOU", 0.5)
+    assert nmm_sparse(indptr, indices, sorted_idxs, empty[:, 4], empty[:, :4]) == {}
 
 
 @pytest.mark.parametrize("funcs", BACKEND_FUNCS, ids=BACKEND_IDS)
