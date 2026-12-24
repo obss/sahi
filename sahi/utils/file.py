@@ -67,6 +67,62 @@ class NumpyEncoder(json.JSONEncoder):
             return super().default(o)
 
 
+def save_yaml(data: dict, save_path: str | Path) -> None:
+    """Write a flat dict as YAML. JSON values are valid YAML, so any YAML reader gets the same data back."""
+
+    def as_yaml(value: Any) -> str:
+        # YAML does not allow DEL and the C1 control characters raw, so escape them
+        return re.sub(r"[\x7f-\x9f]", lambda char: f"\\u{ord(char[0]):04x}", json.dumps(value, ensure_ascii=False))
+
+    with open(save_path, "w", encoding="utf-8") as outfile:
+        outfile.writelines(f"{key}: {as_yaml(value)}\n" for key, value in data.items())
+
+
+def _yaml_value(text: str) -> Any:
+    text = text.strip()
+    if text[:1] not in ("'", '"'):
+        text = re.split(r"\s#", text, maxsplit=1)[0].strip()  # drop a trailing comment
+    if text.lower() in ("", "~", "null"):
+        return None
+    if text.lower() in ("true", "false"):
+        return text.lower() == "true"
+    if len(text) > 1 and text[0] == text[-1] == "'":
+        return text[1:-1].replace("''", "'")
+    try:
+        return json.loads(text)  # numbers, "double quoted" strings and ["json", "lists"]
+    except ValueError:
+        if text.startswith("[") and text.endswith("]"):
+            return [_yaml_value(item) for item in text[1:-1].split(",") if item.strip()]
+        return text
+
+
+def load_yaml(load_path: str | Path) -> dict:
+    """Read a flat YAML file of ``key: value`` lines, with ``- item`` lists under a key.
+
+    This covers the data.yml and config files sahi reads, without needing pyyaml.
+    """
+    data: dict[str, Any] = {}
+    key = None
+    with open(load_path, encoding="utf-8-sig") as file:
+        for number, line in enumerate(file, 1):
+            text = line.strip()
+            if not text or text.startswith("#") or text == "---":
+                continue
+            if text == "-" or text.startswith("- "):
+                if key is not None and data[key] is None:
+                    data[key] = []
+                if key is None or not isinstance(data[key], list):
+                    raise ValueError(f"{load_path}:{number}: a list item needs a key above it")
+                data[key].append(_yaml_value(text[1:]))
+                continue
+            if line[0].isspace() or ":" not in text:
+                raise ValueError(f"{load_path}:{number}: only flat 'key: value' lines are supported")
+            key, _, value = text.partition(":")
+            key = key.strip().strip("'\"")
+            data[key] = _yaml_value(value)
+    return data
+
+
 def load_json(load_path: str, encoding: str = "utf-8") -> Any:
     """Load JSON formatted data from file.
 

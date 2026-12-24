@@ -15,7 +15,7 @@ import shapely
 from tqdm import tqdm
 
 from sahi.logger import logger
-from sahi.utils.file import is_colab, load_json, save_json
+from sahi.utils.file import is_colab, load_json, load_yaml, save_json, save_yaml
 from sahi.utils.shapely import ShapelyAnnotation, box, get_shapely_multipolygon
 
 _TCocoCategory = TypeVar("_TCocoCategory", bound="CocoCategory")
@@ -1342,11 +1342,6 @@ class Coco:
             mp: If True, multiprocess mode is on (should be in 'if __name__ == "__main__":' block).
             disable_symlink: If True, images will be copied instead of creating symlinks.
         """
-        try:
-            import yaml
-        except ImportError:
-            raise ImportError('Please run "pip install -U pyyaml" to install yaml first for yolo formatted exporting.')
-
         # set split_mode
         if 0 < train_split_rate and train_split_rate < 1:
             split_mode = "TRAINVAL"
@@ -1403,9 +1398,7 @@ class Coco:
             "nc": len(self.category_mapping),
             "names": list(self.category_mapping.values()),
         }
-        yaml_path = str(Path(output_dir) / "data.yml")
-        with open(yaml_path, "w") as outfile:
-            yaml.dump(data, outfile, default_flow_style=None)
+        save_yaml(data, Path(output_dir) / "data.yml")
 
     def _copy_without_images(self) -> "Coco":
         """Return a new Coco with the same settings and categories but no images."""
@@ -2383,11 +2376,6 @@ def export_coco_as_yolo(
         yaml_path: str
             Path for the exported YOLO data.yml
     """
-    try:
-        import yaml
-    except ImportError:
-        raise ImportError('Please run "pip install -U pyyaml" to install yaml first for YOLO formatted exporting.')
-
     # set split_mode
     if train_coco and not val_coco:
         split_mode = True
@@ -2449,9 +2437,7 @@ def export_coco_as_yolo(
         "names": names,
     }
     yaml_path = str(Path(output_dir) / "data.yml")
-    with open(yaml_path, "w") as outfile:
-        yaml.dump(data, outfile, default_flow_style=False)
-
+    save_yaml(data, yaml_path)
     return yaml_path
 
 
@@ -2482,13 +2468,7 @@ def export_coco_as_yolo_via_yml(
         yaml_path: str
             Path for the exported YOLO data.yml
     """
-    try:
-        import yaml
-    except ImportError:
-        raise ImportError('Please run "pip install -U pyyaml" to install yaml first for YOLO formatted exporting.')
-
-    with open(yml_path) as stream:
-        config_dict = yaml.safe_load(stream)
+    config_dict = load_yaml(yml_path)
 
     if config_dict["train_json_path"]:
         if not config_dict["train_image_dir"]:

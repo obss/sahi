@@ -8,7 +8,6 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-import yaml
 
 from sahi.constants import COCO_CLASSES
 from sahi.logger import logger
@@ -16,6 +15,7 @@ from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
 from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask
+from sahi.utils.file import load_yaml
 from sahi.utils.torchvision import MODEL_NAME_TO_CONSTRUCTOR
 
 if TYPE_CHECKING:
@@ -44,11 +44,7 @@ class TorchVisionDetectionModel(DetectionModel):
         model_name = None
         num_classes = None
         if self.config_path is not None:
-            with open(self.config_path) as stream:
-                try:
-                    config = yaml.safe_load(stream)
-                except yaml.YAMLError as exc:
-                    raise RuntimeError(exc)
+            config = load_yaml(self.config_path)
 
             model_name = config.get("model_name", None)
             num_classes = config.get("num_classes", None)
