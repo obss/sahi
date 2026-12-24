@@ -109,8 +109,6 @@ def select_device(device: str | None = None) -> "str | torch.device":
     mps = device == "mps"  # Apple Metal Performance Shaders (MPS)
     if cpu or mps:
         environ["CUDA_VISIBLE_DEVICES"] = "-1"  # force torch.cuda.is_available() = False
-    elif device:  # non-cpu device requested
-        environ["CUDA_VISIBLE_DEVICES"] = device  # set environment variable - must be before assert is_available()
 
     cuda_id_pattern = r"^(0|[1-9]\d*)$"
     valid_cuda_id = bool(re.fullmatch(cuda_id_pattern, device))
