@@ -3,8 +3,7 @@
 import time
 from pathlib import Path
 
-import fire
-
+from sahi.utils.cli import run_cli
 from sahi.utils.file import load_json
 
 
@@ -46,8 +45,9 @@ def main(
 
     # submit detections if coco result is given
     if result_json_paths:
+        categories = {category["id"]: category["name"] for category in load_json(dataset_json_path)["categories"]}
         for result_name, coco_result in zip(result_name_list, coco_result_list):
-            add_coco_labels(dataset, result_name, coco_result, coco_id_field="gt_coco_id")
+            add_coco_labels(dataset, result_name, coco_result, categories, coco_id_field="gt_coco_id")
 
     # visualize results
     session = fo.launch_app()  # pyright: ignore[reportArgumentType]
@@ -80,4 +80,4 @@ def main(
 
 
 if __name__ == "__main__":
-    fire.Fire(main)
+    run_cli(main)

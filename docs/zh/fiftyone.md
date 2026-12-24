@@ -65,7 +65,7 @@ sahi coco fiftyone \
 设置用于 FP/TP 分类的 IOU 阈值：
 
 ```bash
-sahi coco fiftyone --iou_threshold 0.5 \
+sahi coco fiftyone --iou_thresh 0.5 \
   --image_dir dir/to/images \
   --dataset_json_path dataset.json \
   cocoresult1.json

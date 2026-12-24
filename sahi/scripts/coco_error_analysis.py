@@ -9,11 +9,11 @@ from multiprocessing import Pool
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-import fire
 import numpy as np
 
 from sahi.logger import logger
 from sahi.scripts.coco_evaluation import load_mask_results
+from sahi.utils.cli import run_cli
 
 if TYPE_CHECKING:
     import matplotlib.axes
@@ -346,6 +346,10 @@ def _analyse_results(
         ann_dict = json.load(f)
     if "info" not in ann_dict:
         ann_dict["info"] = {}
+    # a category without a supercategory is its own one, as in CocoCategory
+    for category in ann_dict["categories"]:
+        if not category.get("supercategory"):
+            category["supercategory"] = category["name"]
 
     # Create temporary file with updated annotations
     import tempfile
@@ -484,7 +488,7 @@ def analyse(
         result_json_path: File path for the COCO result JSON file.
         out_dir: Directory to save analysis result images.
         no_extraplots: If True, do not export extra bar/stat plots.
-        type: Detection type, either 'bbox' or 'mask'.
+        type: Detection type, either 'bbox' or 'segm'.
         areas: Area regions for COCO evaluation calculations.
         max_detections: Maximum number of detections to consider for AP calculation.
             Default is 500.
@@ -514,4 +518,4 @@ def analyse(
 
 
 if __name__ == "__main__":
-    fire.Fire(analyse)
+    run_cli(analyse)

@@ -1,7 +1,6 @@
 """Convert COCO dataset annotations to YOLO format."""
 
-import fire
-
+from sahi.utils.cli import run_cli
 from sahi.utils.coco import Coco
 from sahi.utils.file import Path, increment_path
 
@@ -45,4 +44,4 @@ def main(
 
 
 if __name__ == "__main__":
-    fire.Fire(main)
+    run_cli(main)
