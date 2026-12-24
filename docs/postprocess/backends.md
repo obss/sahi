@@ -36,6 +36,10 @@ them on the CPU with the numpy loops, and numba is about 2 to 6 times faster.
 IOU NMS (`torchvision.ops.nms`), NMM and larger inputs run on torchvision. Pin a
 backend with `set_postprocess_backend` to run every operation on it.
 
+Postprocessing runs on the device of the model. A model on the CPU gets numba or
+numpy, as on a machine without a GPU, and a pinned torchvision backend runs on the
+CPU too.
+
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
 

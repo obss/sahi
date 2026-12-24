@@ -8,6 +8,9 @@ Usage:
 """
 
 import sys
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from sahi.utils.import_utils import is_available
 
@@ -18,6 +21,7 @@ VALID_BACKENDS = ("auto", "numpy", "numba", "torchvision")
 GPU_MATRIX_MIN_BOXES = 1024
 
 _backend: str = "auto"
+_device: ContextVar[str | None] = ContextVar("postprocess_device", default=None)
 _resolved_cache: str | None = None
 _auto_numba_available: bool | None = None
 
@@ -46,7 +50,7 @@ def set_postprocess_backend(name: str) -> None:
         pass
     tv_backend = sys.modules.get("sahi.postprocess._torchvision_backend")
     if tv_backend is not None:
-        tv_backend._get_device.cache_clear()
+        tv_backend._best_device.cache_clear()
 
 
 def get_postprocess_backend() -> str:
@@ -124,13 +128,33 @@ def resolve_operation_backend(func_type: str, match_metric: str, num_predictions
     """
     global _auto_numba_available
     backend = resolve_backend()
-    if backend != "torchvision" or _backend != "auto" or num_predictions >= GPU_MATRIX_MIN_BOXES:
+    if backend != "torchvision" or _backend != "auto":
         return backend
-    if func_type == "nmm" or (func_type == "nms" and match_metric == "IOU"):
+    # a model on the CPU gets what a machine without a GPU gets
+    on_cpu = (get_postprocess_device() or "").startswith("cpu")
+    gpu_op = (
+        num_predictions >= GPU_MATRIX_MIN_BOXES or func_type == "nmm" or (func_type, match_metric) == ("nms", "IOU")
+    )
+    if gpu_op and not on_cpu:
         return backend
     if _auto_numba_available is None:
         _auto_numba_available = is_available("numba")
-    return "numba" if _auto_numba_available else backend
+    return "numba" if _auto_numba_available else "numpy" if on_cpu else backend
+
+
+@contextmanager
+def postprocess_device(device: object) -> Generator[None]:
+    """Run the postprocessing inside on ``device``, the device of the model. ``None`` picks the best one."""
+    token = _device.set(None if device is None else str(device))
+    try:
+        yield
+    finally:
+        _device.reset(token)
+
+
+def get_postprocess_device() -> str | None:
+    """Return the device set with ``postprocess_device``, or None to pick the best one."""
+    return _device.get()
 
 
 def disable_auto_numba() -> None:

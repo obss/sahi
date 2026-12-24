@@ -15,6 +15,7 @@ from sahi.annotation import ObjectAnnotation
 from sahi.auto_model import AutoDetectionModel
 from sahi.logger import logger
 from sahi.models.base import DetectionModel, predict_slice_batches
+from sahi.postprocess.backends import postprocess_device
 from sahi.postprocess.combine import (
     GreedyNMMPostprocess,
     LSNMSPostprocess,
@@ -172,7 +173,8 @@ def get_prediction(
         )
 
         if postprocess is not None:
-            object_prediction_list = postprocess(object_prediction_list)
+            with postprocess_device(detection_model.device):
+                object_prediction_list = postprocess(object_prediction_list)
 
         durations_in_seconds["postprocess"] = time.perf_counter() - time_start
 
@@ -403,7 +405,8 @@ def get_sliced_prediction(
 
             if merge_buffer_length is not None and len(object_prediction_list) > merge_buffer_length:
                 postprocess_time_start = time.time()
-                object_prediction_list = postprocess(object_prediction_list)
+                with postprocess_device(detection_model.device):
+                    object_prediction_list = postprocess(object_prediction_list)
                 postprocess_time += time.time() - postprocess_time_start
 
             if progress_callback is not None:
@@ -427,7 +430,8 @@ def get_sliced_prediction(
 
         if len(object_prediction_list) > 1:
             postprocess_time_start = time.time()
-            object_prediction_list = postprocess(object_prediction_list)
+            with postprocess_device(detection_model.device):
+                object_prediction_list = postprocess(object_prediction_list)
             postprocess_time += time.time() - postprocess_time_start
 
         time_end = time.perf_counter() - time_start

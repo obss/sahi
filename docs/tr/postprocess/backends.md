@@ -36,6 +36,10 @@ hızlıdır. IOU NMS (`torchvision.ops.nms`), NMM ve daha büyük girdiler
 torchvision üzerinde çalışır. Tüm işlemleri tek bir backend'de çalıştırmak için
 `set_postprocess_backend` ile backend'i sabitleyin.
 
+Postprocess, modelin cihazında çalışır. CPU'daki bir model, GPU'su olmayan bir
+makinede olduğu gibi numba veya numpy kullanır, sabitlenmiş torchvision backend'i
+de CPU'da çalışır.
+
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
 
