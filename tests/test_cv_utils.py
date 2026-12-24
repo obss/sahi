@@ -1,5 +1,6 @@
 """Tests for computer vision utility functions."""
 
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -439,6 +440,14 @@ def test_read_image_fallbacks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(skimage.io, "imread", lambda path: _PIXELS)
     assert read_image_size(str(broken)) == (53, 37)
     np.testing.assert_array_equal(read_image_as_pil(str(broken), return_arr=True), _PIXELS)
+
+    # without skimage both readers say what to install
+    monkeypatch.setitem(sys.modules, "skimage.io", None)
+    monkeypatch.setattr(cv, "_imread", lambda *args: None)
+    with pytest.raises(ImportError, match="scikit-image"):
+        read_large_image(image_path)
+    with pytest.raises(ImportError, match="scikit-image"):
+        read_image_as_pil(str(broken))
 
     with pytest.raises(FileNotFoundError):
         read_image_size(str(tmp_path / "missing.png"))

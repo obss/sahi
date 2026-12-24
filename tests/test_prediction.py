@@ -1,6 +1,7 @@
 """Tests for PredictionScore and PredictionResult."""
 
 import importlib.util
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -52,9 +53,18 @@ def test_prediction_result_exports(image_type: str, tmp_path: Path) -> None:
     assert [a["segmentation"] == [] for a in annotations] == [True, False]
     assert [a["image_id"] for a in result.to_coco_predictions(image_id=7)] == [7, 7]
 
+    # nothing to convert needs no imantics
+    assert PredictionResult(object_prediction_list=[], image=array).to_imantics_annotations() == []
     if importlib.util.find_spec("imantics") is None:
         with pytest.raises(ImportError, match="imantics"):
             result.to_imantics_annotations()
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, "fiftyone", None)
+        with pytest.raises(ImportError, match="install -U fiftyone"):
+            result.to_fiftyone_detections()
+        with pytest.raises(ImportError, match="install -U fiftyone"):
+            predictions[0].to_fiftyone_detection(image_height=20, image_width=30)
 
     pytest.importorskip("fiftyone")
     detections = result.to_fiftyone_detections()
