@@ -533,7 +533,9 @@ Available RF-DETR models: `RFDETRBase`, `RFDETRNano`, `RFDETRSmall`, `RFDETRMedi
 `RFDETRSegNano`, `RFDETRSegSmall`, `RFDETRSegMedium`, `RFDETRSegLarge`, `RFDETRSegXLarge`, `RFDETRSeg2XLarge`.
 
 `category_mapping` determines `num_classes`, so a custom model needs it or the head will not match
-the checkpoint. `image_size` is only applied when `model_path` is set.
+the checkpoint. Without a `category_mapping` the model keeps rfdetr's default classes, so the
+pretrained COCO models need no mapping. With rfdetr 1.7 or newer the predictions also get rfdetr's
+class names. `image_size` is only applied when `model_path` is set.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_roboflow.ipynb)
 

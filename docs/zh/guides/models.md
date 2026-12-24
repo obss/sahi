@@ -507,7 +507,7 @@ result = get_sliced_prediction(
 
 可用的 RF-DETR 模型包括：`RFDETRBase`、`RFDETRNano`、`RFDETRSmall`、`RFDETRMedium`、`RFDETRLarge`、`RFDETRSegNano`、`RFDETRSegSmall`、`RFDETRSegMedium`、`RFDETRSegLarge`、`RFDETRSegXLarge`、`RFDETRSeg2XLarge`。
 
-`category_mapping` 决定 `num_classes`，因此自定义模型必须提供该参数，否则模型头将无法与检查点匹配。只有设置了 `model_path` 时，`image_size` 才会生效。
+`category_mapping` 决定 `num_classes`，因此自定义模型必须提供该参数，否则模型头将无法与检查点匹配。未提供 `category_mapping` 时，模型使用 rfdetr 的默认类别，因此预训练的 COCO 模型无需映射。使用 rfdetr 1.7 或更高版本时，预测结果还会使用 rfdetr 给出的类别名称。只有设置了 `model_path` 时，`image_size` 才会生效。
 
 [![在 Colab 中打开](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/obss/sahi/blob/main/demo/inference_for_roboflow.ipynb)
 
