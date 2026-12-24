@@ -8,6 +8,42 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.17.0 发布说明
+
+此版本加快了文件夹推理，允许完整图像这一步以更大的尺寸运行，并修复了检测框检查、掩码中的孔洞、分割评估以及一些模型的边界情况。
+
+### ✨ 新功能
+
+- **完整图像这一步可以使用比切片更大的尺寸** ([#1597](https://github.com/obss/sahi/pull/1597))。向 `get_sliced_prediction` 传入 `standard_pred_image_size`，例如 1920。在 VisDrone test-dev 上使用 yolo26n 时，AP 从 6.1 提高到 7.6。
+
+### ⚡ 性能
+
+- **文件夹推理时，在预测当前图像的同时读取下一张图像** ([#1596](https://github.com/obss/sahi/pull/1596))。在 GPU 上用 yolo11n 处理 24 张 2400 万像素的图像时，`predict` 每张图像耗时从 175 ms 降到 123 ms，约快 30%，预测结果相同。
+- **检测框检查更快** ([#1595](https://github.com/obss/sahi/pull/1595))。创建一个预测的耗时减少约 9%。
+
+### 👀 值得注意
+
+- **坐标颠倒、为负、为 NaN 或无穷大的检测框会报错** ([#1595](https://github.com/obss/sahi/pull/1595))，不再在之后得到错误的面积。
+- **未知的 `match_metric` 会报错，不再默默使用 IOS** ([#1589](https://github.com/obss/sahi/pull/1589))，小写名称如 `"iou"` 也可以使用。
+- **所有模型在每次预测时读取 `image_size`** ([#1597](https://github.com/obss/sahi/pull/1597))，因此加载后修改它也会生效。以对象形式传入的 Hugging Face 模型现在也会使用 `image_size`。
+
+### 🐛 修复
+
+- **合并和导出掩码时保留掩码中的孔洞** ([#1592](https://github.com/obss/sahi/pull/1592))。
+- **分割评估按掩码面积而不是检测框面积划分尺寸组** ([#1591](https://github.com/obss/sahi/pull/1591))。
+- **本地 RF-DETR 模型无需 `category_mapping` 即可加载** ([#1590](https://github.com/obss/sahi/pull/1590))，并保留 rfdetr 的类别名称。
+- **`agg_prediction` 中最后一个预测也会得到阅读顺序编号** ([#1593](https://github.com/obss/sahi/pull/1593))。
+- **`torch_to_numpy` 不再修改输入张量，并支持 uint8 图像** ([#1594](https://github.com/obss/sahi/pull/1594))。
+- **扩展后的检测框保持在图像范围内** ([#1595](https://github.com/obss/sahi/pull/1595))。
+
+### 📚 文档
+
+- **切片推理指南说明完整图像会缩放到 `image_size`** ([#1597](https://github.com/obss/sahi/pull/1597))，包括英文、土耳其文和中文版本。
+
+### 🙏 致谢
+
+感谢 [@baimocn](https://github.com/baimocn)、[@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@anganger](https://github.com/anganger)、[@Zephyr4772](https://github.com/Zephyr4772)、[@Egbertjing](https://github.com/Egbertjing)、[@sinanonur](https://github.com/sinanonur) 和 [@MohammadHijjawi97](https://github.com/MohammadHijjawi97) 为此版本所做的贡献。
+
 ## 🚀 SAHI v0.16.0 发布说明
 
 此版本新增支持文本提示词的 SAM 3，加快了视频读取，并修复了后处理和 Hugging Face 模型中检测框丢失或合并结果不一致的问题。
