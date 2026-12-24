@@ -83,3 +83,75 @@ def test_classwise_ap_ignores_category_list_order(tmp_path: Path) -> None:
     results = run(tmp_path, DATA / "result.json", "pycocotools", dataset=dataset, classwise=True)
 
     assert results["results_per_category"] == expected
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "error", "match"),
+    [
+        pytest.param({"metric": "proposal"}, KeyError, "metric proposal is not supported", id="metric"),
+        pytest.param({"areas": [1, 2]}, ValueError, "3 integers", id="areas"),
+        pytest.param({"metric_items": "AR@10"}, KeyError, "metric item AR@10 is not supported", id="metric-item"),
+    ],
+)
+def test_evaluate_core_rejects_invalid_input(kwargs: dict, error: type[Exception], match: str) -> None:
+    from pycocotools.coco import COCO
+    from pycocotools.cocoeval import COCOeval
+
+    from sahi.scripts.coco_evaluation import evaluate_core
+
+    with pytest.raises(error, match=match):
+        evaluate_core(str(DATA / "dataset.json"), str(DATA / "result.json"), COCO, COCOeval, **kwargs)
+
+
+def test_evaluate_core_defaults(tmp_path: Path) -> None:
+    """Known metric items pass, and the results are written next to the result file."""
+    from pycocotools.coco import COCO
+    from pycocotools.cocoeval import COCOeval
+
+    from sahi.scripts.coco_evaluation import evaluate_core
+
+    result = tmp_path / "result.json"
+    result.write_text((DATA / "result.json").read_text())
+    output = evaluate_core(str(DATA / "dataset.json"), str(result), COCO, COCOeval, metric_items=["mAP", "mAP50"])
+    assert output["export_path"] == str(tmp_path / "eval.json")
+    assert json.loads((tmp_path / "eval.json").read_text()) == output["eval_results"]
+
+
+def test_summarize_recall_per_iou_and_category() -> None:
+    """Recall at one IoU threshold and category is the mean of that slice of the recall array."""
+    import numpy as np
+    from pycocotools.coco import COCO
+    from pycocotools.cocoeval import COCOeval
+
+    from sahi.scripts.coco_evaluation import _cocoeval_summarize
+
+    coco_gt = COCO(str(DATA / "dataset.json"))
+    coco_eval: Any = COCOeval(coco_gt, coco_gt.loadRes(str(DATA / "result.json")), "bbox")
+    coco_eval.evaluate()
+    coco_eval.accumulate()
+    recall = coco_eval.eval["recall"][0, :, 0, 2]  # IoU 0.5, every category, all areas, 100 detections
+    category = int(np.flatnonzero(recall > -1)[0])
+
+    value = _cocoeval_summarize(coco_eval, ap=0, iouThr=0.5, catIdx=category, maxDets=100)
+
+    assert value == recall[category]
+
+
+@pytest.mark.parametrize(
+    ("backend", "missing", "error", "match"),
+    [
+        pytest.param("other", None, ValueError, "unknown backend 'other'", id="unknown"),
+        pytest.param("pycocotools", "pycocotools", ModuleNotFoundError, "pip install -U pycocotools", id="pycocotools"),
+        pytest.param("ultrafast", "ultrafast_pycocotools", ModuleNotFoundError, "sahi\\[ultrafast\\]", id="ultrafast"),
+    ],
+)
+def test_evaluate_needs_a_known_installed_backend(
+    monkeypatch: pytest.MonkeyPatch, backend: Any, missing: str | None, error: type[Exception], match: str
+) -> None:
+    import sys
+
+    if missing is not None:
+        monkeypatch.setitem(sys.modules, missing, None)
+        monkeypatch.setitem(sys.modules, f"{missing}.coco", None)
+    with pytest.raises(error, match=match):
+        evaluate(str(DATA / "dataset.json"), str(DATA / "result.json"), backend=backend)
