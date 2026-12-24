@@ -469,6 +469,27 @@ class TestCocoUtils:
             assert all(image["id"] >= 100 for image in derived_coco.json["images"])
             assert len(derived_coco.json["images"]) == sum(len(image.annotations) > 0 for image in derived_coco.images)
 
+    def test_prediction_array_image_ids_match_json_without_negative_samples(self) -> None:
+        """Test that predictions keep pointing to their image when images without annotations are ignored."""
+        from sahi.utils.coco import Coco, CocoAnnotation, CocoCategory, CocoImage, CocoPrediction
+
+        coco = Coco(ignore_negative_samples=True)
+        coco.add_category(CocoCategory(id=1, name="a"))
+        # file name, has annotation, prediction score
+        for name, has_annotation, score in [("0", False, 0.1), ("1", True, None), ("2", True, 0.3), ("3", True, 0.4)]:
+            coco_image = CocoImage(file_name=f"{name}.jpg", height=10, width=10)
+            if has_annotation:
+                coco_image.add_annotation(CocoAnnotation(bbox=[1, 1, 3, 3], category_id=1, category_name="a"))
+            if score is not None:
+                coco_image.add_prediction(
+                    CocoPrediction(bbox=[1, 1, 3, 3], category_id=1, category_name="a", score=score)
+                )
+            coco.add_image(coco_image)
+
+        image_id_to_name = {image["id"]: image["file_name"] for image in coco.json["images"]}
+        scores = {image_id_to_name[pred["image_id"]]: pred["score"] for pred in coco.prediction_array}
+        assert scores == {"2.jpg": 0.3, "3.jpg": 0.4}
+
     def test_coco2yolo(self) -> None:
         """Test exporting COCO format to YOLO format."""
         from sahi.utils.coco import Coco
