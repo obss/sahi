@@ -97,35 +97,35 @@ SAHI 还可以选择在缩放到模型输入尺寸（`image_size`）的**完整�
 ```python
 from sahi import AutoDetectionModel
 from sahi.predict import get_sliced_prediction
+from sahi.presets import load_preset
 
-# 加载模型时选择预设
+# 模型参数传给 from_pretrained，预测参数传给 get_sliced_prediction
+preset = load_preset("balanced")
 detection_model = AutoDetectionModel.from_pretrained(
     model_type="ultralytics",
     model_path="yolo26n.pt",
-    preset="balanced",
+    **preset.model,
 )
-
-# 切片尺寸、批大小等参数由预设决定
-result = get_sliced_prediction("image.jpg", detection_model)
+result = get_sliced_prediction("image.jpg", detection_model, **preset.predict)
 
 # 自己传入的参数优先，其余仍来自预设
-result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
+result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict, "batch_size": 4})
 ```
 
 | 预设 | 具体设置 | 适用场景 | 速度\* |
 | --- | --- | --- | --- |
-| `balanced` | 640 切片，每批 8 个，外加缩放到 640 的完整图像 | 通用。检出的大型目标与默认设置一样多 | 约 3 倍 |
-| `fast` | 640 切片，每批 8 个，不处理完整图像 | 追求速度，大型目标不太重要时 | 4 至 7 倍 |
-| `precise` | 仅处理缩放到 1920 的完整图像。大于 1920 的图像还会切分为 1920 切片 | 减少误检，大型目标不太重要时 | 约 4 倍 |
-| `thorough` | 640 切片，每批 8 个，外加缩放到 1920 的完整图像 | 尽可能多地检出目标 | 2 至 2.5 倍 |
+| `balanced` | 640 切片，每批 8 个，外加缩放到 640 的完整图像 | 通用。检出的大型目标与默认设置一样多 | 约 2 至 3 倍 |
+| `fast` | 640 切片，每批 8 个，不处理完整图像 | 追求速度，大型目标不太重要时 | 2 至 7 倍 |
+| `precise` | 仅处理缩放到 1920 的完整图像。大于 1920 的图像还会切分为 1920 切片，每批 8 个 | 减少误检，大型目标不太重要时 | 2.5 至 4.5 倍 |
+| `thorough` | 640 切片，每批 8 个，外加缩放到 1920 的完整图像 | 尽可能多地检出目标 | 1 至 2.5 倍 |
 
-所有预设在 NVIDIA GPU 上都以 FP16 运行 Ultralytics 模型。
+所有预设在 NVIDIA GPU 上都以 FP16 运行 Ultralytics 模型。`sahi predict` 命令通过 `--preset` 使用相同的预设，命令行中输入的选项优先。此时 `image_size` 和 `half` 仅用于 Ultralytics 模型。
 
 \* 与不使用预设的 `get_sliced_prediction`（逐个处理切片）相比，在 NVIDIA GPU 上使用 YOLO26 模型对无人机图像测得。
 
 预设假定模型以 640x640 训练。如果模型以其他尺寸训练，请同时传入 `image_size`。RT-DETR 模型以及未使用 `dynamic=True` 导出的模型，使用 `precise` 时可能漏检许多目标。
 
-如需使用自己的参数，将其写入 YAML 文件并传入路径，`preset="my_preset.yaml"`。每一行都是可选的。下面是 `thorough` 的参数：
+如需使用自己的参数，将其写入 YAML 文件并传入路径，`load_preset("my_preset.yaml")` or `--preset my_preset.yaml`。每一行都是可选的。下面是 `thorough` 的参数：
 
 ```yaml
 image_size: 640                # 每个切片的模型输入尺寸

@@ -126,36 +126,36 @@ A preset is a ready-made set of settings for one goal, a starting point without 
 ```python
 from sahi import AutoDetectionModel
 from sahi.predict import get_sliced_prediction
+from sahi.presets import load_preset
 
-# choose a preset when loading the model
+# the model settings go to from_pretrained, the prediction settings to get_sliced_prediction
+preset = load_preset("balanced")
 detection_model = AutoDetectionModel.from_pretrained(
     model_type="ultralytics",
     model_path="yolo26n.pt",
-    preset="balanced",
+    **preset.model,
 )
-
-# the preset sets the slice size, batch size and the other settings
-result = get_sliced_prediction("image.jpg", detection_model)
+result = get_sliced_prediction("image.jpg", detection_model, **preset.predict)
 
 # arguments you pass yourself win over the preset, the rest stays
-result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
+result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict, "batch_size": 4})
 ```
 
 | Preset | What it does | Best for | Speed\* |
 | --- | --- | --- | --- |
-| `balanced` | Slices of 640 in batches of 8, plus the full image resized to 640 | General use. Finds as many large objects as the defaults | about 3x |
-| `fast` | Slices of 640 in batches of 8, without the full image | Speed, when large objects matter less | 4x to 7x |
-| `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 | Few false detections, when large objects matter less | about 4x |
-| `thorough` | Slices of 640 in batches of 8, plus the full image resized to 1920 | Finding as many objects as possible | 2x to 2.5x |
+| `balanced` | Slices of 640 in batches of 8, plus the full image resized to 640 | General use. Finds as many large objects as the defaults | about 2x to 3x |
+| `fast` | Slices of 640 in batches of 8, without the full image | Speed, when large objects matter less | 2x to 7x |
+| `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 in batches of 8 | Few false detections, when large objects matter less | 2.5x to 4.5x |
+| `thorough` | Slices of 640 in batches of 8, plus the full image resized to 1920 | Finding as many objects as possible | 1x to 2.5x |
 
-All presets run Ultralytics models in FP16 on an NVIDIA GPU.
+All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win over it. There `image_size` and `half` are only used for Ultralytics models.
 
 \* Compared with `get_sliced_prediction` without a preset, which runs the slices one at a time. Measured on drone images with YOLO26 models on an NVIDIA GPU.
 
 The presets assume a model trained at 640x640. Pass `image_size` as well if yours was trained at another size. RT-DETR
 models and exports without `dynamic=True` can miss many objects with `precise`.
 
-To use your own settings, put them in a YAML file and pass its path, `preset="my_preset.yaml"`. Every line is optional.
+To use your own settings, put them in a YAML file and pass its path, `load_preset("my_preset.yaml")` or `--preset my_preset.yaml`. Every line is optional.
 This file has the settings of `thorough`:
 
 ```yaml

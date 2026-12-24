@@ -97,35 +97,35 @@ Sliced Inference en çok şu durumlarda fayda sağlar:
 ```python
 from sahi import AutoDetectionModel
 from sahi.predict import get_sliced_prediction
+from sahi.presets import load_preset
 
-# modeli yüklerken bir ön ayar seçin
+# model ayarları from_pretrained'e, tahmin ayarları get_sliced_prediction'a gider
+preset = load_preset("balanced")
 detection_model = AutoDetectionModel.from_pretrained(
     model_type="ultralytics",
     model_path="yolo26n.pt",
-    preset="balanced",
+    **preset.model,
 )
-
-# dilim boyutu, batch boyutu ve diğer ayarlar ön ayardan gelir
-result = get_sliced_prediction("image.jpg", detection_model)
+result = get_sliced_prediction("image.jpg", detection_model, **preset.predict)
 
 # kendi verdiğiniz argümanlar önceliklidir, diğerleri ön ayardan gelir
-result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
+result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict, "batch_size": 4})
 ```
 
 | Ön ayar | Ne yapar | En uygun olduğu durum | Hız\* |
 | --- | --- | --- | --- |
-| `balanced` | 8'li batch'lerle 640'lık dilimler ve 640'a boyutlandırılmış tam görsel | Genel kullanım. Varsayılan ayarlar kadar büyük nesne bulur | yaklaşık 3x |
-| `fast` | 8'li batch'lerle 640'lık dilimler, tam görsel yok | Hız, büyük nesneler daha az önemliyse | 4x ile 7x arası |
-| `precise` | Yalnızca 1920'ye boyutlandırılmış tam görsel. 1920'den büyük görsellerde ayrıca 1920'lik dilimler | Az yanlış tespit, büyük nesneler daha az önemliyse | yaklaşık 4x |
-| `thorough` | 8'li batch'lerle 640'lık dilimler ve 1920'ye boyutlandırılmış tam görsel | Olabildiğince çok nesne bulmak | 2x ile 2,5x arası |
+| `balanced` | 8'li batch'lerle 640'lık dilimler ve 640'a boyutlandırılmış tam görsel | Genel kullanım. Varsayılan ayarlar kadar büyük nesne bulur | yaklaşık 2x ile 3x arası |
+| `fast` | 8'li batch'lerle 640'lık dilimler, tam görsel yok | Hız, büyük nesneler daha az önemliyse | 2x ile 7x arası |
+| `precise` | Yalnızca 1920'ye boyutlandırılmış tam görsel. 1920'den büyük görsellerde ayrıca 8'li batch'lerle 1920'lik dilimler | Az yanlış tespit, büyük nesneler daha az önemliyse | 2,5x ile 4,5x arası |
+| `thorough` | 8'li batch'lerle 640'lık dilimler ve 1920'ye boyutlandırılmış tam görsel | Olabildiğince çok nesne bulmak | 1x ile 2,5x arası |
 
-Tüm ön ayarlar, NVIDIA GPU'da Ultralytics modellerini FP16 ile çalıştırır.
+Tüm ön ayarlar, NVIDIA GPU'da Ultralytics modellerini FP16 ile çalıştırır. `sahi predict` komutu aynı ön ayarları `--preset` ile alır ve yazdığınız seçenekler önceliklidir. Orada `image_size` ve `half` yalnızca Ultralytics modellerinde kullanılır.
 
 \* Dilimleri tek tek işleyen ön ayarsız `get_sliced_prediction` ile karşılaştırma. Drone görsellerinde, YOLO26 modelleriyle ve bir NVIDIA GPU'da ölçülmüştür.
 
 Ön ayarlar 640x640 boyutunda eğitilmiş bir model varsayar. Modeliniz başka bir boyutta eğitildiyse `image_size` değerini de verin. RT-DETR modelleri ve `dynamic=True` olmadan dışa aktarılan modeller `precise` ile birçok nesneyi kaçırabilir.
 
-Kendi ayarlarınızı kullanmak için bir YAML dosyasına yazın ve yolunu verin, `preset="my_preset.yaml"`. Her satır isteğe bağlıdır. Bu dosyada `thorough` ayarları var:
+Kendi ayarlarınızı kullanmak için bir YAML dosyasına yazın ve yolunu verin, `load_preset("my_preset.yaml")` or `--preset my_preset.yaml`. Her satır isteğe bağlıdır. Bu dosyada `thorough` ayarları var:
 
 ```yaml
 image_size: 640                # her dilim için model girdi boyutu
