@@ -10,7 +10,7 @@ import pytest
 
 from sahi.logger import logger
 from sahi.utils.coco import merge, update_categories
-from sahi.utils.file import load_json
+from sahi.utils.file import load_json, load_yaml
 
 
 class TestCocoUtils:
@@ -538,7 +538,6 @@ class TestCocoUtils:
 
     def test_yolo_class_ids_are_positions_in_names(self, tmp_path: Path) -> None:
         """Write each label with the position of its category in the data yaml names list."""
-        import yaml
         from PIL import Image
 
         from sahi.utils.coco import Coco
@@ -557,7 +556,7 @@ class TestCocoUtils:
 
         coco.export_as_yolo(output_dir=str(output), disable_symlink=True)
 
-        names = yaml.safe_load((output / "data.yml").read_text())["names"]
+        names = load_yaml(output / "data.yml")["names"]
         class_ids = [int(line.split()[0]) for line in (output / "train" / "photo.txt").read_text().splitlines()]
         assert [names[class_id] for class_id in class_ids] == ["human", "car"]
 
@@ -1005,7 +1004,6 @@ class TestCocoUtils:
         self, tmp_path: Path, val_categories: dict[int, str], expected_names: list[str]
     ) -> None:
         """Write the labels of both splits with positions in the one names list of the data yaml."""
-        import yaml
         from PIL import Image
 
         from sahi.utils.coco import Coco, export_coco_as_yolo
@@ -1030,7 +1028,7 @@ class TestCocoUtils:
             disable_symlink=True,
         )
 
-        data = yaml.safe_load(Path(yaml_path).read_text())
+        data = load_yaml(yaml_path)
         assert data["names"] == expected_names
         assert data["nc"] == len(expected_names)
         for label, written in (("train/train.txt", ["human", "car"]), ("val/val.txt", list(val_categories.values()))):
