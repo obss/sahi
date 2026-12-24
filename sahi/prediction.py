@@ -1,6 +1,5 @@
 """Prediction classes for object detection results."""
 
-import copy
 from typing import Any
 
 import numpy as np
@@ -27,13 +26,8 @@ class PredictionScore:
         Args:
             value: prediction score between 0 and 1.
         """
-        # if score is a numpy object, convert it to python variable
-        if isinstance(value, np.ndarray):
-            value = copy.deepcopy(value).tolist()
-        elif isinstance(value, np.generic):
-            value = value.tolist()
-        # set score
-        self.value: float = value
+        # numpy scores become a python float, so they can be saved as json
+        self.value: float = float(value.item()) if isinstance(value, (np.ndarray, np.generic)) else value
 
     def is_greater_than_threshold(self, threshold: float) -> bool:
         """Check if score is greater than threshold."""
