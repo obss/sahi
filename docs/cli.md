@@ -193,7 +193,7 @@ results ordered by misdetections.
 
 ### Options
 
-- `--iou_threshold 0.5` - Set IOU threshold for FP/TP classification
+- `--iou_thresh 0.5` - Set IOU threshold for FP/TP classification
 
 ---
 

@@ -65,7 +65,7 @@ sahi coco fiftyone \
 FP/TP sınıflandırması için IOU eşiğini belirleyin:
 
 ```bash
-sahi coco fiftyone --iou_threshold 0.5 \
+sahi coco fiftyone --iou_thresh 0.5 \
   --image_dir dir/to/images \
   --dataset_json_path dataset.json \
   cocoresult1.json
