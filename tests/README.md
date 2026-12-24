@@ -35,8 +35,8 @@ still runs. Some backends are also limited by Python version:
 `.github/workflows/ci.yml` runs the suite on Python 3.10 to 3.15 on Ubuntu, and
 on Python 3.12 on macOS and Windows. `test_cli.py` runs the `sahi` CLI commands.
 Tests marked `huggingface` run on Ubuntu with Python 3.10 and 3.14, and tests
-marked `roboflow` on Ubuntu with Python 3.12. The Ubuntu Python 3.12 job also
-measures coverage and fails when the total drops below 92%. To skip them locally:
+marked `roboflow` on Ubuntu with Python 3.12. The Ubuntu Python 3.14 job also
+measures coverage and fails when the total drops below 96%. To skip them locally:
 
 ```bash
 uv run pytest -n auto -m "not huggingface and not roboflow"

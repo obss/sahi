@@ -144,11 +144,17 @@ jobs:
           # instead of failing the whole run. Single line so it works on both bash and Windows PowerShell.
           # --no-sync runs in the environment installed above as is.
           # loadgroup keeps tests that share a loaded model (xdist_group) on one worker.
-          # Coverage runs on one job only, and fails it when the total drops below the limit.
-          uv run --no-sync pytest ${{ matrix.skip-roboflow && '-m "not huggingface and not roboflow"' || matrix.skip-huggingface && '-m "not huggingface"' || '' }} ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12' && '--cov=sahi --cov-report=term-missing:skip-covered --cov-fail-under=92' || '' }} --capture=no -n auto --dist loadgroup --durations=15 --reruns 3 --reruns-delay 10 --only-rerun "(?i)(connect|connection|timed? *out|timeout|HTTPError|couldn't connect|We couldn't connect|max retries|temporarily unavailable|ConnectionError|ReadTimeout)"
+          # Coverage runs on the 3.14 job, which also runs the huggingface tests, and fails it below the limit.
+          uv run --no-sync pytest ${{ matrix.skip-roboflow && '-m "not huggingface and not roboflow"' || matrix.skip-huggingface && '-m "not huggingface"' || '' }} ${{ matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14' && '--cov=sahi --cov-report=term-missing:skip-covered --cov-report=html --cov-fail-under=96' || '' }} --capture=no -n auto --dist loadgroup --durations=15 --reruns 3 --reruns-delay 10 --only-rerun "(?i)(connect|connection|timed? *out|timeout|HTTPError|couldn't connect|We couldn't connect|max retries|temporarily unavailable|ConnectionError|ReadTimeout)"
       - name: Test the sahi command
         # The other CLI commands run as tests in tests/test_cli.py.
         run: uv run --no-sync sahi version
+      - name: Upload the coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-html
+          path: htmlcov
 
   schedule-test:
     name:
