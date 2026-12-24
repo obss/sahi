@@ -36,9 +36,9 @@ hızlıdır. IOU NMS (`torchvision.ops.nms`), NMM ve daha büyük girdiler
 torchvision üzerinde çalışır. Tüm işlemleri tek bir backend'de çalıştırmak için
 `set_postprocess_backend` ile backend'i sabitleyin.
 
-Postprocess, modelin cihazında çalışır. CPU'daki bir model, GPU'su olmayan bir
-makinede olduğu gibi numba veya numpy kullanır, sabitlenmiş torchvision backend'i
-de CPU'da çalışır.
+`get_prediction` ve `get_sliced_prediction`, torchvision backend'ini modelin
+cihazında çalıştırır. CPU'daki bir model kutularını CPU'da, `cuda:1` üzerindeki bir
+model ise `cuda:1` üzerinde birleştirir.
 
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
@@ -60,7 +60,7 @@ set_postprocess_backend("numpy")
 # Force numba JIT (install with: pip install numba)
 set_postprocess_backend("numba")
 
-# Force torchvision GPU (install with: pip install torch torchvision)
+# Force torchvision (install with: pip install torch torchvision)
 set_postprocess_backend("torchvision")
 
 # Restore auto-detection

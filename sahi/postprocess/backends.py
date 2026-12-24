@@ -128,24 +128,19 @@ def resolve_operation_backend(func_type: str, match_metric: str, num_predictions
     """
     global _auto_numba_available
     backend = resolve_backend()
-    if backend != "torchvision" or _backend != "auto":
+    if backend != "torchvision" or _backend != "auto" or num_predictions >= GPU_MATRIX_MIN_BOXES:
         return backend
-    # a model on the CPU gets what a machine without a GPU gets
-    on_cpu = (get_postprocess_device() or "").startswith("cpu")
-    gpu_op = (
-        num_predictions >= GPU_MATRIX_MIN_BOXES or func_type == "nmm" or (func_type, match_metric) == ("nms", "IOU")
-    )
-    if gpu_op and not on_cpu:
+    if func_type == "nmm" or (func_type == "nms" and match_metric == "IOU"):
         return backend
     if _auto_numba_available is None:
         _auto_numba_available = is_available("numba")
-    return "numba" if _auto_numba_available else "numpy" if on_cpu else backend
+    return "numba" if _auto_numba_available else backend
 
 
 @contextmanager
 def postprocess_device(device: object) -> Generator[None]:
     """Run the postprocessing inside on ``device``, the device of the model. ``None`` picks the best one."""
-    token = _device.set(None if device is None else str(device))
+    token = _device.set(None if device is None else str(device).lower())
     try:
         yield
     finally:
