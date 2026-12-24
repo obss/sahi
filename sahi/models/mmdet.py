@@ -167,7 +167,10 @@ class MmdetDetectionModel(DetectionModel):
         if isinstance(image, np.ndarray):
             # https://github.com/obss/sahi/issues/265
             image = rgb_to_bgr(image)
-        prediction_result = self.model([image], image_size=self.image_size)
+        if isinstance(self.model, DetInferencerWrapper):
+            prediction_result = self.model([image], image_size=self.image_size)
+        else:
+            prediction_result = self.model([image])
 
         self._original_predictions = prediction_result["predictions"]
 

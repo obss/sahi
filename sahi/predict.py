@@ -423,7 +423,6 @@ def get_sliced_prediction(
                 exclude_classes_by_name=exclude_classes_by_name,
                 exclude_classes_by_id=exclude_classes_by_id,
             )
-            detection_model.image_size = original_image_size
             object_prediction_list.extend(prediction_result.object_prediction_list)
 
         if len(object_prediction_list) > 1:

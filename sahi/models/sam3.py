@@ -44,6 +44,8 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
             raise ValueError('SAM 3 needs text prompts, pass them as category_mapping={"0": "car", "1": "person"}')
         self.category_mapping = {str(ind): name for ind, name in enumerate(self.category_mapping.values())}
         self.model = model
+        # the predictor's own size, used when image_size is None
+        self._default_imgsz = getattr(getattr(model, "args", None), "imgsz", None)
 
     @property
     def has_mask(self) -> bool:
@@ -66,7 +68,9 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
             raise ValueError("Model is not loaded, load it by calling .load_model()")
         self.model.args.conf = self.confidence_threshold
         prompts = list(self.category_mapping.values())
-        self.model.args.imgsz = self.image_size or 1008
+        imgsz = self.image_size or self._default_imgsz
+        if imgsz:
+            self.model.args.imgsz = imgsz
         results = [self.model(rgb_to_bgr(image), text=prompts)[0] for image in images]
         self._original_predictions = self._extract_predictions(results)
         self._original_shapes = [image.shape for image in images]
