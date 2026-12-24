@@ -745,6 +745,7 @@ def predict(
     durations_in_seconds["export_files"] = 0
 
     input_type_str = "video frames" if source_is_video else "images"
+    export_names: set[tuple[Path, str]] = set()
     # read the next image from disk while the current one is predicted
     prefetched_images = None
     if isinstance(image_iterator, list) and len(image_iterator) > 1:
@@ -768,7 +769,18 @@ def predict(
         else:  # no process if source is single file
             relative_filepath = Path(image_path).name
 
-        filename_without_extension = Path(relative_filepath).stem
+        # images that differ only in their suffix would overwrite each other's exports
+        export_dir, image_stem = Path(relative_filepath).parent, Path(relative_filepath).stem
+        filename_without_extension = image_stem
+        name_increment = 2
+        while (export_dir, filename_without_extension) in export_names:
+            filename_without_extension = f"{image_stem}_{name_increment}"
+            name_increment += 1
+        export_names.add((export_dir, filename_without_extension))
+        if filename_without_extension != image_stem:
+            logger.warning(
+                f"'{image_stem}' is taken, exporting '{relative_filepath}' as '{filename_without_extension}'"
+            )
 
         # load image as an array once, slicing and the exports below all use it
         if prefetched_images is not None:
