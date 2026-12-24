@@ -1364,8 +1364,8 @@ def test_prediction_array(kwargs: dict, image_ids: list[int]) -> None:
     for score in (0.9, 0.4):
         first.add_prediction(CocoPrediction(bbox=[1, 1, 2, 2], category_id=0, category_name="car", score=score))
     second.add_prediction(CocoPrediction(segmentation=[[1, 1, 3, 1, 3, 3]], category_id=1, category_name="a", score=1))
-    # the second image has no label, so ignore_negative_samples drops it like create_coco_dict does,
-    # while the labelled image without predictions still takes an image id
+    # 2.jpg has no label, so ignore_negative_samples drops it like create_coco_dict does,
+    # while 0.jpg has a label but no predictions and still takes an image id
     for image in (labelled, first):
         image.add_annotation(CocoAnnotation(bbox=[1, 1, 2, 2], category_id=0, category_name="car"))
     for image in (labelled, first, second, negative):
@@ -1373,8 +1373,10 @@ def test_prediction_array(kwargs: dict, image_ids: list[int]) -> None:
 
     predictions = coco.prediction_array
     assert [p["image_id"] for p in predictions] == image_ids
+    # every prediction points at the id its image has in the dataset export
     dataset_ids = {image["file_name"]: image["id"] for image in coco.json["images"]}
-    assert predictions[0]["image_id"] == dataset_ids["1.jpg"]
+    files = [name for name in ("1.jpg", "1.jpg", "2.jpg") if name in dataset_ids]
+    assert [p["image_id"] for p in predictions] == [dataset_ids[name] for name in files]
     assert [p["id"] for p in predictions] == list(range(1, len(image_ids) + 1))
     assert predictions[0] == {
         "id": 1,
