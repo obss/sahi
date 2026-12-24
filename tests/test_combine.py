@@ -149,6 +149,13 @@ def test_backends_agree_on_random_input(n: int, restore_backend: None) -> None:
     for name in BACKENDS:
         assert results[name] == results["numpy"], name
 
+    from sahi.postprocess._numpy_backend import compute_metric_matrix
+
+    boxes = preds[:50, :4]
+    areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+    for metric in ("IOU", "IOS"):
+        np.testing.assert_allclose(np.diag(compute_metric_matrix(boxes, areas, metric)), 1, rtol=1e-6)
+
 
 def _object_predictions(preds: list) -> list[ObjectPrediction]:
     return [ObjectPrediction(bbox=p[:4], score=p[4], category_id=int(p[5]), category_name=str(p[5])) for p in preds]
