@@ -31,6 +31,7 @@ tags:
 - **FiftyOne 集成可以在当前版本的 FiftyOne 上使用** ([#1604](https://github.com/obss/sahi/pull/1604))。此前 `sahi coco fiftyone`、`sahi predict-fiftyone` 和 `create_fiftyone_dataset_from_coco_file` 在创建数据集时失败。
 - **类别没有 supercategory 时 `sahi coco analyse` 也能运行** ([#1605](https://github.com/obss/sahi/pull/1605))。
 - **YOLOv5 模型使用每次调用传入的 `confidence_threshold`** ([#1607](https://github.com/obss/sahi/pull/1607))，不再一直使用创建模型时的阈值。
+- **`sahi predict` 使用 `--dataset_json_path` 时，遇到面积为零的真实标注框不再崩溃** ([#1610](https://github.com/obss/sahi/pull/1610))。绘制时会跳过这些框，本次运行的预测结果都会保存。
 - **命令行中未知的命令和参数会指明是哪一个出错** ([#1601](https://github.com/obss/sahi/pull/1601))。
 
 ### 📚 文档
@@ -40,7 +41,7 @@ tags:
 
 ### 🙏 致谢
 
-感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@gvdnikhil](https://github.com/gvdnikhil) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
 
 ## 🚀 SAHI v0.17.0 发布说明
 

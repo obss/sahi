@@ -23,6 +23,7 @@ A release that drops two dependencies, picks devices more reliably, runs box mer
 - **The FiftyOne integration works with current FiftyOne** ([#1604](https://github.com/obss/sahi/pull/1604)). `sahi coco fiftyone`, `sahi predict-fiftyone` and `create_fiftyone_dataset_from_coco_file` failed while creating the dataset.
 - **`sahi coco analyse` works when categories have no supercategory** ([#1605](https://github.com/obss/sahi/pull/1605)).
 - **YOLOv5 models use the `confidence_threshold` of each call** ([#1607](https://github.com/obss/sahi/pull/1607)) instead of the one they were created with.
+- **`sahi predict` with `--dataset_json_path` no longer crashes on ground truth boxes without area** ([#1610](https://github.com/obss/sahi/pull/1610)). They are skipped when drawing, so the predictions of the run are saved.
 - **Unknown commands and flags on the command line say which one is wrong** ([#1601](https://github.com/obss/sahi/pull/1601)).
 
 ### 📚 Documentation
@@ -32,7 +33,7 @@ A release that drops two dependencies, picks devices more reliably, runs box mer
 
 ### 🙏 Thanks
 
-Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@gvdnikhil](https://github.com/gvdnikhil) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
 
 ## 🚀 SAHI v0.17.0 Release Notes
 
