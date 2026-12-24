@@ -959,6 +959,13 @@ class Coco:
                     coco_annotation.category_id = desired_category_id
                     # append updated annotation to target coco dict
                     updated_coco_image.add_annotation(coco_annotation)
+            # update predictions the same way
+            for coco_prediction in coco_image.predictions:
+                # a model can predict a category that is not in the dataset, drop those
+                desired_category_id = currentid2desiredid_mapping.get(coco_prediction.category_id)
+                if desired_category_id is not None:
+                    coco_prediction.category_id = desired_category_id
+                    updated_coco_image.add_prediction(coco_prediction)
             updated_coco.add_image(updated_coco_image)
 
         # overwrite instance
@@ -2007,7 +2014,7 @@ def create_coco_prediction_array(
 
     Args:
         images: List of CocoImage containing a list of CocoAnnotation.
-        ignore_negative_samples: If True, images without predictions are ignored.
+        ignore_negative_samples: If True, images without annotations are ignored, as in create_coco_dict.
         image_id_setting: How to assign image ids while exporting can be
             auto --> will assign id from scratch (<CocoImage>.id will be ignored)
             manual --> you will need to provide image ids in <CocoImage> instances (<CocoImage>.id can not be None)
@@ -2025,10 +2032,8 @@ def create_coco_prediction_array(
     for coco_image in images:
         # get coco predictions
         coco_predictions = coco_image.predictions
-        # get num predictions
-        num_predictions = len(coco_predictions)
-        # if ignore_negative_samples is True and no annotations, skip image
-        if ignore_negative_samples and num_predictions == 0:
+        # skip the images that create_coco_dict skips, otherwise the image ids of the two exports don't match
+        if ignore_negative_samples and len(coco_image.annotations) == 0:
             continue
         else:
             # get image_id
