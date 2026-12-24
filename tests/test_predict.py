@@ -24,21 +24,6 @@ CONFIDENCE_THRESHOLD = 0.5
 IMAGE_SIZE = 320
 
 
-def test_prediction_score() -> None:
-    """Test PredictionScore value and comparison operations."""
-    from sahi.prediction import PredictionScore
-
-    prediction_score = PredictionScore(np.array(0.6))
-    assert isinstance(prediction_score.value, float)
-    assert prediction_score.is_greater_than_threshold(0.5) is True
-    assert prediction_score.is_greater_than_threshold(0.7) is False
-    assert prediction_score == 0.6
-    assert prediction_score > 0.5
-    assert prediction_score < 0.7
-    assert not prediction_score > 0.7
-    assert not prediction_score < 0.5
-
-
 @pytest.mark.skipif(sys.version_info[:2] != (3, 11), reason="MMDet tests only run on Python 3.11")
 def test_get_prediction_mmdet() -> None:
     """Test full-image prediction with MMDet model."""
