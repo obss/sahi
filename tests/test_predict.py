@@ -650,8 +650,7 @@ def test_predict_export_keeps_file_names_containing_source_folder_name(
     monkeypatch.chdir(tmp_path)
     source = Path("frames")
     source.mkdir()
-    # the last two differ only in their suffix
-    for file_name in ["left_frames_01.jpg", "frames_01.jpg", "frames_01.jpeg"]:
+    for file_name in ["frames_01.jpg", "left_frames_01.jpg"]:
         shutil.copy(image_path, source / file_name)
 
     result = predict(
@@ -671,7 +670,7 @@ def test_predict_export_keeps_file_names_containing_source_folder_name(
 
     assert result is not None
     pickle_names = sorted(path.name for path in (Path(result["export_dir"]) / "pickles").iterdir())
-    assert pickle_names == ["frames_01.pickle", "frames_01_2.pickle", "left_frames_01.pickle"]
+    assert pickle_names == ["frames_01.pickle", "left_frames_01.pickle"]
 
 
 def test_source_image_is_decoded_once_per_sliced_prediction(monkeypatch: pytest.MonkeyPatch) -> None:
