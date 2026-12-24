@@ -138,8 +138,27 @@ class TestShapelyUtils:
         intersection_shapely_annotation = shapely_annotation.get_intersection(shapely_box)
 
         assert intersection_shapely_annotation.area == 0
-
         assert intersection_shapely_annotation.to_xywh() == []
+        assert intersection_shapely_annotation.to_xyxy() == []
+
+    def test_other_shapes_and_conversions(self) -> None:
+        """Aliases, the convex hull, a non-box intersection and a part without area."""
+        shapely_annotation = ShapelyAnnotation.from_coco_segmentation([[1, 1, 325, 125, 250, 200, 5, 200]])
+        assert shapely_annotation.to_coco_bbox() == shapely_annotation.to_xywh() == [1, 1, 324, 199]
+        assert shapely_annotation.to_voc_bbox() == shapely_annotation.to_xyxy() == [1, 1, 325, 200]
+        # the polygon is convex, so the hull has the same area
+        assert shapely_annotation.get_convex_hull_shapely_annotation().area == shapely_annotation.area == 41177
+
+        # a triangle is not a slice box, so the coordinates stay in the image frame
+        intersection = shapely_annotation.get_intersection(Polygon([(0, 0), (300, 0), (0, 300)]))
+        assert intersection.slice_bbox is None
+        assert intersection.to_xyxy() == pytest.approx([1, 1, 216.517857, 200])
+
+        # a part without area keeps its place with empty coordinates
+        with_line = ShapelyAnnotation(
+            MultiPolygon([Polygon([(0, 0), (4, 0), (4, 4)]), Polygon([(9, 9), (10, 10), (11, 11)])])
+        )
+        assert with_line.to_coco_segmentation() == [[0, 0, 4, 0, 4, 4], []]
 
     def test_get_intersection_touching_box_border(self) -> None:
         """Test that polygon parts are kept when the intersection also has a line on the box border."""

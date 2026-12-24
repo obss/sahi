@@ -7,6 +7,7 @@ import pytest
 import torch
 from shapely.geometry import MultiPolygon, Polygon
 
+from sahi.postprocess import utils as postprocess_utils
 from sahi.postprocess.utils import (
     ObjectPredictionList,
     calculate_box_union,
@@ -99,6 +100,10 @@ def test_object_prediction_list_conversion() -> None:
     np.testing.assert_allclose(opl.totensor().numpy(), expected)  # ty: ignore[missing-attribute]
     assert object_prediction_list_to_numpy([]).shape == (0, 6)
     assert tuple(object_prediction_list_to_torch(PREDS).shape) == (3, 6)  # ty: ignore[missing-attribute]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(postprocess_utils, "is_available", lambda name: False)
+        with pytest.raises(ImportError, match="torch is required"):
+            object_prediction_list_to_torch(PREDS)
 
 
 @pytest.mark.parametrize(
@@ -145,6 +150,12 @@ def test_merge_edge_cases() -> None:
     line = ObjectPrediction(segmentation=[[0, 0, 5, 0, 5, 0, 0, 0]], score=0.1, category_id=1, full_shape=[99, 99])
     for pair in ((line, high), (high, line)):
         assert merge_object_prediction_pair(*pair).bbox.to_xyxy() == [5, 5, 20, 15]
+    # masks that don't touch merge into one mask with two parts
+    far = prediction([50, 50, 60, 60], 0.3, 2, mask=True)
+    merged = merge_object_prediction_pair(high, far)
+    assert merged.bbox.to_xyxy() == [5, 5, 60, 60]
+    assert merged.mask is not None
+    assert len(merged.mask.segmentation) == 2
 
 
 def test_repair_polygons() -> None:

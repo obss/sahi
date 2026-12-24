@@ -2,6 +2,7 @@
 
 import importlib
 import importlib.util
+import sys
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -149,12 +150,18 @@ def test_backends_agree_on_random_input(n: int, restore_backend: None) -> None:
     for name in BACKENDS:
         assert results[name] == results["numpy"], name
 
+    from sahi.postprocess import _numpy_backend
     from sahi.postprocess._numpy_backend import compute_metric_matrix
 
     boxes = preds[:50, :4]
     areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
     for metric in ("IOU", "IOS"):
-        np.testing.assert_allclose(np.diag(compute_metric_matrix(boxes, areas, metric)), 1, rtol=1e-6)
+        matrix = compute_metric_matrix(boxes, areas, metric)
+        np.testing.assert_allclose(np.diag(matrix), 1, rtol=1e-6)
+        # above _MAX_FULL_MATRIX boxes the rows are computed in batches, with the same result
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(_numpy_backend, "_MAX_FULL_MATRIX", 7)
+            np.testing.assert_array_equal(compute_metric_matrix(boxes, areas, metric), matrix)
 
 
 def _object_predictions(preds: list) -> list[ObjectPrediction]:
@@ -231,19 +238,32 @@ def test_backend_registry(restore_backend: None) -> None:
     assert backends.resolve_backend() in ("numpy", "numba", "torchvision")
     with pytest.raises(ValueError, match="Unknown backend"):
         set_postprocess_backend("invalid_backend")
+    # while combine is still being imported there is no dispatch cache to clear yet
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(sys.modules, "sahi.postprocess.combine", None)
+        set_postprocess_backend("numpy")
+    assert backends.resolve_backend() == "numpy"
 
 
 @pytest.mark.parametrize(
-    ("cuda", "mps", "numba", "expected"),
+    ("torch_imports", "cuda", "mps", "numba", "expected"),
     [
-        (True, False, False, "torchvision"),
-        (False, True, False, "torchvision"),
-        (False, False, True, "numba"),
-        (False, False, False, "numpy"),
+        (True, True, False, False, "torchvision"),
+        (True, False, True, False, "torchvision"),
+        (True, False, False, True, "numba"),
+        (True, False, False, False, "numpy"),
+        # torchvision is installed but torch fails to import
+        (False, True, False, True, "numba"),
     ],
 )
 def test_auto_resolves_backend(
-    monkeypatch: pytest.MonkeyPatch, restore_backend: None, cuda: bool, mps: bool, numba: bool, expected: str
+    monkeypatch: pytest.MonkeyPatch,
+    restore_backend: None,
+    torch_imports: bool,
+    cuda: bool,
+    mps: bool,
+    numba: bool,
+    expected: str,
 ) -> None:
     """Auto picks torchvision on CUDA and on Apple MPS, then numba, then numpy."""
     import torch
@@ -251,6 +271,8 @@ def test_auto_resolves_backend(
     pytest.importorskip("torchvision")
     monkeypatch.setattr(torch.cuda, "is_available", lambda: cuda)
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: mps)
+    if not torch_imports:
+        monkeypatch.setitem(sys.modules, "torch", None)
     monkeypatch.setattr(backends, "is_available", lambda name: name == "torchvision" or (numba and name == "numba"))
     set_postprocess_backend("auto")
     assert backends.resolve_backend() == expected
