@@ -34,7 +34,7 @@ A release that makes folder runs faster, lets the full image step run at a large
 
 ### 🙏 Thanks
 
-Thanks to [@baimocn](https://github.com/baimocn), [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@anganger](https://github.com/anganger), [@Zephyr4772](https://github.com/Zephyr4772), [@Egbertjing](https://github.com/Egbertjing), [@sinanonur](https://github.com/sinanonur) and [@MohammadHijjawi97](https://github.com/MohammadHijjawi97) for their work in this release.
+Thanks to [@baimocn](https://github.com/baimocn), [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@anganger](https://github.com/anganger), [@Zephyr4772](https://github.com/Zephyr4772), [@Egbertjing](https://github.com/Egbertjing), [@sinanonur](https://github.com/sinanonur), [@MohammadHijjawi97](https://github.com/MohammadHijjawi97) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
 
 ## 🚀 SAHI v0.16.0 Release Notes
 
