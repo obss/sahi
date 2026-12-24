@@ -13,7 +13,6 @@ dependencies = [
   "pillow>=10.0.0",
   "numpy",
   "pyyaml",
-  "fire",
 ]
 
 classifiers = [

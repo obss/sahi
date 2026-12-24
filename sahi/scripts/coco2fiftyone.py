@@ -3,8 +3,7 @@
 import time
 from pathlib import Path
 
-import fire
-
+from sahi.utils.cli import run_cli
 from sahi.utils.file import load_json
 
 
@@ -80,4 +79,4 @@ def main(
 
 
 if __name__ == "__main__":
-    fire.Fire(main)
+    run_cli(main)
