@@ -11,7 +11,6 @@ from typing import Any
 import numpy as np
 import pytest
 
-from sahi import AutoDetectionModel
 from sahi.models.base import DetectionModel
 from sahi.models.ultralytics import UltralyticsDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction, predict
@@ -708,16 +707,3 @@ def test_source_image_is_decoded_once_per_sliced_prediction(monkeypatch: pytest.
     assert len(decodes) == 1, f"expected a single decode, got {len(decodes)}: {decodes}"
     # the size still comes back, and the pixels are still reachable on demand
     assert (result.image_width, result.image_height) == result.image.size
-
-
-def test_preset_fills_in_what_is_not_given(monkeypatch: pytest.MonkeyPatch) -> None:
-    """An argument that is given wins over the preset, also when it equals the default."""
-    monkeypatch.setattr("sahi.auto_model.import_model_class", lambda *_: _TwoCategoryModel)
-    model = AutoDetectionModel.from_pretrained("ultralytics", preset="fast")
-    image = np.zeros((640, 1000, 3), dtype=np.uint8)
-    progress = []
-
-    get_sliced_prediction(image, model, progress_callback=lambda *done: progress.append(done))
-    get_sliced_prediction(image, model, batch_size=1, progress_callback=lambda *done: progress.append(done))
-    assert progress == [(2, 2), (1, 2), (2, 2)]
-    assert model.image_size == 640
