@@ -74,14 +74,8 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
         hf_token = os.getenv("HF_TOKEN", self._token)
         model = AutoModelForUniversalSegmentation.from_pretrained(self.model_path, token=hf_token)
 
-        processor_kwargs: dict[str, Any] = {"use_fast": False, "token": hf_token}
-        if self.image_size is not None:
-            processor_kwargs |= {
-                "size": {"height": self.image_size, "width": self.image_size},
-                "do_resize": True,
-            }
         # use_fast=True raises: AttributeError: 'SizeDict' object has no attribute 'keys'
-        processor = AutoProcessor.from_pretrained(self.model_path, **processor_kwargs)
+        processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
 
         self.set_model(model, processor)
 
@@ -126,6 +120,8 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
 
     def _pre_process(self, image: list[np.ndarray] | np.ndarray) -> Any:
         kwargs: dict[str, Any] = {"images": image, "return_tensors": "pt"}
+        if self.image_size is not None:
+            kwargs |= {"size": {"height": self.image_size, "width": self.image_size}, "do_resize": True}
         if self._is_oneformer():
             seg_value = self.segmentation_type.value
             n = len(image) if isinstance(image, list) else 1

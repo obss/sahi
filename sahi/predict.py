@@ -210,6 +210,7 @@ def get_sliced_prediction(
     batch_size: int = 1,
     force_postprocess_type: bool = False,
     confidence_threshold: float | None = None,
+    standard_pred_image_size: int | None = None,
 ) -> PredictionResult:
     """Function for slice image + get predicion for each slice + combine predictions in full image.
 
@@ -282,6 +283,9 @@ def get_sliced_prediction(
         confidence_threshold: float, optional
             Override the model's confidence threshold for this call only.
             The model's original threshold is restored after the call.
+        standard_pred_image_size: int, optional
+            Input size of the standard prediction on the full image, the same as ``image_size`` of the
+            model, which is the default. The slices keep the model's ``image_size``.
 
     Example:
         >>> from sahi import AutoDetectionModel
@@ -314,6 +318,7 @@ def get_sliced_prediction(
         )
 
     original_confidence_threshold = detection_model.confidence_threshold
+    original_image_size = detection_model.image_size
     if confidence_threshold is not None:
         detection_model.confidence_threshold = confidence_threshold
 
@@ -405,6 +410,8 @@ def get_sliced_prediction(
                 progress_callback(slices_processed, num_slices)
 
         if num_slices > 1 and perform_standard_pred:
+            if standard_pred_image_size is not None:
+                detection_model.image_size = standard_pred_image_size
             prediction_result = get_prediction(
                 # the slicing pass already decoded this, and every slice is a view
                 # into it, so reusing it costs nothing and saves a second decode
@@ -433,6 +440,7 @@ def get_sliced_prediction(
             print("Postprocessing performed in", durations_in_seconds["postprocess"], "seconds.")
     finally:
         detection_model.confidence_threshold = original_confidence_threshold
+        detection_model.image_size = original_image_size
 
     return PredictionResult(
         image=image, object_prediction_list=object_prediction_list, durations_in_seconds=durations_in_seconds

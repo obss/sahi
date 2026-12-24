@@ -90,6 +90,8 @@ class TorchVisionDetectionModel(DetectionModel):
         """
         model.eval()
         self.model = model.to(self.device)
+        # the model's own sizes, used when image_size is None
+        self._default_transform_size = (model.transform.min_size, model.transform.max_size)
 
         # set category_mapping
 
@@ -136,6 +138,8 @@ class TorchVisionDetectionModel(DetectionModel):
             height, width = batch.shape[1:3]
             self.model.transform.min_size = (self.image_size * min(height, width) / max(height, width),)
             self.model.transform.max_size = self.image_size
+        else:
+            self.model.transform.min_size, self.model.transform.max_size = self._default_transform_size
 
         with torch.no_grad():
             batch = batch.permute(0, 3, 1, 2).float()

@@ -58,9 +58,9 @@ Each tile is passed through the object detection model independently. Because th
 tiles are small, objects that were tiny in the full image now occupy a meaningful
 portion of the input and can be detected reliably.
 
-Optionally, SAHI also runs the detector on the **full image** at its native
-resolution (`perform_standard_pred=True`, the default). This catches large objects
-that might get split across multiple tiles.
+Optionally, SAHI also runs the detector on the **full image**, resized to the
+model's input size, `image_size` (`perform_standard_pred=True`, the default). This catches
+large objects that might get split across multiple tiles.
 
 ### 3. Merge predictions back to the full image
 
@@ -110,7 +110,10 @@ inference.
 
 **Standard prediction**: Keep `perform_standard_pred=True` unless you are certain
 all objects of interest are small. The full-image pass catches large objects that
-would be split across tiles.
+would be split across tiles. Set `standard_pred_image_size`, for example to 1920, to
+run it at a larger size than the tiles. This can find more small objects, but it is
+slower and needs more memory on very large images. Exports without `dynamic=True` keep
+the size they were exported with.
 
 **Postprocessing threshold**: The `postprocess_match_threshold` controls how
 aggressively duplicates are merged. Lower values merge more; higher values keep

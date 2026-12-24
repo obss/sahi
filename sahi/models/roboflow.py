@@ -114,6 +114,8 @@ class RoboflowDetectionModel(DetectionModel):
             **kwargs: Additional keyword arguments.
         """
         self.model = model
+        # the model runs at its own resolution, image_size changes it only when it is set later
+        self._loaded_image_size = self.image_size
 
     def load_model(self) -> None:
         """Load detection model from Roboflow.
@@ -187,7 +189,9 @@ class RoboflowDetectionModel(DetectionModel):
         if self._use_universe:
             self._original_predictions = self.model.infer(image, confidence=self.confidence_threshold)
         else:
-            self._original_predictions = [self.model.predict(image, threshold=self.confidence_threshold)]
+            changed = self.image_size is not None and self.image_size != self._loaded_image_size
+            shape = (int(self.image_size), int(self.image_size)) if changed else None
+            self._original_predictions = [self.model.predict(image, threshold=self.confidence_threshold, shape=shape)]
 
     @property
     def has_mask(self) -> bool:

@@ -55,14 +55,12 @@ class Detectron2DetectionModel(DetectionModel):
 
         # set model device
         cfg.MODEL.DEVICE = self.device.type if hasattr(self.device, "type") else str(self.device)
-        # set input image size
-        if self.image_size is not None:
-            cfg.INPUT.MIN_SIZE_TEST = self.image_size
-            cfg.INPUT.MAX_SIZE_TEST = self.image_size
         # init predictor
         model = DefaultPredictor(cfg)
 
         self.model = model
+        # the config's resize step, used when image_size is None
+        self._default_aug = model.aug
 
         # detectron2 category mapping
         if self.category_mapping is None:
@@ -102,6 +100,12 @@ class Detectron2DetectionModel(DetectionModel):
             # convert RGB image to BGR format
             image = rgb_to_bgr(image)
 
+        if self.image_size is None:
+            self.model.aug = self._default_aug
+        else:
+            from detectron2.data.transforms import ResizeShortestEdge
+
+            self.model.aug = ResizeShortestEdge([self.image_size, self.image_size], self.image_size)
         prediction_result = self.model(image)
 
         self._original_predictions = prediction_result

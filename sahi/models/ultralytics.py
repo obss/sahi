@@ -182,7 +182,12 @@ class UltralyticsDetectionModel(DetectionModel):
             and self.model.task in ("detect", "segment", "obb")
             and getattr(predictor.model, "format", None) in ("pt", "engine")
             and self.config_path is None
-            and predictor.imgsz == list(tile_shape[:2])
+            # the full image step may have run at another size, which only exports with a fixed size keep
+            and (
+                predictor.model.format == "pt"
+                or getattr(predictor.model, "dynamic", False)
+                or predictor.imgsz == list(tile_shape[:2])
+            )
             and tile_shape == (self.image_size, self.image_size, 3)
             and tile_shape[0] % max(32, int(predictor.model.stride)) == 0
             and getattr(predictor.model, "channels", 3) == 3
