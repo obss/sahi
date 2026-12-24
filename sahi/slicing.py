@@ -772,8 +772,12 @@ def shift_bboxes(bboxes: Any, offset: Sequence[int]) -> Any:
         shifted_bboxes.append(bbox.to_xyxy())
 
     if isinstance(bboxes, np.ndarray):
+        if not shifted_bboxes:
+            return np.empty(bboxes.shape, dtype=bboxes.dtype)
         return np.stack(shifted_bboxes, axis=0)
     elif bboxes_is_torch_tensor:
+        if not shifted_bboxes:
+            return bboxes.new_empty(bboxes.shape)
         return bboxes.new_tensor(shifted_bboxes)
     else:
         return shifted_bboxes
