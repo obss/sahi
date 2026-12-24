@@ -1,6 +1,9 @@
 """Tests for TorchVision detection model integration."""
 
+from pathlib import Path
+
 import numpy as np
+import pytest
 import torchvision
 from torchvision.models.detection.faster_rcnn import RoIHeads
 from torchvision.models.detection.ssd import SSDHead
@@ -336,3 +339,64 @@ def test_sliced_prediction_preserves_custom_inference() -> None:
         verbose=0,
     )
     assert sorted(p.bbox.to_xyxy() for p in result.object_prediction_list) == [[1, 1, 3, 3], [17, 1, 19, 3]]
+
+
+def test_load_weights_from_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Weights load from model_path with the config's model and class count, a bad file raises TypeError."""
+    import functools
+
+    import torch
+
+    from sahi.utils.file import save_yaml
+    from sahi.utils.torchvision import MODEL_NAME_TO_CONSTRUCTOR
+
+    # no backbone download, only the weights saved here
+    constructor = functools.partial(torchvision.models.detection.ssdlite320_mobilenet_v3_large, weights_backbone=None)
+    monkeypatch.setitem(MODEL_NAME_TO_CONSTRUCTOR, "ssdlite320_mobilenet_v3_large", constructor)
+    model = constructor(num_classes=3, weights=None)
+    torch.save(model.state_dict(), tmp_path / "weights.pt")
+    save_yaml({"model_name": "ssdlite320_mobilenet_v3_large", "num_classes": 3}, tmp_path / "config.yml")
+
+    detection_model = TorchVisionDetectionModel(
+        model_path=str(tmp_path / "weights.pt"),
+        config_path=str(tmp_path / "config.yml"),
+        category_mapping={"1": "car", "2": "bus"},
+        device="cpu",
+    )
+    for name, tensor in model.state_dict().items():
+        torch.testing.assert_close(detection_model.model.state_dict()[name], tensor)
+    assert (detection_model.num_categories, detection_model.category_names) == (2, ["car", "bus"])
+    assert detection_model.has_mask is False
+
+    (tmp_path / "bad.pt").write_bytes(b"not weights")
+    with pytest.raises(TypeError, match="not a valid torchvision model path"):
+        TorchVisionDetectionModel(
+            model_path=str(tmp_path / "bad.pt"), config_path=str(tmp_path / "config.yml"), device="cpu"
+        )
+
+
+def test_tensor_tiles_match_array_tiles() -> None:
+    """Tiles passed as tensors give the same boxes as arrays, at the model's own input size."""
+    import torch
+
+    model = torchvision.models.detection.ssdlite320_mobilenet_v3_large(
+        num_classes=3, weights=None, weights_backbone=None
+    )
+    detection_model = TorchVisionDetectionModel(model=model, confidence_threshold=0.0, device="cpu")
+    default_size = (model.transform.min_size, model.transform.max_size)
+    tiles = [np.random.default_rng(seed).integers(0, 255, (64, 64, 3), dtype=np.uint8) for seed in range(2)]
+
+    detection_model.perform_batch_inference(tiles)
+    expected = detection_model.original_predictions
+    infer = detection_model._tensor_slice_predictor((64, 64, 3))
+    assert infer is not None
+    infer([torch.from_numpy(tile) for tile in tiles], None)
+
+    assert (model.transform.min_size, model.transform.max_size) == default_size
+    for got, want in zip(detection_model.original_predictions, expected):
+        torch.testing.assert_close(got["boxes"], want["boxes"])
+
+    class Subclass(TorchVisionDetectionModel):
+        pass
+
+    assert Subclass(model=model, device="cpu")._tensor_slice_predictor((64, 64, 3)) is None
