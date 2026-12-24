@@ -14,7 +14,7 @@ from PIL import Image
 from tqdm import tqdm
 
 from sahi.annotation import ObjectAnnotation
-from sahi.auto_model import MODEL_TYPE_TO_MODEL_CLASS_NAME, AutoDetectionModel
+from sahi.auto_model import MODEL_TYPE_TO_MODEL_CLASS_NAME, ULTRALYTICS_MODEL_NAMES, AutoDetectionModel
 from sahi.logger import logger
 from sahi.models.base import DetectionModel, predict_slice_batches
 from sahi.postprocess.backends import postprocess_device
@@ -537,6 +537,19 @@ def _prefetch_images(image_paths: Iterable[str | Image.Image]) -> Generator[np.n
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _is_ultralytics(model_type: str) -> bool:
+    """Return whether the model type runs through Ultralytics, like YOLO and RT-DETR."""
+    if model_type in ULTRALYTICS_MODEL_NAMES:
+        return True
+    if model_type not in MODEL_TYPE_TO_MODEL_CLASS_NAME:
+        return False
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    return issubclass(
+        import_model_class(model_type, MODEL_TYPE_TO_MODEL_CLASS_NAME[model_type]), UltralyticsDetectionModel
+    )
+
+
 def _fill_from_preset(predict: Callable) -> Callable:
     """Let the preset of predict fill in the arguments that are not given."""
     signature = inspect.signature(predict)
@@ -546,18 +559,19 @@ def _fill_from_preset(predict: Callable) -> Callable:
         given = signature.bind_partial(*args, **kwargs).arguments
         if given.get("preset") is None:
             return predict(*args, **kwargs)
-        preset = load_preset(given["preset"])
-        settings = dict(preset.predict)
-        if "perform_standard_pred" in settings:
-            settings["no_standard_prediction"] = not settings.pop("perform_standard_pred")
-        # image_size and half are tuned for Ultralytics models, and only used when predict loads the model
-        model_type = given.get("model_type", signature.parameters["model_type"].default)
-        if given.get("detection_model") is None and model_type in MODEL_TYPE_TO_MODEL_CLASS_NAME:
-            model_class = import_model_class(model_type, MODEL_TYPE_TO_MODEL_CLASS_NAME[model_type])
-            if "half" in inspect.signature(model_class).parameters:
-                settings.update({name: value for name, value in preset.model.items() if name != "half"})
-                if "half" in preset.model:
-                    given.setdefault("kwargs", {}).setdefault("half", preset.model["half"])
+        preset = load_preset(str(given["preset"]))
+        settings = {**preset.model, **preset.predict}
+        perform_standard_pred = settings.pop("perform_standard_pred", None)
+        if perform_standard_pred is not None and not given.get("no_sliced_prediction"):
+            settings["no_standard_prediction"] = not perform_standard_pred
+        # the sizes are tuned for Ultralytics models, and only used when predict loads the model
+        if given.get("detection_model") is not None or not _is_ultralytics(
+            given.get("model_type", signature.parameters["model_type"].default)
+        ):
+            for name in ("image_size", "half", "standard_pred_image_size"):
+                settings.pop(name, None)
+        if "half" in settings:
+            given.setdefault("kwargs", {}).setdefault("half", settings.pop("half"))
         for name, value in settings.items():
             given.setdefault(name, value)
         return predict(**given.pop("kwargs", {}), **given)
