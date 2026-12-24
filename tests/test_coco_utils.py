@@ -1357,14 +1357,16 @@ def test_coco_skips_duplicate_image_ids(use_threads: bool) -> None:
 )
 def test_prediction_array(kwargs: dict, image_ids: list[int]) -> None:
     """Predictions get running ids and the image ids of the chosen setting."""
-    from sahi.utils.coco import Coco, CocoImage, CocoPrediction
+    from sahi.utils.coco import Coco, CocoAnnotation, CocoImage, CocoPrediction
 
     coco = Coco(**kwargs)
     first, second, negative = (CocoImage(f"{i}.jpg", 10, 10, id=7 + i) for i in range(3))
     for score in (0.9, 0.4):
         first.add_prediction(CocoPrediction(bbox=[1, 1, 2, 2], category_id=0, category_name="car", score=score))
     second.add_prediction(CocoPrediction(segmentation=[[1, 1, 3, 1, 3, 3]], category_id=1, category_name="a", score=1))
-    for image in (first, second, negative) if not kwargs.get("ignore_negative_samples") else (first, negative):
+    # only the first image has a label, so ignore_negative_samples drops the second like create_coco_dict does
+    first.add_annotation(CocoAnnotation(bbox=[1, 1, 2, 2], category_id=0, category_name="car"))
+    for image in (first, second, negative):
         coco.add_image(image)
 
     predictions = coco.prediction_array
