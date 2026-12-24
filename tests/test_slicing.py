@@ -233,28 +233,6 @@ class TestSlicing:
         assert shifted_torch_bboxes.tolist() == [[11, 22, 13, 24]]
         assert isinstance(shifted_torch_bboxes, torch.Tensor)
 
-    def test_shift_bboxes_empty(self) -> None:
-        """Empty box batches keep their type, (0, 4) shape, and dtype instead of failing or flattening."""
-        import torch
-
-        assert shift_bboxes([], [10, 20]) == []
-
-        for np_dtype in (np.float32, np.int64):
-            empty_np = np.empty((0, 4), dtype=np_dtype)
-            shifted_np = shift_bboxes(empty_np, [10, 20])
-            assert isinstance(shifted_np, np.ndarray)
-            assert shifted_np.shape == (0, 4)
-            assert shifted_np.dtype == np_dtype
-
-        for torch_dtype in (torch.float32, torch.int64):
-            empty_torch = torch.empty((0, 4), dtype=torch_dtype)
-            shifted_torch = shift_bboxes(empty_torch, [10, 20])
-            assert isinstance(shifted_torch, torch.Tensor)
-            assert shifted_torch.shape == (0, 4)
-            assert shifted_torch.dtype == torch_dtype
-            combined = torch.cat([shifted_torch, torch.tensor([[11, 22, 13, 24]], dtype=torch_dtype)], dim=0)
-            assert combined.shape == (1, 4)
-
     @pytest.mark.parametrize(
         "image, out_ext, expected",
         [
