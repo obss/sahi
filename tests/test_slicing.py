@@ -27,24 +27,32 @@ TERRAIN_COCO = "tests/data/coco_utils/terrain1_coco.json"
 
 
 def _terrain_input(kind: str) -> str | np.ndarray | Image.Image:
-    return {"path": TERRAIN_PATH, "array": read_image(TERRAIN_PATH), "pil": Image.open(TERRAIN_PATH)}[kind]
+    if kind == "array":
+        return read_image(TERRAIN_PATH)
+    if kind == "pil":
+        with Image.open(TERRAIN_PATH) as image:
+            return image.copy()
+    return TERRAIN_PATH
 
 
 @pytest.mark.parametrize("kind", ["path", "array", "pil"])
 @pytest.mark.parametrize(
-    ("slice_kwargs", "starting_pixel_3", "bbox_15_1"),
+    ("slice_kwargs", "starting_pixel_3", "bbox_15_1", "slice_shape"),
     [
         pytest.param(
             {"slice_height": 512, "slice_width": 512, "overlap_height_ratio": 0.1, "overlap_width_ratio": 0.4},
             [924, 0],
             [17, 186, 48, 152],
+            (512, 512, 3),
             id="fixed-size",
         ),
         # a 2048x1365 image is high resolution, so it gets 18 slices of 682x512
-        pytest.param({}, [924, 0], [17, 356, 48, 152], id="auto-size"),
+        pytest.param({}, [924, 0], [17, 356, 48, 152], (682, 512, 3), id="auto-size"),
     ],
 )
-def test_slice_image(kind: str, slice_kwargs: dict, starting_pixel_3: list[int], bbox_15_1: list[int]) -> None:
+def test_slice_image(
+    kind: str, slice_kwargs: dict, starting_pixel_3: list[int], bbox_15_1: list[int], slice_shape: tuple[int, ...]
+) -> None:
     """Paths, arrays and PIL images give the same slices and sliced annotations."""
     coco = Coco.from_coco_dict_or_path(TERRAIN_COCO)
     result = slice_image(
@@ -52,11 +60,11 @@ def test_slice_image(kind: str, slice_kwargs: dict, starting_pixel_3: list[int],
         coco_annotation_list=coco.images[0].annotations,
         min_area_ratio=0.1,
         out_ext=".png",
-        verbose=True,
         **slice_kwargs,
     )
 
     assert len(result) == len(result.images) == len(result.coco_images) == 18
+    assert all(image.shape == slice_shape for image in result.images)
     assert result.coco_images[0].annotations == []
     assert result.coco_images[15].annotations[1].area == 7296
     assert result.coco_images[15].annotations[1].bbox == bbox_15_1
