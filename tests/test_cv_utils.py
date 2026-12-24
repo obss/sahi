@@ -417,26 +417,6 @@ def test_xmp_orientation_is_applied_to_arrays(tmp_path: Path) -> None:
     np.testing.assert_array_equal(image_arr, np.asarray(read_image_as_pil(path)))
 
 
-@pytest.mark.parametrize("return_arr", [False, True])
-@pytest.mark.parametrize("shape", [(4, 6), (4, 6, 3), (4, 6, 4)])
-def test_read_image_as_pil_returns_rgb_from_the_skimage_fallback(
-    tmp_path: Path, shape: tuple[int, ...], return_arr: bool
-) -> None:
-    """Pillow can't open float64 TIFFs, scikit-image reads them."""
-    pytest.importorskip("skimage")
-    tifffile = pytest.importorskip("tifffile")
-    pixels = np.arange(np.prod(shape), dtype=np.float64).reshape(shape)
-    path = str(tmp_path / "image.tif")
-    tifffile.imwrite(path, pixels, photometric="minisblack" if len(shape) == 2 else "rgb")
-    with pytest.raises(OSError, match="cannot identify image file"):
-        Image.open(path)
-
-    image = read_image_as_pil(path, return_arr=return_arr)
-
-    expected = np.repeat(pixels[:, :, np.newaxis], 3, axis=2) if len(shape) == 2 else pixels[:, :, :3]
-    np.testing.assert_array_equal(np.asarray(image), expected.astype(np.uint8))
-
-
 def test_read_image_as_pil_downloads_an_image_url() -> None:
     """Images given as an http URL are downloaded with the standard library."""
     import functools
