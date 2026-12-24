@@ -419,7 +419,7 @@ def test_open_vocabulary_models(
     assert sources == [default_source]
     assert {p.category.name for p in get_prediction(image, detection_model).object_prediction_list} == {"car"}
     # set_classes renames the classes of a loaded model, the next prediction uses the new names
-    detection_model.model.model.names = {i: f"prompt {i}" for i in range(80)}
+    detection_model.model.model.names = [f"prompt {i}" for i in range(80)]
     assert {p.category.name for p in get_prediction(image, detection_model).object_prediction_list} == {"prompt 2"}
 
 
@@ -442,7 +442,7 @@ def test_open_vocabulary_models(
     ],
 )
 def test_load_rejects_invalid_weights(tmp_path: Any, model_type: str, model_path: str | None) -> None:
-    """A file that is not a model raises TypeError naming the model family."""
+    """A file that is not a model raises TypeError about the model path."""
     from sahi import AutoDetectionModel
 
     if model_path is not None:
