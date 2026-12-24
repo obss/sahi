@@ -1,13 +1,12 @@
 """Command-line interface for SAHI object detection predictions."""
 
-import fire
-
 from sahi.predict import predict
+from sahi.utils.cli import run_cli
 
 
 def main() -> None:
     """Run SAHI prediction via command-line interface."""
-    fire.Fire(predict)
+    run_cli(predict)
 
 
 if __name__ == "__main__":

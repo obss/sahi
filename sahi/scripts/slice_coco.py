@@ -2,9 +2,8 @@
 
 import os
 
-import fire
-
 from sahi.slicing import slice_coco
+from sahi.utils.cli import run_cli
 from sahi.utils.file import Path, save_json
 
 
@@ -66,4 +65,4 @@ def slicer(
 
 
 if __name__ == "__main__":
-    fire.Fire(slicer)
+    run_cli(slicer)

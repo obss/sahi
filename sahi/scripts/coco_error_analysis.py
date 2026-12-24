@@ -9,11 +9,11 @@ from multiprocessing import Pool
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-import fire
 import numpy as np
 
 from sahi.logger import logger
 from sahi.scripts.coco_evaluation import load_mask_results
+from sahi.utils.cli import run_cli
 
 if TYPE_CHECKING:
     import matplotlib.axes
@@ -514,4 +514,4 @@ def analyse(
 
 
 if __name__ == "__main__":
-    fire.Fire(analyse)
+    run_cli(analyse)

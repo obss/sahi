@@ -8,9 +8,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-import fire
 import numpy as np
 
+from sahi.utils.cli import run_cli
 from sahi.utils.table import create_ascii_table
 
 
@@ -441,4 +441,4 @@ def evaluate(
 
 
 if __name__ == "__main__":
-    fire.Fire(evaluate)
+    run_cli(evaluate)
