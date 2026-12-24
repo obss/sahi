@@ -112,14 +112,16 @@ result = get_sliced_prediction("image.jpg", detection_model)
 result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
 ```
 
-| 预设 | 适用场景 | 速度\* |
-| --- | --- | --- |
-| `balanced` | 通用。检出的大型目标与默认设置一样多 | 约 3 倍 |
-| `fast` | 追求速度，大型目标不太重要时 | 4 至 7 倍 |
-| `precise` | 减少误检，大型目标不太重要时。仅切分大于 1920 像素的图像 | 约 4 倍 |
-| `thorough` | 尽可能多地检出目标 | 2 至 2.5 倍 |
+| 预设 | 具体设置 | 适用场景 | 速度\* |
+| --- | --- | --- | --- |
+| `balanced` | 640 切片，每批 8 个，外加缩放到 640 的完整图像 | 通用。检出的大型目标与默认设置一样多 | 约 3 倍 |
+| `fast` | 640 切片，每批 8 个，不处理完整图像 | 追求速度，大型目标不太重要时 | 4 至 7 倍 |
+| `precise` | 仅处理缩放到 1920 的完整图像。大于 1920 的图像还会切分为 1920 切片 | 减少误检，大型目标不太重要时 | 约 4 倍 |
+| `thorough` | 640 切片，每批 8 个，外加缩放到 1920 的完整图像 | 尽可能多地检出目标 | 2 至 2.5 倍 |
 
-\* 与不使用预设的 `get_sliced_prediction` 相比，在 NVIDIA GPU 上使用 YOLO26 模型对无人机图像测得。
+所有预设在 NVIDIA GPU 上都以 FP16 运行 Ultralytics 模型。
+
+\* 与不使用预设的 `get_sliced_prediction`（逐个处理切片）相比，在 NVIDIA GPU 上使用 YOLO26 模型对无人机图像测得。
 
 预设假定模型以 640x640 训练。如果模型以其他尺寸训练，请同时传入 `image_size`。RT-DETR 模型以及未使用 `dynamic=True` 导出的模型，使用 `precise` 时可能漏检许多目标。
 

@@ -112,14 +112,16 @@ result = get_sliced_prediction("image.jpg", detection_model)
 result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
 ```
 
-| Ön ayar | En uygun olduğu durum | Hız\* |
-| --- | --- | --- |
-| `balanced` | Genel kullanım. Varsayılan ayarlar kadar büyük nesne bulur | yaklaşık 3x |
-| `fast` | Hız, büyük nesneler daha az önemliyse | 4x ile 7x arası |
-| `precise` | Az yanlış tespit, büyük nesneler daha az önemliyse. Yalnızca 1920 pikselden büyük görselleri dilimler | yaklaşık 4x |
-| `thorough` | Olabildiğince çok nesne bulmak | 2x ile 2,5x arası |
+| Ön ayar | Ne yapar | En uygun olduğu durum | Hız\* |
+| --- | --- | --- | --- |
+| `balanced` | 8'li batch'lerle 640'lık dilimler ve 640'a boyutlandırılmış tam görsel | Genel kullanım. Varsayılan ayarlar kadar büyük nesne bulur | yaklaşık 3x |
+| `fast` | 8'li batch'lerle 640'lık dilimler, tam görsel yok | Hız, büyük nesneler daha az önemliyse | 4x ile 7x arası |
+| `precise` | Yalnızca 1920'ye boyutlandırılmış tam görsel. 1920'den büyük görsellerde ayrıca 1920'lik dilimler | Az yanlış tespit, büyük nesneler daha az önemliyse | yaklaşık 4x |
+| `thorough` | 8'li batch'lerle 640'lık dilimler ve 1920'ye boyutlandırılmış tam görsel | Olabildiğince çok nesne bulmak | 2x ile 2,5x arası |
 
-\* Ön ayarsız `get_sliced_prediction` ile karşılaştırma. Drone görsellerinde, YOLO26 modelleriyle ve bir NVIDIA GPU'da ölçülmüştür.
+Tüm ön ayarlar, NVIDIA GPU'da Ultralytics modellerini FP16 ile çalıştırır.
+
+\* Dilimleri tek tek işleyen ön ayarsız `get_sliced_prediction` ile karşılaştırma. Drone görsellerinde, YOLO26 modelleriyle ve bir NVIDIA GPU'da ölçülmüştür.
 
 Ön ayarlar 640x640 boyutunda eğitilmiş bir model varsayar. Modeliniz başka bir boyutta eğitildiyse `image_size` değerini de verin. RT-DETR modelleri ve `dynamic=True` olmadan dışa aktarılan modeller `precise` ile birçok nesneyi kaçırabilir.
 

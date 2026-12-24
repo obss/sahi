@@ -141,14 +141,16 @@ result = get_sliced_prediction("image.jpg", detection_model)
 result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
 ```
 
-| Preset | Best for | Speed\* |
-| --- | --- | --- |
-| `balanced` | General use. Finds as many large objects as the defaults | about 3x |
-| `fast` | Speed, when large objects matter less | 4x to 7x |
-| `precise` | Few false detections, when large objects matter less. Slices only images larger than 1920 pixels | about 4x |
-| `thorough` | Finding as many objects as possible | 2x to 2.5x |
+| Preset | What it does | Best for | Speed\* |
+| --- | --- | --- | --- |
+| `balanced` | Slices of 640 in batches of 8, plus the full image resized to 640 | General use. Finds as many large objects as the defaults | about 3x |
+| `fast` | Slices of 640 in batches of 8, without the full image | Speed, when large objects matter less | 4x to 7x |
+| `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 | Few false detections, when large objects matter less | about 4x |
+| `thorough` | Slices of 640 in batches of 8, plus the full image resized to 1920 | Finding as many objects as possible | 2x to 2.5x |
 
-\* Compared with `get_sliced_prediction` without a preset. Measured on drone images with YOLO26 models on an NVIDIA GPU.
+All presets run Ultralytics models in FP16 on an NVIDIA GPU.
+
+\* Compared with `get_sliced_prediction` without a preset, which runs the slices one at a time. Measured on drone images with YOLO26 models on an NVIDIA GPU.
 
 The presets assume a model trained at 640x640. Pass `image_size` as well if yours was trained at another size. RT-DETR
 models and exports without `dynamic=True` can miss many objects with `precise`.
