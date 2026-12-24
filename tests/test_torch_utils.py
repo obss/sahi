@@ -1,8 +1,6 @@
 """Tests for PyTorch utility functions."""
 
-import os
 import warnings
-from collections.abc import Iterator
 
 import numpy as np
 import pytest
@@ -19,21 +17,11 @@ def _device_type(device: str | torch.device) -> str:
     return device.type
 
 
-@pytest.fixture
-def keep_cuda_visible_devices() -> Iterator[None]:
-    """Restore CUDA_VISIBLE_DEVICES, which select_device sets as a side effect."""
-    original = os.environ.get("CUDA_VISIBLE_DEVICES")
-    yield
-    if original is None:
-        os.environ.pop("CUDA_VISIBLE_DEVICES", None)
-    else:
-        os.environ["CUDA_VISIBLE_DEVICES"] = original
-
-
 def patch_availability(monkeypatch: pytest.MonkeyPatch, *, cuda: bool, mps: bool) -> None:
     """Pretend the current machine has (or lacks) CUDA and MPS."""
     monkeypatch.setattr(torch.cuda, "is_available", lambda: cuda)
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: mps)
+    monkeypatch.setattr(torch.cuda, "device_count", lambda: int(cuda))
 
 
 class TestTorchUtils:
@@ -56,7 +44,6 @@ class TestTorchUtils:
         assert img.shape == (10, 10, 3)
 
 
-@pytest.mark.usefixtures("keep_cuda_visible_devices")
 class TestSelectDevice:
     """Test automatic device selection."""
 
@@ -95,7 +82,6 @@ class TestSelectDevice:
 
 
 @pytest.mark.skipif(not MPS_AVAILABLE, reason="requires an Apple Silicon machine with MPS")
-@pytest.mark.usefixtures("keep_cuda_visible_devices")
 class TestMPS:
     """Tests that need real MPS hardware."""
 

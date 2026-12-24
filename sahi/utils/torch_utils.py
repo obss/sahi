@@ -1,12 +1,12 @@
 """Torch-related utilities for tensor operations."""
 
 import re
-from os import environ
 from typing import TYPE_CHECKING
 
 import numpy as np
 from PIL.Image import Image
 
+from sahi.logger import logger
 from sahi.utils.import_utils import is_available
 
 if TYPE_CHECKING:
@@ -68,56 +68,35 @@ def torch_to_numpy(img: "torch.Tensor") -> np.ndarray:
     return arr.transpose((1, 2, 0))
 
 
-def select_device(device: str | None = None) -> "str | torch.device":
-    """Selects compute device.
-
-    When torch is not installed, returns the string ``"cpu"`` (raising an
-    error if a GPU device was explicitly requested).  When torch *is*
-    installed, returns a ``torch.device`` with the usual auto-detection
-    logic (cuda > mps > cpu).
+def select_device(device: "str | torch.device | None" = None) -> "str | torch.device":
+    """Pick the torch device to run on.
 
     Args:
-        device: "cpu", "mps", "cuda", "cuda:0", "cuda:1", etc.
-                When no device string is given, the order of preference
-                to try is: cuda:0 > mps > cpu
+        device: ``"cuda"``, ``"cuda:N"`` or ``"N"`` for a CUDA GPU, counted among the visible ones as in
+            PyTorch, ``"mps"`` for Apple Metal or ``"cpu"``. ``None`` picks the best one: cuda:0, then mps,
+            then cpu. A device that is not there falls back to the CPU with a warning.
 
     Returns:
-        torch.device (when torch is available) or str "cpu"
-
-    Inspired by https://github.com/ultralytics/yolov5/blob/6371de8879e7ad7ec5283e8b95cc6dd85d6a5e72/utils/torch_utils.py#L107
+        A ``torch.device``, or the string ``"cpu"`` when torch is not installed.
     """
+    name = "" if device is None else str(device).strip().lower().replace("none", "")
     if not is_available("torch"):
-        # Without torch only CPU is possible
-        if device is not None and device not in ("cpu", "none", "None", ""):
+        if name not in ("", "cpu"):
             raise ImportError(f"torch is required to use device='{device}'. Install it with: pip install torch")
         return "cpu"
 
     import torch
 
-    if device == "cuda":
-        device = "cuda:0"
-    elif device is None:
-        if torch.cuda.is_available():
-            device = "cuda:0"
-        elif torch.backends.mps.is_available():
-            device = "mps"
-        else:
-            device = "cpu"
+    cuda, mps = torch.cuda.is_available(), torch.backends.mps.is_available()
+    if not name:
+        name = "cuda" if cuda else "mps" if mps else "cpu"
+    if name.isdigit():
+        name = f"cuda:{name}"
+    elif name == "cuda":
+        name = "cuda:0"
 
-    device = str(device).strip().lower().replace("cuda:", "").replace("none", "")  # to string, 'cuda:0' to '0'
-    cpu = device == "cpu"
-    mps = device == "mps"  # Apple Metal Performance Shaders (MPS)
-    if cpu or mps:
-        environ["CUDA_VISIBLE_DEVICES"] = "-1"  # force torch.cuda.is_available() = False
-
-    cuda_id_pattern = r"^(0|[1-9]\d*)$"
-    valid_cuda_id = bool(re.fullmatch(cuda_id_pattern, device))
-
-    if not cpu and not mps and torch.cuda.is_available() and valid_cuda_id:  # prefer GPU if available
-        arg = f"cuda:{device}" if device else "cuda:0"
-    elif mps and torch.backends.mps.is_available():  # prefer MPS if available
-        arg = "mps"
-    else:  # revert to CPU
-        arg = "cpu"
-
-    return torch.device(arg)
+    gpu = re.fullmatch(r"cuda:(\d+)", name)
+    if name == "cpu" or (name == "mps" and mps) or (cuda and gpu and int(gpu[1]) < torch.cuda.device_count()):
+        return torch.device(name)
+    logger.warning(f"device {device!r} is not available, using cpu")
+    return torch.device("cpu")
