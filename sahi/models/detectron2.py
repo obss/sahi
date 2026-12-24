@@ -54,7 +54,7 @@ class Detectron2DetectionModel(DetectionModel):
             cfg.MODEL.WEIGHTS = self.model_path
 
         # set model device
-        cfg.MODEL.DEVICE = self.device.type if hasattr(self.device, "type") else str(self.device)
+        cfg.MODEL.DEVICE = str(self.device)
         # init predictor
         model = DefaultPredictor(cfg)
 

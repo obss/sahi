@@ -32,6 +32,8 @@ class Yolov5DetectionModel(DetectionModel):
 
         try:
             model = yolov5.load(self.model_path, device=self.device)
+            if str(self.device).startswith("cuda"):
+                model.to(self.device)  # yolov5 puts the model on cuda:0 whatever the index
             self.set_model(model)
         except Exception as e:
             raise TypeError("model_path is not a valid yolov5 model path: ", e)
