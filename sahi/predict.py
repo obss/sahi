@@ -912,6 +912,8 @@ def predict(
                 object_prediction_gt_list: list[ObjectAnnotation] = []
                 for coco_annotation in coco_image.annotations:
                     coco_annotation_dict = coco_annotation.json
+                    if not coco_annotation_dict["bbox"]:
+                        continue
                     category_name = coco_annotation.category_name
                     full_shape = [coco_image.height, coco_image.width]
                     object_prediction_gt = ObjectPrediction.from_coco_annotation_dict(
