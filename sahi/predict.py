@@ -1152,13 +1152,13 @@ def predict_fiftyone(
     # Evaluate the predictions
     results = dataset.evaluate_detections(
         model_type,
-        gt_field="ground_truth",
+        gt_field="gt_detections",
         eval_key="eval",
         iou=postprocess_match_threshold,
         compute_mAP=True,
     )
     # Get the 10 most common classes in the dataset
-    counts = dataset.count_values("ground_truth.detections.label")
+    counts = dataset.count_values("gt_detections.detections.label")
     classes_top10 = sorted(counts, key=counts.get, reverse=True)[:10]
     # Print a classification report for the top-10 classes
     results.print_report(classes=classes_top10)
