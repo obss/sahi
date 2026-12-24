@@ -448,14 +448,8 @@ def read_image_as_pil(
             except ImportError:
                 raise ImportError("Please run 'pip install -U scikit-image imagecodecs' for large image handling.")
             image_sk = skimage.io.imread(image).astype(np.uint8)
-            if len(image_sk.shape) == 2:  # b&w
-                image_pil = Image.fromarray(image_sk, mode="1")
-            elif image_sk.shape[2] == 4:  # rgba
-                image_pil = Image.fromarray(image_sk, mode="RGBA")
-            elif image_sk.shape[2] == 3:  # rgb
-                image_pil = Image.fromarray(image_sk, mode="RGB")
-            else:
-                raise TypeError(f"image with shape: {image_sk.shape[3]} is not supported.")
+            # grayscale and RGBA arrays become RGB there, as Pillow does above
+            return read_image_as_pil(image_sk, return_arr=return_arr)
         if return_arr:
             return np.asarray(image_pil)
         return image_pil
@@ -464,8 +458,8 @@ def read_image_as_pil(
         # grayscale and RGBA arrays become RGB, as images in those modes do
         if arr.ndim == 2:
             arr = np.repeat(arr[:, :, np.newaxis], 3, axis=2)
-        elif arr.shape[2] == 1:
-            arr = np.repeat(arr, 3, axis=2)
+        elif arr.shape[2] in (1, 2):  # gray, or gray with alpha
+            arr = np.repeat(arr[:, :, :1], 3, axis=2)
         elif arr.shape[2] == 4:
             arr = arr[:, :, :3]
         if return_arr:
