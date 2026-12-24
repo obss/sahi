@@ -940,6 +940,10 @@ def predict(
 
         durations_in_seconds["export_files"] += time.time() - time_start
 
+    # the exported video is only complete once its writer is closed
+    if source_is_video and output_video_writer is not None:
+        output_video_writer.release()
+
     # export coco results
     if dataset_json_path:
         save_path = str(save_dir / "result.json")
