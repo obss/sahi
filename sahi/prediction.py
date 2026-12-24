@@ -21,7 +21,7 @@ class PredictionScore:
 
     value: float
 
-    def __init__(self, value: float | np.ndarray) -> None:
+    def __init__(self, value: float | np.ndarray | np.generic) -> None:
         """Initialize PredictionScore.
 
         Args:
@@ -30,6 +30,8 @@ class PredictionScore:
         # if score is a numpy object, convert it to python variable
         if isinstance(value, np.ndarray):
             value = copy.deepcopy(value).tolist()
+        elif isinstance(value, np.generic):
+            value = value.tolist()
         # set score
         self.value: float = value
 
@@ -69,7 +71,7 @@ class ObjectPrediction(ObjectAnnotation):
         category_id: int | None = None,
         category_name: str | None = None,
         segmentation: list[list[float]] | None = None,
-        score: float = 0.0,
+        score: float | np.generic = 0.0,
         shift_amount: list[int] | list[int | float] | None = None,
         full_shape: list[int] | list[int | float] | None = None,
     ) -> None:
