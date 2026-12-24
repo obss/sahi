@@ -148,7 +148,7 @@ result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict
 | `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 in batches of 8 | Few false detections, when large objects matter less | 2.5x to 4.5x |
 | `thorough` | Slices of 640 in batches of 8, plus the full image resized to 1920 | Finding as many objects as possible | 1x to 2.5x |
 
-All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win over it. There `image_size` and `half` are only used for Ultralytics models.
+All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win over it. Presets are tuned for the models SAHI runs through Ultralytics, such as YOLO and RT-DETR. With other models, or a model you pass in yourself, `sahi predict` only takes the slice and batch settings, and in Python you pass only `preset.predict`.
 
 \* Compared with `get_sliced_prediction` without a preset, which runs the slices one at a time. Measured on drone images with YOLO26 models on an NVIDIA GPU.
 

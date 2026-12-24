@@ -119,13 +119,13 @@ result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict
 | `precise` | Yalnızca 1920'ye boyutlandırılmış tam görsel. 1920'den büyük görsellerde ayrıca 8'li batch'lerle 1920'lik dilimler | Az yanlış tespit, büyük nesneler daha az önemliyse | 2,5x ile 4,5x arası |
 | `thorough` | 8'li batch'lerle 640'lık dilimler ve 1920'ye boyutlandırılmış tam görsel | Olabildiğince çok nesne bulmak | 1x ile 2,5x arası |
 
-Tüm ön ayarlar, NVIDIA GPU'da Ultralytics modellerini FP16 ile çalıştırır. `sahi predict` komutu aynı ön ayarları `--preset` ile alır ve yazdığınız seçenekler önceliklidir. Orada `image_size` ve `half` yalnızca Ultralytics modellerinde kullanılır.
+Tüm ön ayarlar, NVIDIA GPU'da Ultralytics modellerini FP16 ile çalıştırır. `sahi predict` komutu aynı ön ayarları `--preset` ile alır ve yazdığınız seçenekler önceliklidir. Ön ayarlar, SAHI'nin Ultralytics ile çalıştırdığı YOLO ve RT-DETR gibi modeller için ayarlanmıştır. Diğer modellerde veya kendiniz yüklediğiniz bir modelde `sahi predict` yalnızca dilim ve batch ayarlarını alır, Python'da ise yalnızca `preset.predict` verilir.
 
 \* Dilimleri tek tek işleyen ön ayarsız `get_sliced_prediction` ile karşılaştırma. Drone görsellerinde, YOLO26 modelleriyle ve bir NVIDIA GPU'da ölçülmüştür.
 
 Ön ayarlar 640x640 boyutunda eğitilmiş bir model varsayar. Modeliniz başka bir boyutta eğitildiyse `image_size` değerini de verin. RT-DETR modelleri ve `dynamic=True` olmadan dışa aktarılan modeller `precise` ile birçok nesneyi kaçırabilir.
 
-Kendi ayarlarınızı kullanmak için bir YAML dosyasına yazın ve yolunu verin, `load_preset("my_preset.yaml")` or `--preset my_preset.yaml`. Her satır isteğe bağlıdır. Bu dosyada `thorough` ayarları var:
+Kendi ayarlarınızı kullanmak için bir YAML dosyasına yazın ve yolunu verin, `load_preset("my_preset.yaml")` veya `--preset my_preset.yaml`. Her satır isteğe bağlıdır. Bu dosyada `thorough` ayarları var:
 
 ```yaml
 image_size: 640                # her dilim için model girdi boyutu
