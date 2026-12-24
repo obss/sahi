@@ -36,6 +36,10 @@ them on the CPU with the numpy loops, and numba is about 2 to 6 times faster.
 IOU NMS (`torchvision.ops.nms`), NMM and larger inputs run on torchvision. Pin a
 backend with `set_postprocess_backend` to run every operation on it.
 
+`get_prediction` and `get_sliced_prediction` run the torchvision backend on the
+device of the model, so a model on the CPU also merges its boxes on the CPU, and a
+model on `cuda:1` merges them on `cuda:1`.
+
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
 
@@ -56,7 +60,7 @@ set_postprocess_backend("numpy")
 # Force numba JIT (install with: pip install numba)
 set_postprocess_backend("numba")
 
-# Force torchvision GPU (install with: pip install torch torchvision)
+# Force torchvision (install with: pip install torch torchvision)
 set_postprocess_backend("torchvision")
 
 # Restore auto-detection

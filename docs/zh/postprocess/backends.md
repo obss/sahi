@@ -29,6 +29,8 @@ SAHI 的后处理操作（NMS、NMM）可以在三种可互换的后端上运行
 
 当选中 torchvision 且已安装 numba 时，预测结果少于 1024 个的贪心 NMM（`get_sliced_prediction` 的默认后处理）和 IOS NMS 仍在 numba 上运行：低于这个数量时，torchvision 后端会在 CPU 上用 numpy 循环执行它们，而 numba 大约快 2 到 6 倍。IOU NMS（`torchvision.ops.nms`）、NMM 和更大的输入在 torchvision 上运行。如需让所有操作都在同一个后端上运行，请用 `set_postprocess_backend` 固定后端。
 
+`get_prediction` 和 `get_sliced_prediction` 会在模型所在的设备上运行 torchvision 后端：模型在 CPU 上时也在 CPU 上合并检测框，模型在 `cuda:1` 上时就在 `cuda:1` 上合并。
+
 ```python
 from sahi.postprocess.backends import get_postprocess_backend
 
@@ -49,7 +51,7 @@ set_postprocess_backend("numpy")
 # 强制使用 numba JIT（安装命令：pip install numba）
 set_postprocess_backend("numba")
 
-# 强制使用 torchvision GPU（安装命令：pip install torch torchvision）
+# 强制使用 torchvision（安装命令：pip install torch torchvision）
 set_postprocess_backend("torchvision")
 
 # 恢复自动检测

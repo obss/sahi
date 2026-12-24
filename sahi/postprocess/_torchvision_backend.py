@@ -26,14 +26,18 @@ from sahi.postprocess._numpy_backend import (
     nms_numpy,
 )
 from sahi.postprocess._sparse_backend import should_use_sparse
-from sahi.postprocess.backends import GPU_MATRIX_MIN_BOXES
+from sahi.postprocess.backends import GPU_MATRIX_MIN_BOXES, get_postprocess_device
 from sahi.utils.torch_utils import select_device
 
 
 @lru_cache(maxsize=1)
-def _get_device() -> str:
-    """Get the best available torch device."""
+def _best_device() -> str:
     return str(select_device())
+
+
+def _get_device() -> str:
+    """Get the device of the model, or the best available torch device."""
+    return get_postprocess_device() or _best_device()
 
 
 def _compute_metric_matrix_torch(predictions: np.ndarray, match_metric: str) -> np.ndarray:

@@ -289,6 +289,16 @@ class TestTorchvisionNMS:
         assert nms_numpy(predictions, "IOU", 0.5) == expected
         assert nms_torchvision(predictions, "IOU", 0.5) == expected
 
+    def test_runs_on_the_device_of_the_model(self) -> None:
+        """Inside postprocess_device the torchvision backend uses that device, and picks the best one again after."""
+        pytest.importorskip("torchvision")
+        from sahi.postprocess._torchvision_backend import _best_device, _get_device
+        from sahi.postprocess.backends import postprocess_device
+
+        with postprocess_device("CPU"):
+            assert _get_device() == "cpu"
+        assert _get_device() == _best_device()
+
 
 class TestGreedyNMM:
     """Test greedy NMM functionality."""
