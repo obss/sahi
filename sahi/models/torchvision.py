@@ -128,6 +128,7 @@ class TorchVisionDetectionModel(DetectionModel):
     def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
         """Every prediction copies ``image_size`` to the transform, so that needs its own values back too."""
         transform = self.model.transform
+        # the transform keeps its current values, listed only so they are put back afterwards
         return [
             *super()._image_size_attributes(image_size),
             (transform, {"min_size": transform.min_size, "max_size": transform.max_size}),

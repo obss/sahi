@@ -317,10 +317,6 @@ def get_sliced_prediction(
             f"but given as {postprocess_type}"
         )
 
-    if standard_pred_image_size is not None:
-        # models that cannot change size fail here and not after all slices
-        detection_model._image_size_attributes(standard_pred_image_size)
-
     original_confidence_threshold = detection_model.confidence_threshold
     if confidence_threshold is not None:
         detection_model.confidence_threshold = confidence_threshold

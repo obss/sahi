@@ -127,6 +127,11 @@ class DetectionModel:
         """
         return [(self, {"image_size": image_size})]
 
+    def _apply_image_size(self) -> None:
+        """Set ``image_size`` on a model that reads it only when it is loaded."""
+        if self.image_size is not None:
+            set_attributes(self._image_size_attributes(self.image_size))
+
     @contextmanager
     def use_image_size(self, image_size: int | None) -> Generator[None, None, None]:
         """Predict at another input size inside this block. None keeps the size of the model."""
