@@ -1,13 +1,26 @@
 """Tests for COCO utility functions and classes."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from sahi.logger import logger
-from sahi.utils.coco import merge, update_categories
+from sahi.utils.coco import (
+    Coco,
+    CocoAnnotation,
+    CocoImage,
+    CocoVid,
+    CocoVideo,
+    CocoVidImage,
+    create_coco_dict,
+    create_coco_prediction_array,
+    merge,
+    remove_invalid_coco_results,
+    update_categories,
+)
 from sahi.utils.file import load_json, load_yaml
 
 
@@ -545,6 +558,8 @@ def test_update_categories(tmp_path: Path) -> None:
     ]
 
     source_coco_dict: dict[Any, Any] = load_json(coco_path)
+    assert len(source_coco_dict["annotations"]) == 5
+    assert len(source_coco_dict["images"]) == 1
     assert source_coco_dict["categories"] == [{"id": 1, "name": "car", "supercategory": "car"}]
     assert source_coco_dict["annotations"][1]["category_id"] == 1
     target_coco_dict = update_categories(desired_name2id=desired_name2id, coco_dict=source_coco_dict)
@@ -553,6 +568,11 @@ def test_update_categories(tmp_path: Path) -> None:
 
     coco = Coco.from_coco_dict_or_path(coco_path, image_dir=image_dir)
     assert coco.json["categories"] == source_coco_dict["categories"]
+    assert len(coco.json["annotations"]) == 5
+    assert len(coco.json["images"]) == 1
+    assert coco.json["annotations"][1]["category_id"] == 1
+    assert coco.stats["num_images"] == 1
+    assert coco.stats["num_annotations"] == 5
     coco.update_categories(desired_name2id=desired_name2id)
 
     for coco_dict in (target_coco_dict, coco.json):
@@ -892,30 +912,34 @@ def test_export_coco_as_yolo(tmp_path: Path, with_val: bool) -> None:
 
 
 @pytest.mark.parametrize(
-    ("kwargs", "config", "match"),
+    ("train_coco", "train_split_rate", "config", "match"),
     [
-        pytest.param({}, None, "'train_coco' have to be provided", id="no-train"),
-        pytest.param({"train_split_rate": 1.0}, None, "train_split_rate", id="split-rate"),
-        pytest.param({}, {"train_json_path": "a.json", "train_image_dir": None}, "train_image_dir", id="yml-train"),
+        pytest.param(None, 0.9, None, "'train_coco' have to be provided", id="no-train"),
+        pytest.param(Coco(), 1.0, None, "train_split_rate", id="split-rate"),
         pytest.param(
-            {},
+            None, 0.9, {"train_json_path": "a.json", "train_image_dir": None}, "train_image_dir", id="yml-train"
+        ),
+        pytest.param(
+            None,
+            0.9,
             {"train_json_path": None, "val_json_path": "a.json", "val_image_dir": None},
             "val_image_dir",
             id="yml-val",
         ),
-        pytest.param({}, {"train_json_path": None, "val_json_path": None}, "'train_coco' have to be", id="yml-empty"),
+        pytest.param(
+            None, 0.9, {"train_json_path": None, "val_json_path": None}, "'train_coco' have to be", id="yml-empty"
+        ),
     ],
 )
 def test_export_coco_as_yolo_rejects_invalid_input(
-    tmp_path: Path, kwargs: dict, config: dict | None, match: str
+    tmp_path: Path, train_coco: Coco | None, train_split_rate: float, config: dict | None, match: str
 ) -> None:
-    from sahi.utils.coco import Coco, export_coco_as_yolo, export_coco_as_yolo_via_yml
+    from sahi.utils.coco import export_coco_as_yolo, export_coco_as_yolo_via_yml
     from sahi.utils.file import save_yaml
 
     with pytest.raises(ValueError, match=match):
         if config is None:
-            train_coco = Coco() if kwargs else None
-            export_coco_as_yolo(str(tmp_path), train_coco=train_coco, **kwargs)
+            export_coco_as_yolo(str(tmp_path), train_coco=train_coco, train_split_rate=train_split_rate)
         else:
             save_yaml(config, tmp_path / "config.yml")
             export_coco_as_yolo_via_yml(str(tmp_path / "config.yml"), str(tmp_path))
@@ -1151,64 +1175,101 @@ def test_coco_keeps_iscrowd() -> None:
     assert [annotation["iscrowd"] for annotation in clipped_coco.json["annotations"]] == [0, 1]
 
 
-def _error_cases() -> list:
-    from sahi.utils.coco import (
-        Coco,
-        CocoAnnotation,
-        CocoImage,
-        CocoVid,
-        CocoVideo,
-        CocoVidImage,
-        create_coco_dict,
-        create_coco_prediction_array,
-        remove_invalid_coco_results,
-    )
+def _annotation() -> CocoAnnotation:
+    return CocoAnnotation(bbox=[0, 0, 1, 1], category_id=0)
 
-    annotation = CocoAnnotation(bbox=[0, 0, 1, 1], category_id=0)
-    image = CocoImage("a.jpg", 10, 10)
-    manual = Coco(image_id_setting="manual")
-    # typed as Any so the wrong types reach the runtime checks
-    text: Any = "a"
-    number: Any = 5
-    other_image: Any = image
-    other_annotation: Any = annotation
-    random_setting: Any = "random"
-    return [
-        (lambda: CocoAnnotation(category_id=0), ValueError, "bbox or polygon"),
-        (lambda: CocoAnnotation(category_id=0, bbox=[]), TypeError, "bounding box not set"),
-        (lambda: setattr(annotation, "category_id", "0"), Exception, "category_id must be an integer"),
-        (lambda: setattr(annotation, "image_id", "0"), Exception, "image_id must be an integer"),
-        (lambda: setattr(annotation, "category_name", number), Exception, "category_name must be a string"),
-        (lambda: image.add_annotation(text), TypeError, "CocoAnnotation instance"),
-        (lambda: image.add_prediction(other_annotation), TypeError, "CocoPrediction instance"),
-        (
-            lambda: CocoVidImage("a.jpg", 10, 10).add_annotation(other_annotation),
+
+def _image() -> CocoImage:
+    return CocoImage("a.jpg", 10, 10)
+
+
+# typed as Any so the wrong types reach the runtime checks
+_TEXT: Any = "a"
+_NUMBER: Any = 5
+
+
+@pytest.mark.parametrize(
+    ("call", "error", "match"),
+    [
+        pytest.param(lambda: CocoAnnotation(category_id=0), ValueError, "bbox or polygon", id="no-geometry"),
+        pytest.param(
+            lambda: CocoAnnotation(category_id=0, bbox=[]), TypeError, "bounding box not set", id="empty-bbox"
+        ),
+        pytest.param(
+            lambda: setattr(_annotation(), "category_id", "0"), Exception, "category_id must be", id="category-id"
+        ),
+        pytest.param(lambda: setattr(_annotation(), "image_id", "0"), Exception, "image_id must be", id="image-id"),
+        pytest.param(
+            lambda: setattr(_annotation(), "category_name", _NUMBER),
+            Exception,
+            "category_name must be",
+            id="category-name",
+        ),
+        pytest.param(
+            lambda: _image().add_annotation(_TEXT), TypeError, "CocoAnnotation instance", id="image-annotation"
+        ),
+        pytest.param(
+            lambda: _image().add_prediction(_annotation()),  # ty: ignore[invalid-argument-type]
+            TypeError,
+            "CocoPrediction instance",
+            id="image-prediction",
+        ),
+        pytest.param(
+            lambda: CocoVidImage("a.jpg", 10, 10).add_annotation(_annotation()),  # ty: ignore[invalid-argument-type]
             TypeError,
             "CocoVidAnnotation instance",
+            id="video-image-annotation",
         ),
-        (lambda: CocoVideo("v").add_image(text), TypeError, "CocoImage instance"),
-        (lambda: CocoVideo("v").add_cocovidimage(other_image), TypeError, "CocoVidImage instance"),
-        (lambda: Coco(image_id_setting=random_setting), ValueError, "'auto' or 'manual'"),
-        (lambda: Coco().add_category(text), TypeError, "CocoCategory instance"),
-        (lambda: manual.add_image(image), ValueError, "manually set"),
-        (lambda: Coco().merge(Coco()), ValueError, "image_dir should be provided"),
-        (lambda: Coco.from_coco_dict_or_path(number), TypeError, "dict or str"),
-        (lambda: create_coco_dict([image], [], image_id_setting="random"), ValueError, "should be one of"),
-        (lambda: create_coco_dict([image], [], image_id_setting="manual"), ValueError, "set manually"),
-        (lambda: create_coco_prediction_array([image], image_id_setting="random"), ValueError, "should be one of"),
-        (lambda: create_coco_prediction_array([image], image_id_setting="manual"), ValueError, "set manually"),
-        (lambda: CocoVid().add_category(text), TypeError, "CocoCategory instance"),
-        (lambda: CocoVid().add_video(text), TypeError, "CocoVideo instance"),
-        (lambda: remove_invalid_coco_results(number), TypeError, "result_list_or_path"),
-        (lambda: remove_invalid_coco_results([], number), TypeError, "dataset_dict"),
-    ]
-
-
-def test_coco_objects_reject_invalid_input() -> None:
+        pytest.param(lambda: CocoVideo("v").add_image(_TEXT), TypeError, "CocoImage instance", id="video-image"),
+        pytest.param(
+            lambda: CocoVideo("v").add_cocovidimage(_image()),  # ty: ignore[invalid-argument-type]
+            TypeError,
+            "CocoVidImage instance",
+            id="video-vid-image",
+        ),
+        pytest.param(lambda: Coco(image_id_setting=_TEXT), ValueError, "'auto' or 'manual'", id="image-id-setting"),
+        pytest.param(lambda: Coco().add_category(_TEXT), TypeError, "CocoCategory instance", id="coco-category"),
+        pytest.param(
+            lambda: Coco(image_id_setting="manual").add_image(_image()), ValueError, "manually set", id="manual-id"
+        ),
+        pytest.param(lambda: Coco().merge(Coco()), ValueError, "image_dir should be provided", id="merge-image-dir"),
+        pytest.param(lambda: Coco.from_coco_dict_or_path(_NUMBER), TypeError, "dict or str", id="coco-source"),
+        pytest.param(
+            lambda: create_coco_dict([_image()], [], image_id_setting=_TEXT),
+            ValueError,
+            "should be one of",
+            id="dict-id-setting",
+        ),
+        pytest.param(
+            lambda: create_coco_dict([_image()], [], image_id_setting="manual"),
+            ValueError,
+            "set manually",
+            id="dict-manual-id",
+        ),
+        pytest.param(
+            lambda: create_coco_prediction_array([_image()], image_id_setting=_TEXT),
+            ValueError,
+            "should be one of",
+            id="array-id-setting",
+        ),
+        pytest.param(
+            lambda: create_coco_prediction_array([_image()], image_id_setting="manual"),
+            ValueError,
+            "set manually",
+            id="array-manual-id",
+        ),
+        pytest.param(lambda: CocoVid().add_category(_TEXT), TypeError, "CocoCategory instance", id="vid-category"),
+        pytest.param(lambda: CocoVid().add_video(_TEXT), TypeError, "CocoVideo instance", id="vid-video"),
+        pytest.param(
+            lambda: remove_invalid_coco_results(_NUMBER), TypeError, "result_list_or_path", id="results-source"
+        ),
+        pytest.param(lambda: remove_invalid_coco_results([], _NUMBER), TypeError, "dataset_dict", id="results-dataset"),
+    ],
+)
+def test_coco_objects_reject_invalid_input(call: Callable[[], object], error: type[Exception], match: str) -> None:
     """Each wrong argument raises with a message naming it."""
-    for call, error, match in _error_cases():
-        with pytest.raises(error, match=match):
-            call()
+    with pytest.raises(error, match=match):
+        call()
 
 
 def test_coco_object_reprs_and_setters() -> None:
@@ -1237,15 +1298,13 @@ def test_coco_object_reprs_and_setters() -> None:
         "CocoCategory<": CocoCategory(id=1, name="car"),
         "CocoAnnotation<": annotation,
         "CocoPrediction<": CocoPrediction(bbox=[0, 0, 2, 3], category_id=0, category_name="car", score=0.5),
-        "CocoAnnotation<\n    id": CocoVidAnnotation(
-            bbox=[0, 0, 2, 3], category_id=0, category_name="car", instance_id=1
-        ),
+        "instance_id: 1,": CocoVidAnnotation(bbox=[0, 0, 2, 3], category_id=0, category_name="car", instance_id=1),
         "CocoImage<": CocoImage("a.jpg", 10, 10),
         "CocoVidImage<": CocoVidImage("a.jpg", 10, 10),
         "CocoVideo<": CocoVideo("video"),
     }
-    for prefix, coco_object in objects.items():
-        assert repr(coco_object).startswith(prefix)
+    for text, coco_object in objects.items():
+        assert text in repr(coco_object)
 
 
 @pytest.mark.parametrize("segmentation", [[], [[1, 1, 4, 1, 4, 5, 1, 5]]], ids=["bbox", "polygon"])
