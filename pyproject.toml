@@ -348,6 +348,30 @@ markers = [
 ]
 pythonpath = ["."]
 
+[tool.coverage.run]
+source = ["sahi"]
+# tests/test_cli.py runs the sahi command in a subprocess
+patch = ["subprocess"]
+omit = [
+  # backends that the ci extra does not install
+  "sahi/models/detectron2.py",
+  "sahi/models/mmdet.py",
+  "sahi/models/yolov5.py",
+  "sahi/postprocess/_numba_backend.py",
+  "sahi/postprocess/legacy/*",
+  "sahi/utils/detectron2.py",
+  "sahi/utils/mmdet.py",
+  "sahi/utils/yolov5.py",
+]
+
+[tool.coverage.report]
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "if __name__ == .__main__.:",
+  "@(abc\\.)?abstractmethod",
+]
+
 [tool.typos.default]
 extend-ignore-identifiers-re = ["fo"]
 
