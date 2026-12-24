@@ -367,6 +367,9 @@ omit = [
   "sahi/utils/yolov5.py",
   # old code that nothing imports any more
   "sahi/postprocess/legacy/*",
+  # needs a local FiftyOne app and MongoDB, test by hand
+  "sahi/scripts/coco2fiftyone.py",
+  "sahi/utils/fiftyone.py",
 ]
 
 [tool.coverage.report]

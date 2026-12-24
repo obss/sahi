@@ -42,6 +42,18 @@ measures coverage and fails when the total drops below 87%. To skip them locally
 uv run pytest -n auto -m "not huggingface and not roboflow"
 ```
 
+## FiftyOne
+
+The FiftyOne integration needs a local FiftyOne app and MongoDB, so CI does not
+run it and coverage leaves it out. Check it by hand after `uv pip install fiftyone`:
+
+```bash
+sahi coco fiftyone --image_dir tests/data/coco_utils --dataset_json_path tests/data/coco_utils/terrain2_coco.json
+sahi predict-fiftyone --model_type ultralytics --model_path tests/data/models/yolo26n.pt --image_dir tests/data/coco_utils --dataset_json_path tests/data/coco_utils/terrain2_coco.json
+```
+
+Both open the FiftyOne app in the browser. Stop them with Ctrl+C.
+
 ## Writing new tests
 
 Most behaviour already has a parametrized test. Add a row to that table instead
