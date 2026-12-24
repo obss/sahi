@@ -49,6 +49,9 @@ sahi = "sahi.cli:app"
 [dependency-groups]
 dev = [
   "pytest>=7.2.2,<10.0.0",
+  "pytest-cov>=7.0",
+  # patch = ["subprocess"] below needs coverage 7.10
+  "coverage>=7.10",
   "tox>=4.11.4",
   "notebook>=6.5.3,<8.0.0",
   "ipywidgets>=8.1.1",
@@ -347,6 +350,35 @@ markers = [
   "roboflow: runs Roboflow Inference and RF-DETR models",
 ]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["sahi"]
+# tests/test_cli.py runs the sahi command in a subprocess, and some helpers use a process pool
+patch = ["subprocess"]
+concurrency = ["multiprocessing", "thread"]
+omit = [
+  # backends that the ci extra does not install
+  "sahi/models/detectron2.py",
+  "sahi/models/mmdet.py",
+  "sahi/models/yolov5.py",
+  "sahi/postprocess/_numba_backend.py",
+  "sahi/utils/detectron2.py",
+  "sahi/utils/mmdet.py",
+  "sahi/utils/yolov5.py",
+  # old code that nothing imports any more
+  "sahi/postprocess/legacy/*",
+  # needs a local FiftyOne app and MongoDB, test by hand
+  "sahi/scripts/coco2fiftyone.py",
+  "sahi/utils/fiftyone.py",
+]
+
+[tool.coverage.report]
+exclude_also = [
+  "if TYPE_CHECKING:",
+  "raise NotImplementedError",
+  "if __name__ == .__main__.:",
+  "@(abc\\.)?abstractmethod",
+]
 
 [tool.typos.default]
 extend-ignore-identifiers-re = ["fo"]

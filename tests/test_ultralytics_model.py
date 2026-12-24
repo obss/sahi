@@ -285,24 +285,46 @@ def test_compiled_tiles_pad_to_the_current_batch_size() -> None:
     assert len(adapter.original_predictions) == 1
 
 
-def test_speed_overrides_follow_device() -> None:
-    """Ask for FP16 and channels last only on CUDA, and pass the compile mode through."""
+@pytest.mark.parametrize(
+    ("keys", "device", "options", "task", "expected"),
+    [
+        pytest.param({"quantize", "channels_last"}, "cpu", {"half": True}, None, {}, id="cpu-half"),
+        pytest.param(
+            {"quantize", "channels_last"},
+            "cuda:0",
+            {"half": True},
+            None,
+            {"quantize": 16, "channels_last": True},
+            id="cuda-quantize",
+        ),
+        # older releases call it half and have no channels_last
+        pytest.param(set(), "cuda:0", {"half": True}, None, {"half": True}, id="cuda-half"),
+        pytest.param(
+            {"compile"}, "cpu", {"compile": "reduce-overhead"}, "segment", {"compile": "reduce-overhead"}, id="compile"
+        ),
+        # detection tiles are compiled by SAHI itself
+        pytest.param({"compile"}, "cpu", {"compile": True}, "detect", {}, id="detect-compile"),
+        pytest.param(set(), "cpu", {"compile": True}, "segment", {}, id="no-compile-option"),
+        pytest.param({"quantize", "channels_last", "compile"}, "cuda:0", {}, None, {}, id="defaults"),
+    ],
+)
+def test_speed_overrides(
+    monkeypatch: pytest.MonkeyPatch, keys: set, device: str, options: dict, task: str | None, expected: dict
+) -> None:
+    """FP16 and channels last are asked for only on CUDA, in the option names the installed release has."""
     from ultralytics.cfg import DEFAULT_CFG_DICT
 
     from sahi.models.ultralytics import UltralyticsDetectionModel
 
-    adapter = UltralyticsDetectionModel(device="cpu", load_at_init=False, half=True, compile="reduce-overhead")
-    cpu = adapter._speed_overrides()
-    assert "quantize" not in cpu and "half" not in cpu and "channels_last" not in cpu
-    if "compile" in DEFAULT_CFG_DICT:
-        assert cpu["compile"] == "reduce-overhead"
-
-    adapter.device = "cuda:0"
-    cuda = adapter._speed_overrides()
-    assert cuda.get("quantize") == 16 or cuda.get("half") is True
-    if "channels_last" in DEFAULT_CFG_DICT:
-        assert cuda["channels_last"] is True
-    assert UltralyticsDetectionModel(device="cpu", load_at_init=False)._speed_overrides() == {}
+    for key in ("quantize", "channels_last", "compile"):
+        if key in keys:
+            monkeypatch.setitem(DEFAULT_CFG_DICT, key, DEFAULT_CFG_DICT.get(key))
+        else:
+            monkeypatch.delitem(DEFAULT_CFG_DICT, key, raising=False)
+    detection_model = UltralyticsDetectionModel(device="cpu", load_at_init=False, **options)
+    detection_model.device = device
+    detection_model.model = _fake_model(task=task)
+    assert detection_model._speed_overrides() == expected
 
 
 @pytest.mark.skipif(not __import__("torch").cuda.is_available(), reason="needs CUDA")
@@ -336,3 +358,251 @@ def test_device_tiles_match_host_tiles(batch_size: int) -> None:
     assert sum(len(b) for b in batches) == len(result) == len(model.seen)
     for tensor, tile in model.seen:
         np.testing.assert_array_equal(tensor.cpu().numpy(), tile.image)
+
+
+def test_obb_sliced_prediction_keeps_oriented_boxes() -> None:
+    """OBB outputs always go through NMS, so a merge postprocess still leaves four-corner polygons."""
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.predict import get_sliced_prediction
+
+    download_yolo26n_obb_model()
+    download_from_url("https://ultralytics.com/images/boats.jpg", to_path="tests/data/boats.jpg")
+    detection_model = UltralyticsDetectionModel(
+        model_path=UltralyticsConstants.YOLO26N_OBB_MODEL_PATH, confidence_threshold=0.3, device="cpu", image_size=320
+    )
+    image = read_image("tests/data/boats.jpg")[300:940, 600:1240]
+    result = get_sliced_prediction(
+        image,
+        detection_model,
+        slice_height=320,
+        slice_width=320,
+        postprocess_type="GREEDYNMM",
+        postprocess_match_threshold=0.1,
+        verbose=0,
+    )
+
+    assert result.object_prediction_list
+    for prediction in result.object_prediction_list:
+        assert prediction.mask is not None
+        assert [len(polygon) for polygon in prediction.mask.segmentation] == [8]
+
+
+@pytest.mark.parametrize(
+    ("model_type", "class_name", "default_source"),
+    [("yolo-world", "YOLOWorld", "yolov8s-worldv2.pt"), ("yoloe", "YOLOE", "yoloe-26s-seg.pt")],
+)
+def test_open_vocabulary_models(
+    monkeypatch: pytest.MonkeyPatch, model_type: str, class_name: str, default_source: str
+) -> None:
+    """YOLO-World and YOLOE load their default weights and pick up class names set after loading.
+
+    A local YOLO26n stands in for the open vocabulary weights, so nothing is downloaded.
+    """
+    import ultralytics
+
+    from sahi import AutoDetectionModel
+    from sahi.predict import get_prediction
+
+    download_yolo26n_model()
+    sources = []
+
+    def load(source: str) -> ultralytics.YOLO:
+        sources.append(source)
+        return ultralytics.YOLO(UltralyticsConstants.YOLO26N_MODEL_PATH)
+
+    monkeypatch.setattr(ultralytics, class_name, load)
+    detection_model = AutoDetectionModel.from_pretrained(
+        model_type=model_type, confidence_threshold=0.3, device="cpu", image_size=320
+    )
+    image = read_image("tests/data/small-vehicles1.jpeg")
+
+    assert sources == [default_source]
+    assert {p.category.name for p in get_prediction(image, detection_model).object_prediction_list} == {"car"}
+    # set_classes renames the classes of a loaded model, the next prediction uses the new names
+    detection_model.model.model.names = [f"prompt {i}" for i in range(80)]
+    assert {p.category.name for p in get_prediction(image, detection_model).object_prediction_list} == {"prompt 2"}
+
+
+@pytest.mark.parametrize(
+    ("model_type", "model_path"),
+    [
+        pytest.param("ultralytics", None, id="ultralytics-no-path"),
+        pytest.param("ultralytics", "garbage.pt", id="ultralytics"),
+        pytest.param("rtdetr", "garbage.pt", id="rtdetr"),
+        pytest.param("yolo-world", "garbage.pt", id="yolo-world"),
+        pytest.param("yoloe", "garbage.pt", id="yoloe"),
+        pytest.param(
+            "libreyolo",
+            "garbage.pt",
+            id="libreyolo",
+            marks=pytest.mark.skipif(
+                __import__("importlib.util").util.find_spec("libreyolo") is None, reason="libreyolo is not installed"
+            ),
+        ),
+    ],
+)
+def test_load_rejects_invalid_weights(tmp_path: Any, model_type: str, model_path: str | None) -> None:
+    """A file that is not a model raises TypeError about the model path."""
+    from sahi import AutoDetectionModel
+
+    if model_path is not None:
+        (tmp_path / model_path).write_bytes(b"not a model")
+        model_path = str(tmp_path / model_path)
+    with pytest.raises(TypeError, match="model path"):
+        AutoDetectionModel.from_pretrained(model_type=model_type, model_path=model_path, device="cpu")
+
+
+def _fake_model(**attributes: Any) -> Any:
+    """An object with only the attributes an exported Ultralytics model may lack."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(**attributes)
+
+
+@pytest.mark.parametrize(
+    ("attributes", "model_path", "category_mapping", "names", "has_mask", "is_obb"),
+    [
+        pytest.param({"names": {0: "a"}, "overrides": {"task": "segment"}}, None, None, ["a"], True, False, id="pt"),
+        pytest.param({"names": {}, "task": "obb"}, None, {"0": "x", "1": "y"}, ["x", "y"], False, True, id="task"),
+        pytest.param({}, "model-seg.onnx", {"0": "x"}, ["x"], True, False, id="seg-path"),
+        pytest.param({}, "model-obb.onnx", {"0": "x"}, ["x"], False, True, id="obb-path"),
+    ],
+)
+def test_model_properties_without_metadata(
+    attributes: dict,
+    model_path: str | None,
+    category_mapping: dict | None,
+    names: list[str],
+    has_mask: bool,
+    is_obb: bool,
+) -> None:
+    """Exported models without names or task fall back to category_mapping and the file name."""
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    detection_model = UltralyticsDetectionModel(
+        model_path=model_path, category_mapping=category_mapping, device="cpu", load_at_init=False
+    )
+    detection_model.model = _fake_model(**attributes)
+
+    assert (detection_model.has_mask, detection_model.is_obb) == (has_mask, is_obb)
+    assert detection_model.category_names == names
+    assert detection_model.num_categories == len(names)
+
+
+def test_model_without_names_or_weights_raises() -> None:
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    detection_model = UltralyticsDetectionModel(device="cpu", load_at_init=False)
+    with pytest.raises(ValueError, match="Model is not loaded"):
+        detection_model.perform_inference(read_image("tests/data/small-vehicles1.jpeg"))
+    detection_model.model = _fake_model()
+    with pytest.raises(ValueError, match="provide category_mapping"):
+        _ = detection_model.category_names
+    with pytest.raises(ValueError, match="provide category_mapping"):
+        _ = detection_model.num_categories
+    assert (detection_model.has_mask, detection_model.is_obb) == (False, False)
+
+
+def test_failed_compile_falls_back_to_the_plain_network(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A compiler that fails at the first batch leaves the boxes of the uncompiled network, with a warning."""
+    import logging
+
+    import numpy as np
+    import torch
+
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.slicing import slice_image
+
+    download_yolo26n_model()
+    image = read_image("tests/data/small-vehicles1.jpeg")
+    tiles = slice_image(image, slice_height=320, slice_width=320).sliced_image_list[:2]
+    tensors = [torch.from_numpy(np.ascontiguousarray(tile.image)) for tile in tiles]
+    results = []
+    for compile_mode in (False, "max-autotune"):
+        adapter = UltralyticsDetectionModel(
+            model_path=UltralyticsConstants.YOLO26N_MODEL_PATH,
+            confidence_threshold=0.1,
+            device="cpu",
+            image_size=320,
+            compile=compile_mode,
+        )
+        adapter.perform_inference(tiles[0].image)
+        direct = adapter._tensor_slice_predictor(tiles[0].image.shape)
+        if direct is None:
+            pytest.skip("installed predictor does not support exact-size tensor tiles")
+        modes = []
+
+        def failing_compile(net: Any, mode: str, dynamic: bool) -> Callable:
+            modes.append(mode)
+
+            def run(batch: torch.Tensor) -> Any:
+                raise RuntimeError("no compiler")
+
+            return run
+
+        monkeypatch.setattr(torch, "compile", failing_compile)
+        with caplog.at_level(logging.WARNING, logger="sahi"):
+            direct(tensors, tiles)
+            direct(tensors, tiles)
+        results.append(adapter.original_predictions)
+        assert modes == ([] if compile_mode is False else ["max-autotune"])
+
+    assert "torch.compile failed, running the network uncompiled: no compiler" in caplog.text
+    assert sum(len(boxes) for boxes in results[0]) > 0
+    for got, want in zip(results[1], results[0]):
+        torch.testing.assert_close(got, want, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize(
+    ("attributes", "predictions", "expected", "warned"),
+    [
+        pytest.param(
+            {"names": {0: "car"}, "task": "detect"},
+            [[5, 5, 5, 9, 0.9, 0], [1, 1, 4, 4, 0.8, 0]],
+            [[1, 1, 4, 4]],
+            True,
+            id="zero-width-box",
+        ),
+        pytest.param({"names": {0: "car"}, "task": "detect"}, [], [], False, id="no-boxes"),
+        # a mask with no pixels has no polygon, so the box is dropped too
+        pytest.param({"names": {0: "car"}, "task": "segment"}, [[1, 1, 4, 4, 0.9, 0]], [], False, id="empty-mask"),
+    ],
+)
+def test_conversion_drops_unusable_predictions(
+    attributes: dict, predictions: list, expected: list, warned: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Boxes without area and masks without pixels are left out of the predictions."""
+    import logging
+
+    import torch
+
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    detection_model = UltralyticsDetectionModel(device="cpu", load_at_init=False)
+    detection_model.set_model(_fake_model(**attributes))
+    boxes = torch.tensor(predictions, dtype=torch.float32).reshape(-1, 6)
+    masks = torch.zeros((len(boxes), 8, 8))
+    detection_model._original_predictions = [(boxes, masks) if attributes["task"] == "segment" else boxes]
+    detection_model._original_shapes = [(8, 8, 3)]
+    with caplog.at_level(logging.WARNING, logger="sahi"):
+        detection_model.convert_original_predictions()
+
+    assert [p.bbox.to_xyxy() for p in detection_model.object_prediction_list] == expected
+    assert ("ignoring invalid prediction" in caplog.text) == warned
+
+
+@pytest.mark.parametrize(("task", "fuse"), [(None, False), ("detect", True)], ids=["default", "task-and-fuse"])
+def test_load_options(task: str | None, fuse: bool) -> None:
+    """The task is passed to Ultralytics and fuse merges the batch norm layers after loading."""
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    download_yolo26n_model()
+    detection_model = UltralyticsDetectionModel(
+        model_path=UltralyticsConstants.YOLO26N_MODEL_PATH, device="cpu", task=task, fuse=fuse
+    )
+    assert detection_model.model.task == "detect"
+    assert detection_model.model.model.is_fused() == fuse
+    assert detection_model.category_mapping is not None
+    assert detection_model.category_mapping["2"] == "car"
