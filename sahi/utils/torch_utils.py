@@ -64,7 +64,7 @@ def torch_to_numpy(img: "torch.Tensor") -> np.ndarray:
     """
     arr = img.cpu().numpy()
     if arr.max() > 1:
-        arr /= 255
+        arr = arr / 255
     return arr.transpose((1, 2, 0))
 
 
