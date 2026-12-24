@@ -42,7 +42,7 @@ tags:
 
 ### 🙏 致谢
 
-感谢 [@baimocn](https://github.com/baimocn)、[@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@anganger](https://github.com/anganger)、[@Zephyr4772](https://github.com/Zephyr4772)、[@Egbertjing](https://github.com/Egbertjing)、[@sinanonur](https://github.com/sinanonur) 和 [@MohammadHijjawi97](https://github.com/MohammadHijjawi97) 为此版本所做的贡献。
+感谢 [@baimocn](https://github.com/baimocn)、[@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@anganger](https://github.com/anganger)、[@Zephyr4772](https://github.com/Zephyr4772)、[@Egbertjing](https://github.com/Egbertjing)、[@sinanonur](https://github.com/sinanonur)、[@MohammadHijjawi97](https://github.com/MohammadHijjawi97) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
 
 ## 🚀 SAHI v0.16.0 发布说明
 
