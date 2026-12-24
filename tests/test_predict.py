@@ -263,8 +263,6 @@ def _write_video(path: Path, frames: int = 3, size: tuple[int, int] = (32, 24)) 
     temp_path.rename(path)
 
 
-# not strict: the writer is often freed when predict returns, but not under coverage tracing
-@pytest.mark.xfail(strict=False, raises=AssertionError, reason="predict does not release its VideoWriter")
 @pytest.mark.parametrize("file_name", ["test.mp4", "clip.wmv", "CLIP.AVI"])
 @pytest.mark.parametrize("sliced", [False, True], ids=["standard", "sliced"])
 def test_predict_video(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, file_name: str, sliced: bool) -> None:
