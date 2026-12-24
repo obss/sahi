@@ -96,14 +96,16 @@ def test_coco_analyse(tmp_path: Path) -> None:
     assert any(tmp_path.rglob("*.png"))
 
 
-def test_sahi_env_with_debug_logging() -> None:
-    """`sahi env` lists the installed packages, also with SAHI_DEBUG set."""
-    env = {**os.environ, "SAHI_DEBUG": "1"}
-    result = subprocess.run(
-        [sys.executable, "-m", "sahi.cli", "env"], check=True, capture_output=True, text=True, env=env
-    )
-    # package names are colored
-    assert "pillow\x1b[0m version" in result.stderr
+@pytest.mark.parametrize("debug", [False, True], ids=["default", "sahi-debug"])
+def test_sahi_debug_enables_debug_logs(debug: bool) -> None:
+    """SAHI_DEBUG lowers the sahi logger to the debug level when it is first imported."""
+    env = {key: value for key, value in os.environ.items() if key != "SAHI_DEBUG"}
+    if debug:
+        env["SAHI_DEBUG"] = "1"
+    code = "from sahi.logger import logger; logger.debug('debug line'); logger.info('info line')"
+    result = subprocess.run([sys.executable, "-c", code], check=True, capture_output=True, text=True, env=env)
+    assert "info line" in result.stderr
+    assert ("debug line" in result.stderr) == debug
 
 
 def test_coco_slice(tmp_path: Path) -> None:
@@ -209,16 +211,18 @@ def test_parse_value(text: str, value: object) -> None:
 
 
 @pytest.mark.parametrize(
-    ("main", "usage"),
+    ("main", "flag"),
     [
-        (predict_main, "Usage: sahi [--detection_model=None]"),
-        (predict_fiftyone_main, "Usage: sahi [--model_type='mmdet']"),
-        (app, "Usage: sahi <predict|predict-fiftyone|coco|version|env>"),
+        (predict_main, "--source"),
+        (predict_fiftyone_main, "--dataset_json_path"),
+        (app, "<predict|predict-fiftyone|coco|version|env>"),
     ],
 )
 def test_entry_points_print_usage(
-    main: Callable[[], None], usage: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+    main: Callable[[], None], flag: str, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
 ) -> None:
     monkeypatch.setattr(sys, "argv", ["sahi", "--help"])
     main()
-    assert capsys.readouterr().out.startswith(usage)
+    usage = capsys.readouterr().out
+    assert usage.startswith("Usage: sahi ")
+    assert flag in usage

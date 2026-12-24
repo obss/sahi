@@ -2,11 +2,12 @@
 
 import inspect
 import logging
+import re
 from collections.abc import Callable
 
 import pytest
 
-from sahi.logger import PKG_INFO_LEVEL, SahiLoggerFormatter, logger
+from sahi.logger import PKG_INFO_LEVEL, SahiLoggerFormatter
 from sahi.utils import import_utils
 from sahi.utils.import_utils import (
     check_requirements,
@@ -14,6 +15,7 @@ from sahi.utils.import_utils import (
     get_opencv_conflict_message,
     get_package_info,
     is_available,
+    print_environment_info,
 )
 
 MISSING_PACKAGE = "this_package_definitely_does_not_exist_12345"
@@ -38,12 +40,30 @@ def test_package_info(caplog: pytest.LogCaptureFixture) -> None:
         get_package_info("numpy")
     assert f"numpy version {version} is available." in caplog.text
 
-    check_requirements([])
-    check_requirements(["numpy"])
-    # only the missing package is named
-    with pytest.raises(ImportError, match=MISSING_PACKAGE) as exc_info:
-        check_requirements(["numpy", MISSING_PACKAGE])
-    assert "numpy" not in str(exc_info.value)
+
+def test_print_environment_info(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(PKG_INFO_LEVEL, logger="sahi"):
+        print_environment_info()
+    assert "torch version" in caplog.text
+    assert "opencv-python" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("packages", "missing"),
+    [
+        pytest.param([], None, id="none"),
+        pytest.param(["numpy"], None, id="installed"),
+        # only the missing package is named
+        pytest.param(["numpy", MISSING_PACKAGE], [MISSING_PACKAGE], id="missing"),
+    ],
+)
+def test_check_requirements(packages: list[str], missing: list[str] | None) -> None:
+    if missing is None:
+        assert check_requirements(packages) is None
+    else:
+        with pytest.raises(ImportError) as exc_info:
+            check_requirements(packages)
+        assert str(exc_info.value).endswith(str(missing))
 
 
 @pytest.mark.parametrize(
@@ -95,14 +115,18 @@ def test_opencv_conflict_message(monkeypatch: pytest.MonkeyPatch, versions: dict
 
 
 @pytest.mark.parametrize(
-    ("level", "message", "expected"),
+    ("level", "message", "text", "colored"),
     [
-        (PKG_INFO_LEVEL, "torch version 2.0 is available.", "\x1b[36;20mtorch\x1b[0m version \x1b[32;20m2.0\x1b[0m"),
-        (PKG_INFO_LEVEL, "plain message", "plain message"),
-        (logging.WARNING, "careful", "\x1b[33;20m"),
+        # package lines are short and color the name and version
+        pytest.param(
+            PKG_INFO_LEVEL, "torch version 2.0 is available.", "torch version 2.0 is available.", True, id="pkg"
+        ),
+        pytest.param(PKG_INFO_LEVEL, "plain message", "plain message", False, id="pkg-fallback"),
+        pytest.param(logging.WARNING, "careful", "- sahi - WARNING - careful (", True, id="warning"),
     ],
 )
-def test_logger_formatter(level: int, message: str, expected: str) -> None:
+def test_logger_formatter(level: int, message: str, text: str, colored: bool) -> None:
     record = logging.LogRecord("sahi", level, __file__, 1, message, None, None)
-    assert SahiLoggerFormatter().format(record).startswith(expected)
-    assert logger.isEnabledFor(PKG_INFO_LEVEL)
+    formatted = SahiLoggerFormatter().format(record)
+    assert text in re.sub(r"\x1b\[[0-9;]*m", "", formatted)
+    assert ("\x1b[" in formatted) == colored

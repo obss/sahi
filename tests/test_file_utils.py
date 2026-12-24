@@ -65,8 +65,8 @@ def test_list_files_recursively_relative_paths(
     ]
 
 
-def test_save_and_load(tmp_path: Path) -> None:
-    """JSON with numpy values, pickle, zip and the small path helpers."""
+def test_json_round_trip(tmp_path: Path) -> None:
+    """save_json writes numpy values as plain numbers and lists, and creates the folder."""
     data = {"int": np.int64(3), "float": np.float32(0.5), "array": np.arange(3), "text": "caf\u00e9"}
     save_json(data, tmp_path / "a" / "data.json", indent=2)
     assert load_json(str(tmp_path / "a" / "data.json")) == {
@@ -78,6 +78,8 @@ def test_save_and_load(tmp_path: Path) -> None:
     with pytest.raises(TypeError, match="not JSON serializable"):
         save_json({"set": {1}}, tmp_path / "set.json")
 
+
+def test_pickle_and_zip(tmp_path: Path) -> None:
     save_pickle({"text": "caf\u00e9"}, tmp_path / "b" / "data.pickle")
     assert load_pickle(tmp_path / "b" / "data.pickle") == {"text": "caf\u00e9"}
 
@@ -86,6 +88,8 @@ def test_save_and_load(tmp_path: Path) -> None:
     unzip(str(tmp_path / "data.zip"), str(tmp_path / "out"))
     assert (tmp_path / "out" / "inner" / "file.txt").read_text() == "hello"
 
+
+def test_path_helpers() -> None:
     assert get_base_filename("dir/sub/image.v1.jpg") == ("image.v1.jpg", "image.v1")
     assert get_file_extension("dir/image.PNG") == ".PNG"
     assert import_model_class("ultralytics", "UltralyticsDetectionModel").__name__ == "UltralyticsDetectionModel"
@@ -169,8 +173,10 @@ def test_download_from_url(tmp_path: Path) -> None:
     download_from_url(source.as_uri(), str(target))
     assert target.read_bytes() == b"weights"
     assert list(target.parent.iterdir()) == [target]
-    # an existing file is kept
-    download_from_url("http://unused.invalid/model.pt", str(target))
+    # an existing file is kept and nothing is downloaded
+    with patch.object(urllib.request, "urlretrieve") as urlretrieve:
+        download_from_url(source.as_uri(), str(target))
+    urlretrieve.assert_not_called()
 
     # on Windows another process can hold the finished file open
     other = tmp_path / "models" / "other.pt"

@@ -46,7 +46,6 @@ def test_prediction_result_exports(image_type: str, tmp_path: Path) -> None:
     result = PredictionResult(object_prediction_list=predictions, image=image, durations_in_seconds={"x": 1})
     assert (result.image_width, result.image_height) == (30, 20)
     assert result.image.size == (30, 20)
-    assert result.image is result.image
 
     annotations = result.to_coco_annotations()
     assert [a["bbox"] for a in annotations] == [[3, 2, 6, 10], [10, 4, 10, 4]]

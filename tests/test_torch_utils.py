@@ -13,7 +13,7 @@ from sahi.utils.torch_utils import empty_cuda_cache, select_device, to_float_ten
 MPS_AVAILABLE = torch.backends.mps.is_available()
 
 
-def test_tensor_conversions(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_tensor_conversions() -> None:
     """Arrays and images become CHW floats in [0, 1] and back to HWC arrays."""
     array = np.random.default_rng(0).integers(0, 256, (10, 12, 3), dtype=np.uint8)
     for image in (array, Image.fromarray(array)):
@@ -24,9 +24,16 @@ def test_tensor_conversions(monkeypatch: pytest.MonkeyPatch) -> None:
     # values above 1 are scaled down
     np.testing.assert_allclose(torch_to_numpy(torch.full((3, 2, 2), 255.0)), np.ones((2, 2, 3)))
 
+
+def test_empty_cuda_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The cache is emptied when torch is installed, and nothing happens without it."""
+    calls = []
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: calls.append(1))
     empty_cuda_cache()
+    assert calls == [1]
     monkeypatch.setattr(torch_utils, "is_available", lambda name: False)
     empty_cuda_cache()
+    assert calls == [1]
 
 
 @pytest.mark.parametrize(
