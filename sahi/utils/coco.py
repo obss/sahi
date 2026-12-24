@@ -959,6 +959,13 @@ class Coco:
                     coco_annotation.category_id = desired_category_id
                     # append updated annotation to target coco dict
                     updated_coco_image.add_annotation(coco_annotation)
+            # update predictions the same way
+            for coco_prediction in coco_image.predictions:
+                # a model can predict a category that is not in the dataset, drop those
+                desired_category_id = currentid2desiredid_mapping.get(coco_prediction.category_id)
+                if desired_category_id is not None:
+                    coco_prediction.category_id = desired_category_id
+                    updated_coco_image.add_prediction(coco_prediction)
             updated_coco.add_image(updated_coco_image)
 
         # overwrite instance
