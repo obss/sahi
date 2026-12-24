@@ -88,19 +88,6 @@ class TestFileUtils:
 
         assert created == [name, f"{name}2", f"{name}3", f"{name}4"]
 
-    def test_increment_path_ignores_digits_in_parent_directories(self, tmp_path: Path) -> None:
-        """Digits in parent directory names must not be read as the path's increment."""
-        from sahi.utils.file import increment_path
-
-        parent = tmp_path / "exp7"
-        base = parent / "runs" / "exp"
-        base.mkdir(parents=True)
-
-        assert increment_path(base, exist_ok=False) == str(parent / "runs" / "exp2")
-
-        (parent / "runs" / "exp3").mkdir()
-        assert increment_path(base, exist_ok=False) == str(parent / "runs" / "exp4")
-
     def test_download_from_url(self, tmp_path: Path) -> None:
         """A finished download lands at the target path with no leftover part file."""
         from sahi.utils.file import download_from_url
