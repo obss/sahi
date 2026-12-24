@@ -1,5 +1,41 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.17.0 Release Notes
+
+A release that makes folder runs faster, lets the full image step run at a larger size and fixes box checks, mask holes, segm evaluation and a few model edge cases.
+
+### ✨ New
+
+- **The full image step can run at a larger size than the slices** ([#1597](https://github.com/obss/sahi/pull/1597)). Pass `standard_pred_image_size`, for example 1920, to `get_sliced_prediction`. On VisDrone test-dev with yolo26n, AP goes from 6.1 to 7.6.
+
+### ⚡ Performance
+
+- **Folder runs read the next image while the current one is predicted** ([#1596](https://github.com/obss/sahi/pull/1596)). On 24 images of 24 MP with yolo11n on a GPU, `predict` takes 123 ms per image instead of 175 ms, about 30% faster, with the same predictions.
+- **Box checks are faster** ([#1595](https://github.com/obss/sahi/pull/1595)). Creating a prediction takes about 9% less time.
+
+### 👀 Worth knowing
+
+- **Boxes with inverted, negative, NaN or infinite coordinates raise an error** ([#1595](https://github.com/obss/sahi/pull/1595)) instead of giving wrong areas later.
+- **An unknown `match_metric` raises an error instead of quietly using IOS** ([#1589](https://github.com/obss/sahi/pull/1589)), and lower case names like `"iou"` work.
+- **Every model reads `image_size` at each prediction** ([#1597](https://github.com/obss/sahi/pull/1597)), so changing it after loading works. A Hugging Face model passed in as an object now uses `image_size` too.
+
+### 🐛 Fixes
+
+- **Mask holes are kept when masks are merged and exported** ([#1592](https://github.com/obss/sahi/pull/1592)).
+- **Segm evaluation puts each mask in its size group by mask area** ([#1591](https://github.com/obss/sahi/pull/1591)) instead of box area.
+- **Local RF-DETR models load without a `category_mapping`** ([#1590](https://github.com/obss/sahi/pull/1590)) and keep rfdetr's class names.
+- **The last prediction gets its reading order index in `agg_prediction`** ([#1593](https://github.com/obss/sahi/pull/1593)).
+- **`torch_to_numpy` no longer changes the input tensor and works for uint8 images** ([#1594](https://github.com/obss/sahi/pull/1594)).
+- **Expanded boxes stay inside the image** ([#1595](https://github.com/obss/sahi/pull/1595)).
+
+### 📚 Documentation
+
+- **The sliced inference guide says the full image is resized to `image_size`** ([#1597](https://github.com/obss/sahi/pull/1597)), in English, Turkish and Chinese.
+
+### 🙏 Thanks
+
+Thanks to [@baimocn](https://github.com/baimocn), [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@anganger](https://github.com/anganger), [@Zephyr4772](https://github.com/Zephyr4772), [@Egbertjing](https://github.com/Egbertjing), [@sinanonur](https://github.com/sinanonur) and [@MohammadHijjawi97](https://github.com/MohammadHijjawi97) for their work in this release.
+
 ## 🚀 SAHI v0.16.0 Release Notes
 
 A release that adds SAM 3 with text prompts, reads videos faster and fixes boxes that were lost or merged differently in postprocessing and in Hugging Face models.
