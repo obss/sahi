@@ -46,8 +46,9 @@ def main(
 
     # submit detections if coco result is given
     if result_json_paths:
+        categories = load_json(dataset_json_path)["categories"]
         for result_name, coco_result in zip(result_name_list, coco_result_list):
-            add_coco_labels(dataset, result_name, coco_result, coco_id_field="gt_coco_id")
+            add_coco_labels(dataset, result_name, coco_result, categories=categories, coco_id_field="gt_coco_id")
 
     # visualize results
     session = fo.launch_app()  # pyright: ignore[reportArgumentType]

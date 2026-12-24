@@ -179,7 +179,7 @@ sahi coco fiftyone --image_dir dir/to/images \
 
 ### 选项
 
-- `--iou_threshold 0.5` - 设置用于 FP/TP 分类的 IOU 阈值
+- `--iou_thresh 0.5` - 设置用于 FP/TP 分类的 IOU 阈值
 
 ---
 
