@@ -22,11 +22,6 @@ if TYPE_CHECKING:
     from sahi.slicing import SlicedImage
 
 
-def _has_fixed_input_size(network: Any) -> bool:
-    """Exports without ``dynamic=True`` predict only at the size they were exported with."""
-    return getattr(network, "format", "pt") != "pt" and not getattr(network, "dynamic", False)
-
-
 class UltralyticsDetectionModel(DetectionModel):
     """Detection model for Ultralytics YOLO models.
 
@@ -175,13 +170,6 @@ class UltralyticsDetectionModel(DetectionModel):
         """
         self._predict([rgb_to_bgr(img) for img in images], [img.shape for img in images])
 
-    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
-        """The size is passed with every prediction, but exports without ``dynamic=True`` ignore it."""
-        # The format is known after the first prediction
-        if _has_fixed_input_size(getattr(getattr(self.model, "predictor", None), "model", None)):
-            raise ValueError(f"{self.model_path} has a fixed input size, export it with dynamic=True to change it")
-        return super()._image_size_attributes(image_size)
-
     def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
         """Use tensor input only for PyTorch or TensorRT YOLO tiles that need no letterbox or channel conversion."""
         from ultralytics import YOLO
@@ -194,8 +182,12 @@ class UltralyticsDetectionModel(DetectionModel):
             and self.model.task in ("detect", "segment", "obb")
             and getattr(predictor.model, "format", None) in ("pt", "engine")
             and self.config_path is None
-            # The last prediction may have used another size, which matters only for exports with a fixed size
-            and (not _has_fixed_input_size(predictor.model) or predictor.imgsz == list(tile_shape[:2]))
+            # the full image step may have run at another size, which only exports with a fixed size keep
+            and (
+                predictor.model.format == "pt"
+                or getattr(predictor.model, "dynamic", False)
+                or predictor.imgsz == list(tile_shape[:2])
+            )
             and tile_shape == (self.image_size, self.image_size, 3)
             and tile_shape[0] % max(32, int(predictor.model.stride)) == 0
             and getattr(predictor.model, "channels", 3) == 3

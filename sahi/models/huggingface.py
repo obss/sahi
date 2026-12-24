@@ -105,17 +105,19 @@ class HuggingfaceDetectionModel(DetectionModel):
         # use_fast=True raises error: AttributeError: 'SizeDict' object has no attribute 'keys'
         processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
         self.set_model(model, processor)
-        self._apply_image_size()
 
-    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
-        """The size belongs to the image processor, which zero-shot processors wrap."""
+    def _size_kwargs(self) -> dict[str, Any]:
+        """Processor arguments that resize the input to ``image_size``, read at every prediction."""
+        if self.image_size is None:
+            return {}
+        # zero-shot processors wrap the image processor
         image_processor = getattr(self.processor, "image_processor", self.processor)
         if image_processor.size.get("height"):
-            size = {"height": image_size, "width": image_size}
+            size = {"height": self.image_size, "width": self.image_size}
         else:
             # transformers 5 rejects None as longest edge, so set a limit that is never reached
-            size = {"shortest_edge": image_size, "longest_edge": sys.maxsize}
-        return [(image_processor, {"size": size, "do_resize": True})]
+            size = {"shortest_edge": self.image_size, "longest_edge": sys.maxsize}
+        return {"size": size, "do_resize": True}
 
     def set_model(self, model: Any, processor: Any | None = None, **kwargs: Any) -> None:
         """Set the detection model and processor."""
@@ -153,9 +155,9 @@ class HuggingfaceDetectionModel(DetectionModel):
         with torch.no_grad():
             if self._is_zero_shot_model:
                 text = self._get_zero_shot_text_input(len(image) if isinstance(image, list) else 1)
-                inputs = self.processor(images=image, text=text, return_tensors="pt")
+                inputs = self.processor(images=image, text=text, return_tensors="pt", **self._size_kwargs())
             else:
-                inputs = self.processor(images=image, return_tensors="pt")
+                inputs = self.processor(images=image, return_tensors="pt", **self._size_kwargs())
             inputs = {k: v.to(self.device) if hasattr(v, "to") else v for k, v in inputs.items()}
             outputs = self.model(**inputs)
         self._original_input_ids = inputs.get("input_ids")

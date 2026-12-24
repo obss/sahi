@@ -90,6 +90,8 @@ class TorchVisionDetectionModel(DetectionModel):
         """
         model.eval()
         self.model = model.to(self.device)
+        # the model's own sizes, used when image_size is None
+        self._default_transform_size = (model.transform.min_size, model.transform.max_size)
 
         # set category_mapping
 
@@ -125,15 +127,6 @@ class TorchVisionDetectionModel(DetectionModel):
             return
         self._predict_tensor_batch(torch.from_numpy(np.stack(images)).to(self.device))
 
-    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
-        """Every prediction copies ``image_size`` to the transform, so that needs its own values back too."""
-        transform = self.model.transform
-        # the transform keeps its current values, listed only so they are put back afterwards
-        return [
-            *super()._image_size_attributes(image_size),
-            (transform, {"min_size": transform.min_size, "max_size": transform.max_size}),
-        ]
-
     def _predict_tensor_batch(self, batch: "torch.Tensor") -> None:
         """Normalize the tile intensities independently and run one forward pass."""
         import torch
@@ -145,6 +138,8 @@ class TorchVisionDetectionModel(DetectionModel):
             height, width = batch.shape[1:3]
             self.model.transform.min_size = (self.image_size * min(height, width) / max(height, width),)
             self.model.transform.max_size = self.image_size
+        else:
+            self.model.transform.min_size, self.model.transform.max_size = self._default_transform_size
 
         with torch.no_grad():
             batch = batch.permute(0, 3, 1, 2).float()

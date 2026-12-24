@@ -4,8 +4,7 @@ Provides a unified interface for loading, inference, and prediction conversion
 across different detection frameworks.
 """
 
-from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -19,13 +18,6 @@ from sahi.utils.torch_utils import empty_cuda_cache, select_device
 
 if TYPE_CHECKING:
     from sahi.slicing import SlicedImage, SliceImageResult
-
-
-def set_attributes(attributes: list[tuple[Any, dict[str, Any]]]) -> None:
-    """Set each attribute value on its object."""
-    for target, values in attributes:
-        for name, value in values.items():
-            setattr(target, name, value)
 
 
 class DetectionModel:
@@ -119,29 +111,6 @@ class DetectionModel:
         pkgs = packages if packages is not None else getattr(self, "required_packages", [])
         if pkgs:
             check_requirements(pkgs)
-
-    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
-        """List the objects and attribute values that make the loaded model predict at another input size.
-
-        The default fits models that read ``self.image_size`` at every prediction.
-        """
-        return [(self, {"image_size": image_size})]
-
-    def _apply_image_size(self) -> None:
-        """Set ``image_size`` on a model that reads it only when it is loaded."""
-        if self.image_size is not None:
-            set_attributes(self._image_size_attributes(self.image_size))
-
-    @contextmanager
-    def use_image_size(self, image_size: int | None) -> Generator[None, None, None]:
-        """Predict at another input size inside this block. None keeps the size of the model."""
-        attributes = [] if image_size is None else self._image_size_attributes(image_size)
-        previous = [(target, {name: getattr(target, name) for name in values}) for target, values in attributes]
-        set_attributes(attributes)
-        try:
-            yield
-        finally:
-            set_attributes(previous)
 
     def load_model(self) -> None:
         """Load the detection model from disk and assign it to ``self.model``.

@@ -76,8 +76,8 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
 
         # use_fast=True raises: AttributeError: 'SizeDict' object has no attribute 'keys'
         processor = AutoProcessor.from_pretrained(self.model_path, use_fast=False, token=hf_token)
+
         self.set_model(model, processor)
-        self._apply_image_size()
 
     def set_model(self, model: Any, processor: Any = None, **kwargs: Any) -> None:
         processor = processor or self.processor
@@ -97,10 +97,6 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
         self.model.to(self.device)
         self._processor = processor
         self.category_mapping = self.model.config.id2label
-
-    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
-        """The size belongs to the processor, and is square as in ``load_model``."""
-        return [(self.processor, {"size": {"height": image_size, "width": image_size}, "do_resize": True})]
 
     def perform_inference(self, image: list[np.ndarray] | np.ndarray) -> None:
         import torch
@@ -124,6 +120,8 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
 
     def _pre_process(self, image: list[np.ndarray] | np.ndarray) -> Any:
         kwargs: dict[str, Any] = {"images": image, "return_tensors": "pt"}
+        if self.image_size is not None:
+            kwargs |= {"size": {"height": self.image_size, "width": self.image_size}, "do_resize": True}
         if self._is_oneformer():
             seg_value = self.segmentation_type.value
             n = len(image) if isinstance(image, list) else 1

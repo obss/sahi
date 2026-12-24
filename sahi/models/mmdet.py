@@ -33,13 +33,11 @@ class DetInferencerWrapper(DetInferencer):
         device: str | None = None,
         scope: str | None = "mmdet",
         palette: str = "none",
-        image_size: int | None = None,
     ) -> None:
         """Initialize the DetInferencer wrapper."""
-        self.image_size = image_size
         super().__init__(model, weights, device, scope, palette)
 
-    def __call__(self, images: list[np.ndarray], batch_size: int = 1) -> dict:
+    def __call__(self, images: list[np.ndarray], batch_size: int = 1, image_size: int | None = None) -> dict:
         """Emulate DetInferencer(images) without progressbar.
 
         Args:
@@ -47,7 +45,10 @@ class DetInferencerWrapper(DetInferencer):
                 A list of numpy array that contains the image to be predicted. 3 channel image should be in RGB order.
             batch_size: int
                 Inference batch size. Defaults to 1.
+            image_size: int, optional
+                Input size, the size of the config when None.
         """
+        self._resize.scale = self._default_scale if image_size is None else (image_size, image_size)
         inputs = self.preprocess(images, batch_size=batch_size)
         results_dict: dict[str, list] = {"predictions": [], "visualization": []}
         for _, data in inputs:
@@ -81,9 +82,10 @@ class DetInferencerWrapper(DetInferencer):
         resize_idx = self._get_transform_idx(pipeline_cfg, "Resize")
         if resize_idx == -1:
             raise ValueError("Resize is not found in the test pipeline")
-        if self.image_size is not None:
-            pipeline_cfg[resize_idx]["scale"] = (self.image_size, self.image_size)
-        return Compose(pipeline_cfg)
+        pipeline = Compose(pipeline_cfg)
+        self._resize = pipeline.transforms[resize_idx]
+        self._default_scale = self._resize.scale
+        return pipeline
 
 
 class MmdetDetectionModel(DetectionModel):
@@ -127,9 +129,7 @@ class MmdetDetectionModel(DetectionModel):
     def load_model(self) -> None:
         """Detection model is initialized and set to self.model."""
         # create model
-        model = DetInferencerWrapper(
-            self.config_path, self.model_path, device=str(self.device), scope=self.scope, image_size=self.image_size
-        )
+        model = DetInferencerWrapper(self.config_path, self.model_path, device=str(self.device), scope=self.scope)
 
         self.set_model(model)
 
@@ -150,11 +150,6 @@ class MmdetDetectionModel(DetectionModel):
             category_mapping = {str(ind): category_name for ind, category_name in enumerate(self.category_names)}
             self.category_mapping = category_mapping
 
-    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
-        """The size belongs to the resize step of the pipeline."""
-        resize = next(step for step in self.model.pipeline.transforms if type(step).__name__ == "Resize")
-        return [(resize, {"scale": (image_size, image_size)})]
-
     def perform_inference(self, image: np.ndarray) -> None:
         """Prediction is performed using self.model and the prediction result is set to self._original_predictions.
 
@@ -172,7 +167,7 @@ class MmdetDetectionModel(DetectionModel):
         if isinstance(image, np.ndarray):
             # https://github.com/obss/sahi/issues/265
             image = rgb_to_bgr(image)
-        prediction_result = self.model([image])
+        prediction_result = self.model([image], image_size=self.image_size)
 
         self._original_predictions = prediction_result["predictions"]
 

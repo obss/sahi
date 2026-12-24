@@ -112,8 +112,8 @@ inference.
 all objects of interest are small. The full-image pass catches large objects that
 would be split across tiles. Set `standard_pred_image_size`, for example to 1920, to
 run it at a larger size than the tiles. This can find more small objects, but it is
-slower and needs more memory on very large images. Models with a fixed input size
-raise an error: exports without `dynamic=True` and Roboflow Universe models.
+slower and needs more memory on very large images. Exports without `dynamic=True` keep
+the size they were exported with.
 
 **Postprocessing threshold**: The `postprocess_match_threshold` controls how
 aggressively duplicates are merged. Lower values merge more; higher values keep

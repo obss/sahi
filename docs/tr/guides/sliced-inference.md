@@ -86,7 +86,7 @@ Sliced Inference en çok şu durumlarda fayda sağlar:
 
 **Örtüşme oranı (Overlap ratio)**: 0.2 (%20) ile başlayın. Dilim sınırlarında kaçırılan tespitler fark ederseniz 0.3--0.4 seviyesine çıkarın. Daha yüksek örtüşme, daha fazla dilim ve daha yavaş inference demektir.
 
-**Standart prediction**: İlgilendiğiniz tüm nesnelerin küçük olduğundan emin değilseniz `perform_standard_pred=True` olarak tutun. Tam görsel geçişi, dilimler arasında kalacak büyük nesneleri yakalar. Bu geçişi dilimlerden daha büyük bir boyutta çalıştırmak için `standard_pred_image_size` değerini verin, örneğin 1920. Bu daha fazla küçük nesne bulabilir, ancak daha yavaştır ve çok büyük görsellerde daha fazla bellek ister. Giriş boyutu sabit olan modeller hata verir: `dynamic=True` olmadan dışa aktarılan modeller ve Roboflow Universe modelleri.
+**Standart prediction**: İlgilendiğiniz tüm nesnelerin küçük olduğundan emin değilseniz `perform_standard_pred=True` olarak tutun. Tam görsel geçişi, dilimler arasında kalacak büyük nesneleri yakalar. Bu geçişi dilimlerden daha büyük bir boyutta çalıştırmak için `standard_pred_image_size` değerini verin, örneğin 1920. Bu daha fazla küçük nesne bulabilir, ancak daha yavaştır ve çok büyük görsellerde daha fazla bellek ister. `dynamic=True` olmadan dışa aktarılan modeller, dışa aktarıldıkları boyutta çalışır.
 
 **Postprocessing eşiği**: `postprocess_match_threshold` tekrarlanan (duplicate) tespitlerin ne kadar agresif birleştirileceğini kontrol eder. Düşük değerler daha fazla birleştirir; yüksek değerler ayrı kutuları korur. Varsayılan 0.5 değeri çoğu durum için uygundur.
 

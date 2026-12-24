@@ -55,10 +55,6 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
         """SAM 3 has no oriented boxes."""
         return False
 
-    def _image_size_attributes(self, image_size: int) -> list[tuple[Any, dict[str, Any]]]:
-        """SAM 3 reads the size from its predictor."""
-        return [(self.model.args, {"imgsz": image_size})]
-
     def perform_batch_inference(self, images: list[np.ndarray]) -> None:
         """Predict the images one by one with the category names as text prompts.
 
@@ -70,6 +66,7 @@ class SAM3DetectionModel(UltralyticsDetectionModel):
             raise ValueError("Model is not loaded, load it by calling .load_model()")
         self.model.args.conf = self.confidence_threshold
         prompts = list(self.category_mapping.values())
+        self.model.args.imgsz = self.image_size or 1008
         results = [self.model(rgb_to_bgr(image), text=prompts)[0] for image in images]
         self._original_predictions = self._extract_predictions(results)
         self._original_shapes = [image.shape for image in images]
