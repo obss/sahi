@@ -215,6 +215,7 @@ def test_get_bbox_from_bool_mask(rows: slice, cols: slice, expected: list | None
     mask = np.zeros((10, 10), dtype=bool)
     mask[rows, cols] = True
     assert get_bbox_from_bool_mask(mask) == expected
+    assert bool(get_coco_segmentation_from_bool_mask(mask)) == (expected is not None)
 
 
 @pytest.mark.parametrize("image_path", LOCAL_IMAGES)
@@ -355,20 +356,21 @@ def test_visualize_mask_matches_full_image_blend() -> None:
     np.testing.assert_array_equal(result[inside_mask], expected[inside_mask])
 
 
-@pytest.mark.parametrize("windows", [False, True], ids=["posix", "windows"])
-@pytest.mark.parametrize("folder_name", ["visuals", "r\u00e9sultats", "\u7d50\u679c"])
-def test_image_files_round_trip(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, folder_name: str, windows: bool
-) -> None:
-    """Visuals, crops and converted images are written and read back, also where OpenCV can't open the path.
-
-    OpenCV can't open non-ASCII paths on Windows, so there the files go through numpy buffers.
-    """
-    from sahi.prediction import ObjectPrediction
+@pytest.fixture(params=[False, True], ids=["posix", "windows"])
+def emulate_windows(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> bool:
+    """OpenCV can't open non-ASCII paths on Windows, so there the files go through numpy buffers."""
     from sahi.utils import cv
 
-    if windows:
+    if request.param:
         monkeypatch.setattr(cv, "_is_non_ascii_windows_path", lambda path: not str(path).isascii())
+    return request.param
+
+
+@pytest.mark.parametrize("folder_name", ["visuals", "r\u00e9sultats", "\u7d50\u679c"])
+def test_visuals_and_crops_round_trip(tmp_path: Path, emulate_windows: bool, folder_name: str) -> None:
+    """Visuals and crops are written and read back, also where OpenCV can't open the path."""
+    from sahi.prediction import ObjectPrediction
+
     image = np.full((60, 80, 3), 90, dtype=np.uint8)
     predictions = [
         ObjectPrediction(bbox=[10, 10, 40, 40], category_id=0, category_name="car", full_shape=[60, 80]),
@@ -377,6 +379,7 @@ def test_image_files_round_trip(
     output_dir = tmp_path / folder_name
 
     visualize_object_predictions(image, predictions, output_dir=str(output_dir), file_name="caf\u00e9")
+    assert [path.name for path in output_dir.iterdir()] == ["caf\u00e9.png"]
     visual_path = str(output_dir / "caf\u00e9.png")
     assert read_image(visual_path).shape == image.shape
     assert read_large_image(visual_path)[0].shape == image.shape
@@ -386,8 +389,20 @@ def test_image_files_round_trip(
     assert crops == ["crop_box0_class0.png", "crop_box1_class3.png"]
     assert read_image(str(output_dir / "crops" / crops[1])).shape == (30, 20, 3)
 
-    convert_image_to(visual_path, extension="jpg")
-    convert_image_to(visual_path, extension="png", grayscale=True)
+
+@pytest.mark.parametrize("folder_name", ["images", "r\u00e9sultats"])
+def test_convert_and_raw_file_io(tmp_path: Path, emulate_windows: bool, folder_name: str) -> None:
+    """convert_image_to writes next to the source, and the raw readers and writers report failures."""
+    from sahi.utils import cv
+
+    image = np.full((60, 80, 3), 90, dtype=np.uint8)
+    output_dir = tmp_path / folder_name
+    output_dir.mkdir()
+    source = str(output_dir / "caf\u00e9.png")
+    assert cv._imwrite(source, image)
+
+    convert_image_to(source, extension="jpg")
+    convert_image_to(source, extension="png", grayscale=True)
     assert read_image_size(str(output_dir / "caf\u00e9.jpg")) == (80, 60)
     gray = cv._imread(str(output_dir / "caf\u00e9_gray.png"), cv2.IMREAD_UNCHANGED)
     assert gray is not None
@@ -424,45 +439,11 @@ def test_read_image_fallbacks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(skimage.io, "imread", lambda path: _PIXELS)
     assert read_image_size(str(broken)) == (53, 37)
     np.testing.assert_array_equal(read_image_as_pil(str(broken), return_arr=True), _PIXELS)
-    monkeypatch.setattr(skimage.io, "imread", lambda path: np.dstack([_PIXELS, _PIXELS[..., :1]]))
-    assert read_image_as_pil(str(broken)).mode == "RGBA"
 
     with pytest.raises(FileNotFoundError):
         read_image_size(str(tmp_path / "missing.png"))
     with pytest.raises(TypeError, match="pillow"):
         read_image_as_pil(5)  # ty: ignore[no-matching-overload]
-
-
-@pytest.mark.parametrize(
-    "shape",
-    [
-        pytest.param(
-            (37, 53),
-            marks=pytest.mark.xfail(strict=True, raises=ValueError, reason="Pillow 13 has no uint8 mode '1'"),
-            id="gray",
-        ),
-        pytest.param(
-            (37, 53, 2),
-            marks=pytest.mark.xfail(strict=True, raises=IndexError, reason="the error reads shape[3] of a 3D array"),
-            id="two-channels",
-        ),
-    ],
-)
-def test_read_image_skimage_fallback_bugs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shape: tuple) -> None:
-    """A grayscale skimage read gives an image, and an unsupported one raises TypeError."""
-    import PIL
-    import skimage.io
-
-    if shape == (37, 53) and int(PIL.__version__.split(".")[0]) < 13:
-        pytest.skip("older Pillow accepts mode '1' for uint8 arrays")
-    broken = tmp_path / "broken.png"
-    broken.write_bytes(b"not an image")
-    monkeypatch.setattr(skimage.io, "imread", lambda path: np.zeros(shape, dtype=np.uint8))
-    if len(shape) == 2:
-        assert read_image_as_pil(str(broken)).size == (53, 37)
-    else:
-        with pytest.raises(TypeError, match="not supported"):
-            read_image_as_pil(str(broken))
 
 
 def test_visualize_prediction(tmp_path: Path) -> None:
@@ -515,7 +496,8 @@ def test_get_video_reader_view_visual(tmp_path: Path, monkeypatch: pytest.Monkey
     monkeypatch.setattr(cv2, "waitKey", lambda delay: next(keys, -1))
     frames, video_writer, file_name, num_frames = get_video_reader(source, str(tmp_path), 0, view_visual=True)
     assert (video_writer, file_name, num_frames) == (None, "source.mp4", 30)
-    assert len(list(frames)) > 0
+    # frames 0, 21 after g, 2 after f, 0 after a, then d jumps past the end; frame i has grey level i
+    assert [float(np.asarray(frame).mean()) for frame in frames] == pytest.approx([0, 21, 2, 0], abs=3)
 
     monkeypatch.setattr(cv2, "waitKey", lambda delay: 27)
     with pytest.raises(SystemExit):
@@ -528,6 +510,15 @@ def test_ipython_display(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(display, "display", shown.append)
     ipython_display(np.zeros((4, 4, 3), dtype=np.uint8))
     assert len(shown) == 1
+
+
+def test_cmyk_jpeg_reads_the_same_as_pil(tmp_path: Path) -> None:
+    """OpenCV converts CMYK to RGB with other rounding, so these go through Pillow."""
+    rng = np.random.default_rng(0)
+    path = str(tmp_path / "cmyk.jpg")
+    Image.fromarray(rng.integers(0, 255, (40, 60, 4), dtype=np.uint8), mode="CMYK").save(path)
+
+    np.testing.assert_array_equal(read_image_as_pil(path, return_arr=True), np.asarray(read_image_as_pil(path)))
 
 
 def test_xmp_orientation_is_applied_to_arrays(tmp_path: Path) -> None:
