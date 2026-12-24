@@ -770,7 +770,8 @@ def predict(
             relative_filepath = Path(image_path).name
 
         # images that differ only in their suffix would overwrite each other's exports
-        export_dir, image_stem = Path(relative_filepath).parent, Path(relative_filepath).stem
+        export_dir = Path(relative_filepath).parent
+        image_stem = Path(relative_filepath).name if source_is_video else Path(relative_filepath).stem
         filename_without_extension = image_stem
         name_increment = 2
         while (export_dir, filename_without_extension) in export_names:
