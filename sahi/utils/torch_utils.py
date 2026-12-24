@@ -62,8 +62,6 @@ def torch_to_numpy(img: "torch.Tensor") -> np.ndarray:
     Returns:
         A numpy array of shape (H, W, C) with values in [0, 1].
     """
-    # .numpy() shares memory with a CPU tensor, so divide into a new array: dividing in place
-    # would rescale the caller's tensor too, and fails for integer tensors such as uint8 images
     arr = img.cpu().numpy()
     if arr.max() > 1:
         arr = arr / 255
