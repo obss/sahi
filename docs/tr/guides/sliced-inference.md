@@ -90,6 +90,51 @@ Sliced Inference en çok şu durumlarda fayda sağlar:
 
 **Postprocessing eşiği**: `postprocess_match_threshold` tekrarlanan (duplicate) tespitlerin ne kadar agresif birleştirileceğini kontrol eder. Düşük değerler daha fazla birleştirir; yüksek değerler ayrı kutuları korur. Varsayılan 0.5 değeri çoğu durum için uygundur.
 
+## Ön ayarlar (Presets) { #presets }
+
+Ön ayar (preset), tek bir amaç için hazır bir ayar kümesidir. Her ayarı tek tek denemeden iyi bir başlangıç noktası verir:
+
+```python
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+
+# modeli yüklerken bir ön ayar seçin
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.pt",
+    preset="balanced",
+)
+
+# dilim boyutu, batch boyutu ve diğer ayarlar ön ayardan gelir
+result = get_sliced_prediction("image.jpg", detection_model)
+
+# kendi verdiğiniz argümanlar önceliklidir, diğerleri ön ayardan gelir
+result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
+```
+
+| Ön ayar | En uygun olduğu durum | Hız\* |
+| --- | --- | --- |
+| `balanced` | Genel kullanım. Varsayılan ayarlar kadar büyük nesne bulur | yaklaşık 3x |
+| `fast` | Hız, büyük nesneler daha az önemliyse | 4x ile 7x arası |
+| `precise` | Az yanlış tespit, büyük nesneler daha az önemliyse. Yalnızca 1920 pikselden büyük görselleri dilimler | yaklaşık 4x |
+| `thorough` | Olabildiğince çok nesne bulmak | 2x ile 2,5x arası |
+
+\* Ön ayarsız `get_sliced_prediction` ile karşılaştırma. Drone görsellerinde, YOLO26 modelleriyle ve bir NVIDIA GPU'da ölçülmüştür.
+
+Ön ayarlar 640x640 boyutunda eğitilmiş bir model varsayar. Modeliniz başka bir boyutta eğitildiyse `image_size` değerini de verin. RT-DETR modelleri ve `dynamic=True` olmadan dışa aktarılan modeller `precise` ile birçok nesneyi kaçırabilir.
+
+Kendi ayarlarınızı kullanmak için bir YAML dosyasına yazın ve yolunu verin, `preset="my_preset.yaml"`. Her satır isteğe bağlıdır. Bu dosyada `thorough` ayarları var:
+
+```yaml
+image_size: 640                # her dilim için model girdi boyutu
+half: true                     # FP16, yalnızca Ultralytics modelleri kullanır
+slice_height: 640
+slice_width: 640
+batch_size: 8                  # tek seferde işlenen dilim sayısı
+perform_standard_pred: true    # tam görseli de çalıştır
+standard_pred_image_size: 1920 # tam görsel için model girdi boyutu
+```
+
 ## Sonraki Adımlar
 
 - [Hızlı Başlangıç](../quick-start.md): SAHI'yi kullanmaya başlayın

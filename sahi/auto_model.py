@@ -1,6 +1,9 @@
 """Automatic model loading utilities."""
 
+import inspect
+
 from sahi.models.base import DetectionModel
+from sahi.presets import first_given, load_preset
 from sahi.utils.file import import_model_class
 
 MODEL_TYPE_TO_MODEL_CLASS_NAME = {
@@ -38,6 +41,7 @@ class AutoDetectionModel:
         category_remapping: dict | None = None,
         load_at_init: bool = True,
         image_size: int | None = None,
+        preset: str | None = None,
         **kwargs: object,
     ) -> DetectionModel:
         """Load a DetectionModel from given path.
@@ -66,6 +70,9 @@ class AutoDetectionModel:
                 If True, automatically loads the model at initialization
             image_size: int
                 Inference input size.
+            preset: str
+                Settings for this model and for get_sliced_prediction with it: "balanced", "fast", "precise",
+                "thorough" or a YAML file. Arguments you pass yourself win over it.
             **kwargs: object
                 Additional keyword arguments to pass to the model.
 
@@ -80,7 +87,12 @@ class AutoDetectionModel:
         model_class_name = MODEL_TYPE_TO_MODEL_CLASS_NAME[model_type]
         DetectionModel = import_model_class(model_type, model_class_name)
 
-        return DetectionModel(
+        settings = load_preset(preset) if preset is not None else {}
+        # only Ultralytics models can run in FP16
+        if "half" in inspect.signature(DetectionModel).parameters:
+            kwargs.setdefault("half", settings.get("half", False))
+
+        detection_model = DetectionModel(
             model_path=model_path,
             model=model,
             config_path=config_path,
@@ -90,6 +102,8 @@ class AutoDetectionModel:
             category_mapping=category_mapping,
             category_remapping=category_remapping,
             load_at_init=load_at_init,
-            image_size=image_size,
+            image_size=first_given(image_size, settings.get("image_size")),
             **kwargs,
         )
+        detection_model.preset_settings = settings
+        return detection_model

@@ -24,6 +24,7 @@ from sahi.postprocess.combine import (
     PostprocessPredictions,
 )
 from sahi.prediction import ObjectPrediction, PredictionResult
+from sahi.presets import first_given
 from sahi.slicing import slice_image
 from sahi.utils.coco import Coco, CocoImage
 from sahi.utils.cv import (
@@ -195,7 +196,7 @@ def get_sliced_prediction(
     slice_width: int | None = None,
     overlap_height_ratio: float = 0.2,
     overlap_width_ratio: float = 0.2,
-    perform_standard_pred: bool = True,
+    perform_standard_pred: bool | None = None,
     postprocess_type: str = "GREEDYNMM",
     postprocess_match_metric: str = "IOS",
     postprocess_match_threshold: float = 0.5,
@@ -209,7 +210,7 @@ def get_sliced_prediction(
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
     progress_callback: Callable | None = None,
-    batch_size: int = 1,
+    batch_size: int | None = None,
     force_postprocess_type: bool = False,
     confidence_threshold: float | None = None,
     standard_pred_image_size: int | None = None,
@@ -220,6 +221,7 @@ def get_sliced_prediction(
         image: str or np.ndarray
             Location of image or numpy image matrix to slice
         detection_model: model.DetectionModel
+            If it was loaded with a preset, the preset fills in the arguments that are not given.
         slice_height: int
             Height of each slice.  Defaults to ``None``.
         slice_width: int
@@ -308,10 +310,18 @@ def get_sliced_prediction(
             object_prediction_list: a list of sahi.prediction.ObjectPrediction
             durations_in_seconds: a dict containing elapsed times for profiling
     """
-    if batch_size < 1:
-        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
     if detection_model is None:
         raise ValueError("detection_model must be provided for sliced prediction")
+
+    # a given argument wins over the preset of the model, and the preset over the default
+    settings = detection_model.preset_settings
+    slice_height = first_given(slice_height, settings.get("slice_height"))
+    slice_width = first_given(slice_width, settings.get("slice_width"))
+    perform_standard_pred = first_given(perform_standard_pred, settings.get("perform_standard_pred"), True)
+    standard_pred_image_size = first_given(standard_pred_image_size, settings.get("standard_pred_image_size"))
+    batch_size = first_given(batch_size, settings.get("batch_size"), 1)
+    if batch_size < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
     # check the given type before slicing, and before the low confidence and OBB switches replace it
     if postprocess_type not in POSTPROCESS_NAME_TO_CLASS.keys():
         raise ValueError(
@@ -544,11 +554,11 @@ def predict(
     model_category_mapping: dict | None = None,
     model_category_remapping: dict | None = None,
     source: str | None = None,
-    no_standard_prediction: bool = False,
+    no_standard_prediction: bool | None = None,
     no_sliced_prediction: bool = False,
     image_size: int | None = None,
-    slice_height: int = 512,
-    slice_width: int = 512,
+    slice_height: int | None = None,
+    slice_width: int | None = None,
     overlap_height_ratio: float = 0.2,
     overlap_width_ratio: float = 0.2,
     postprocess_type: str = "GREEDYNMM",
@@ -575,7 +585,9 @@ def predict(
     exclude_classes_by_name: list[str] | None = None,
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
-    batch_size: int = 1,
+    batch_size: int | None = None,
+    standard_pred_image_size: int | None = None,
+    preset: str | None = None,
     **kwargs: Any,
 ) -> dict | None:
     """Performs prediction for all present images in given folder.
@@ -583,8 +595,8 @@ def predict(
     Args:
         detection_model: sahi.model.DetectionModel
             Optionally provide custom DetectionModel to be used for inference. When provided,
-            model_type, model_path, config_path, model_device, model_category_mapping, image_size
-            params will be ignored
+            model_type, model_path, config_path, model_device, model_category_mapping, image_size,
+            preset params will be ignored
         model_type: str
             mmdet for 'MmdetDetectionModel', 'yolov5' for 'Yolov5DetectionModel'.
         model_path: str
@@ -683,6 +695,11 @@ def predict(
             Whether to show a progress bar. Default is False.
         batch_size: int
             Batch size for processing images. Default is 1.
+        standard_pred_image_size: int
+            Input size of the standard prediction that is added to the sliced one. Default is image_size.
+        preset: str
+            Settings for one goal: "balanced", "fast", "precise", "thorough" or a YAML file. Arguments you pass
+            yourself win over it.
         **kwargs: Additional keyword arguments passed to the prediction pipeline.
     """
     # assert prediction type
@@ -737,9 +754,13 @@ def predict(
             category_remapping=model_category_remapping,
             load_at_init=False,
             image_size=image_size,
+            preset=preset,
             **kwargs,
         )
         detection_model.load_model()
+    # get_sliced_prediction would pick a slice size per image instead of 512
+    slice_height = first_given(slice_height, detection_model.preset_settings.get("slice_height"), 512)
+    slice_width = first_given(slice_width, detection_model.preset_settings.get("slice_width"), 512)
     time_end = time.time() - time_start
     durations_in_seconds["model_load"] = time_end
 
@@ -803,7 +824,7 @@ def predict(
                 slice_width=slice_width,
                 overlap_height_ratio=overlap_height_ratio,
                 overlap_width_ratio=overlap_width_ratio,
-                perform_standard_pred=not no_standard_prediction,
+                perform_standard_pred=None if no_standard_prediction is None else not no_standard_prediction,
                 postprocess_type=postprocess_type,
                 postprocess_match_metric=postprocess_match_metric,
                 postprocess_match_threshold=postprocess_match_threshold,
@@ -813,6 +834,7 @@ def predict(
                 exclude_classes_by_id=exclude_classes_by_id,
                 progress_bar=progress_bar,
                 batch_size=batch_size,
+                standard_pred_image_size=standard_pred_image_size,
                 force_postprocess_type=force_postprocess_type,
             )
             object_prediction_list = prediction_result.object_prediction_list

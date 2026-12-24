@@ -119,6 +119,53 @@ the size they were exported with.
 aggressively duplicates are merged. Lower values merge more; higher values keep
 more separate boxes. Default of 0.5 works for most cases.
 
+## Presets
+
+A preset is a ready-made set of settings for one goal, a starting point without tuning each setting yourself:
+
+```python
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+
+# choose a preset when loading the model
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.pt",
+    preset="balanced",
+)
+
+# the preset sets the slice size, batch size and the other settings
+result = get_sliced_prediction("image.jpg", detection_model)
+
+# arguments you pass yourself win over the preset, the rest stays
+result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
+```
+
+| Preset | Best for | Speed\* |
+| --- | --- | --- |
+| `balanced` | General use. Finds as many large objects as the defaults | about 3x |
+| `fast` | Speed, when large objects matter less | 4x to 7x |
+| `precise` | Few false detections, when large objects matter less. Slices only images larger than 1920 pixels | about 4x |
+| `thorough` | Finding as many objects as possible | 2x to 2.5x |
+
+\* Compared with `get_sliced_prediction` without a preset. Measured on drone images with YOLO26 models on an NVIDIA GPU.
+
+The presets assume a model trained at 640x640. Pass `image_size` as well if yours was trained at another size. RT-DETR
+models and exports without `dynamic=True` can miss many objects with `precise`.
+
+To use your own settings, put them in a YAML file and pass its path, `preset="my_preset.yaml"`. Every line is optional.
+This file has the settings of `thorough`:
+
+```yaml
+image_size: 640                # model input size for each slice
+half: true                     # FP16, only used by Ultralytics models
+slice_height: 640
+slice_width: 640
+batch_size: 8                  # slices per forward call
+perform_standard_pred: true    # also run the full image
+standard_pred_image_size: 1920 # model input size for the full image
+```
+
 ## Next Steps
 
 - [Quick Start](../quick-start.md): Get up and running with SAHI
