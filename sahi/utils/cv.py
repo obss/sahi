@@ -458,8 +458,8 @@ def read_image_as_pil(
         # grayscale and RGBA arrays become RGB, as images in those modes do
         if arr.ndim == 2:
             arr = np.repeat(arr[:, :, np.newaxis], 3, axis=2)
-        elif arr.shape[2] == 1:
-            arr = np.repeat(arr, 3, axis=2)
+        elif arr.shape[2] in (1, 2):  # gray, or gray with alpha
+            arr = np.repeat(arr[:, :, :1], 3, axis=2)
         elif arr.shape[2] == 4:
             arr = arr[:, :, :3]
         if return_arr:
