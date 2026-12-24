@@ -1,6 +1,5 @@
 """Prediction classes for object detection results."""
 
-import copy
 from typing import Any
 
 import numpy as np
@@ -21,17 +20,14 @@ class PredictionScore:
 
     value: float
 
-    def __init__(self, value: float | np.ndarray) -> None:
+    def __init__(self, value: float | np.ndarray | np.generic) -> None:
         """Initialize PredictionScore.
 
         Args:
             value: prediction score between 0 and 1.
         """
-        # if score is a numpy object, convert it to python variable
-        if isinstance(value, np.ndarray):
-            value = copy.deepcopy(value).tolist()
-        # set score
-        self.value: float = value
+        # numpy scores become a python float, so they can be saved as json
+        self.value: float = float(value.item()) if isinstance(value, (np.ndarray, np.generic)) else value
 
     def is_greater_than_threshold(self, threshold: float) -> bool:
         """Check if score is greater than threshold."""
@@ -69,7 +65,7 @@ class ObjectPrediction(ObjectAnnotation):
         category_id: int | None = None,
         category_name: str | None = None,
         segmentation: list[list[float]] | None = None,
-        score: float = 0.0,
+        score: float | np.generic = 0.0,
         shift_amount: list[int] | list[int | float] | None = None,
         full_shape: list[int] | list[int | float] | None = None,
     ) -> None:
