@@ -350,8 +350,9 @@ pythonpath = ["."]
 
 [tool.coverage.run]
 source = ["sahi"]
-# tests/test_cli.py runs the sahi command in a subprocess
+# tests/test_cli.py runs the sahi command in a subprocess, and some helpers use a process pool
 patch = ["subprocess"]
+concurrency = ["multiprocessing", "thread"]
 omit = [
   # backends that the ci extra does not install
   "sahi/models/detectron2.py",
