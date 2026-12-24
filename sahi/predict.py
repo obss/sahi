@@ -36,7 +36,7 @@ from sahi.utils.cv import (
 )
 from sahi.utils.file import Path, increment_path, list_files, save_json, save_pickle
 from sahi.utils.import_utils import check_requirements
-from sahi.utils.progress import progress
+from sahi.utils.progress import progress, write
 
 POSTPROCESS_NAME_TO_CLASS: dict[str, Callable[..., PostprocessPredictions]] = {
     "GREEDYNMM": GreedyNMMPostprocess,
@@ -372,7 +372,7 @@ def get_sliced_prediction(
         time_start = time.perf_counter()
         num_batches = (num_slices + batch_size - 1) // batch_size
         if verbose == 1 or verbose == 2:
-            print(f"Performing prediction on {num_slices} slices.")
+            write(f"Performing prediction on {num_slices} slices.")
 
         if progress_bar:
             slice_iterator = progress(range(num_batches), "Processing slices")
@@ -835,7 +835,7 @@ def predict(
         durations_in_seconds["prediction"] += prediction_result.durations_in_seconds["prediction"]
         # Show prediction time
         if verbose:
-            print("Prediction time is: {:.2f} ms".format(prediction_result.durations_in_seconds["prediction"] * 1000))
+            write("Prediction time is: {:.2f} ms".format(prediction_result.durations_in_seconds["prediction"] * 1000))
 
         if dataset_json_path:
             if source_is_video is True:

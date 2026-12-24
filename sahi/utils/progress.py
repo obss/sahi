@@ -20,10 +20,11 @@ def progress(iterable: Iterable[T], desc: str = "", total: int | None = None) ->
         total = len(iterable)
     label = f"{desc}: " if desc else ""
     start = last_shown = time.perf_counter()
-    done = 0
+    done = shown = 0
 
     def show(end: str = "") -> None:
-        count = f"{100 * done // total}% {done}/{total}" if total else str(done)
+        # a video can report a wrong frame count, then only the count is shown
+        count = f"{100 * done // total}% {done}/{total}" if total and 0 < total >= done else str(done)
         sys.stderr.write(f"\r{label}{count} [{time.perf_counter() - start:.1f}s]{end}")
         sys.stderr.flush()
 
@@ -35,6 +36,15 @@ def progress(iterable: Iterable[T], desc: str = "", total: int | None = None) ->
             # redraw at most 10 times a second so fast loops are not slowed down
             if time.perf_counter() - last_shown >= 0.1:
                 show()
-                last_shown = time.perf_counter()
+                last_shown, shown = time.perf_counter(), done
     finally:
-        show("\n")
+        if shown == done:
+            sys.stderr.write("\n")
+        else:
+            show("\n")
+
+
+def write(message: str) -> None:
+    """Print a message on its own line while a progress bar is shown."""
+    sys.stderr.write("\r\033[K")
+    print(message)
