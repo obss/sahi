@@ -1,5 +1,39 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.18.0 Release Notes
+
+A release that drops two dependencies, picks devices more reliably, runs box merging on the device of the model and fixes FiftyOne, error analysis, export names and YOLOv5 thresholds.
+
+### ✨ New
+
+- **SAHI no longer needs `fire` or `pyyaml`** ([#1601](https://github.com/obss/sahi/pull/1601), [#1602](https://github.com/obss/sahi/pull/1602)). A small built-in runner reads the command line the same way, and built-in helpers read and write the YAML files. SAHI now lists 5 dependencies instead of 7.
+
+### ⚡ Performance
+
+- **Box merging runs on the device of the model** ([#1609](https://github.com/obss/sahi/pull/1609)). A model on `cuda:1` merges on `cuda:1`, and a model on the CPU merges on the CPU without starting CUDA. With a GPU model the speed and the kept boxes stay the same.
+
+### 👀 Worth knowing
+
+- **`select_device` no longer changes `CUDA_VISIBLE_DEVICES`** ([#1603](https://github.com/obss/sahi/pull/1603)). `cuda:N` is the N-th visible GPU, as in PyTorch, so `cuda:1` works on a machine with two GPUs. A device that is not there falls back to the CPU with a warning.
+- **Images that differ only in their suffix get their own exports** ([#1606](https://github.com/obss/sahi/pull/1606)). For `a.jpg` and `a.png` in one folder, the second is exported as `a_2` instead of overwriting the first.
+- **If your code imported `fire` or `yaml` because SAHI installed them**, install them yourself now.
+
+### 🐛 Fixes
+
+- **The FiftyOne integration works with current FiftyOne** ([#1604](https://github.com/obss/sahi/pull/1604)). `sahi coco fiftyone`, `sahi predict-fiftyone` and `create_fiftyone_dataset_from_coco_file` failed while creating the dataset.
+- **`sahi coco analyse` works when categories have no supercategory** ([#1605](https://github.com/obss/sahi/pull/1605)).
+- **YOLOv5 models use the `confidence_threshold` of each call** ([#1607](https://github.com/obss/sahi/pull/1607)) instead of the one they were created with.
+- **Unknown commands and flags on the command line say which one is wrong** ([#1601](https://github.com/obss/sahi/pull/1601)).
+
+### 📚 Documentation
+
+- **The FiftyOne and CLI pages use the right `--iou_thresh` flag** ([#1608](https://github.com/obss/sahi/pull/1608)), in English, Turkish and Chinese.
+- **The postprocess backend page says box merging follows the model device** ([#1609](https://github.com/obss/sahi/pull/1609)).
+
+### 🙏 Thanks
+
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+
 ## 🚀 SAHI v0.17.0 Release Notes
 
 A release that makes folder runs faster, lets the full image step run at a larger size and fixes box checks, mask holes, segm evaluation and a few model edge cases.

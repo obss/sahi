@@ -8,6 +8,40 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.18.0 发布说明
+
+此版本去掉了两个依赖，更可靠地选择设备，在模型所在的设备上合并检测框，并修复了 FiftyOne、错误分析、导出文件名以及 YOLOv5 阈值的问题。
+
+### ✨ 新功能
+
+- **SAHI 不再需要 `fire` 和 `pyyaml`** ([#1601](https://github.com/obss/sahi/pull/1601), [#1602](https://github.com/obss/sahi/pull/1602))。内置的小型命令行工具以相同方式读取命令行参数，内置函数负责读写 YAML 文件。SAHI 的依赖从 7 个减少到 5 个。
+
+### ⚡ 性能
+
+- **检测框合并在模型所在的设备上运行** ([#1609](https://github.com/obss/sahi/pull/1609))。模型在 `cuda:1` 上时就在 `cuda:1` 上合并，模型在 CPU 上时就在 CPU 上合并，不会启动 CUDA。使用 GPU 模型时速度和保留的检测框都不变。
+
+### 👀 值得注意
+
+- **`select_device` 不再修改 `CUDA_VISIBLE_DEVICES`** ([#1603](https://github.com/obss/sahi/pull/1603))。`cuda:N` 是第 N 个可见的 GPU，与 PyTorch 一致，因此在有两块 GPU 的机器上可以使用 `cuda:1`。不可用的设备会回退到 CPU 并给出警告。
+- **只有后缀不同的图像会得到各自的导出文件** ([#1606](https://github.com/obss/sahi/pull/1606))。同一文件夹中有 `a.jpg` 和 `a.png` 时，第二个会导出为 `a_2`，不再覆盖第一个。
+- **如果你的代码因为 SAHI 安装了 `fire` 或 `yaml` 而导入它们**，现在需要自行安装。
+
+### 🐛 修复
+
+- **FiftyOne 集成可以在当前版本的 FiftyOne 上使用** ([#1604](https://github.com/obss/sahi/pull/1604))。此前 `sahi coco fiftyone`、`sahi predict-fiftyone` 和 `create_fiftyone_dataset_from_coco_file` 在创建数据集时失败。
+- **类别没有 supercategory 时 `sahi coco analyse` 也能运行** ([#1605](https://github.com/obss/sahi/pull/1605))。
+- **YOLOv5 模型使用每次调用传入的 `confidence_threshold`** ([#1607](https://github.com/obss/sahi/pull/1607))，不再一直使用创建模型时的阈值。
+- **命令行中未知的命令和参数会指明是哪一个出错** ([#1601](https://github.com/obss/sahi/pull/1601))。
+
+### 📚 文档
+
+- **FiftyOne 和 CLI 页面使用正确的 `--iou_thresh` 参数** ([#1608](https://github.com/obss/sahi/pull/1608))，包括英文、土耳其文和中文版本。
+- **后处理后端页面说明检测框合并跟随模型所在的设备** ([#1609](https://github.com/obss/sahi/pull/1609))。
+
+### 🙏 致谢
+
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
+
 ## 🚀 SAHI v0.17.0 发布说明
 
 此版本加快了文件夹推理，允许完整图像这一步以更大的尺寸运行，并修复了检测框检查、掩码中的孔洞、分割评估以及一些模型的边界情况。
