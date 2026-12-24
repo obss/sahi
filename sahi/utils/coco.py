@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import random
+import re
 import warnings
 from collections import defaultdict
 from dataclasses import dataclass
@@ -2347,8 +2348,13 @@ def remove_invalid_coco_results(
 
 def write_yolo_data_yaml(data: dict, path: str | Path) -> None:
     """Write the YOLO data.yml. JSON values are valid YAML, so any YAML reader gets the same data back."""
+
+    def as_yaml(value: Any) -> str:
+        # YAML does not allow DEL and the C1 control characters raw, so escape them
+        return re.sub(r"[\x7f-\x9f]", lambda char: f"\\u{ord(char[0]):04x}", json.dumps(value, ensure_ascii=False))
+
     with open(path, "w", encoding="utf-8") as outfile:
-        outfile.writelines(f"{key}: {json.dumps(value, ensure_ascii=False)}\n" for key, value in data.items())
+        outfile.writelines(f"{key}: {as_yaml(value)}\n" for key, value in data.items())
 
 
 def export_coco_as_yolo(
