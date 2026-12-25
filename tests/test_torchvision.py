@@ -9,7 +9,7 @@ from torchvision.models.detection.faster_rcnn import RoIHeads
 from torchvision.models.detection.ssd import SSDHead
 
 from sahi.constants import COCO_CLASSES
-from sahi.models.torchvision import TorchVisionDetectionModel
+from sahi.models.torchvision import MODEL_NAME_TO_CONSTRUCTOR, TorchVisionDetectionModel
 from sahi.predict import get_prediction, get_sliced_prediction
 from sahi.prediction import ObjectPrediction
 from sahi.utils.cv import read_image
@@ -286,6 +286,30 @@ class TestTorchVisionDetectionModel:
         np.testing.assert_almost_equal(
             object_prediction_list[0].bbox.to_xywh(), [765.81, 259.37, 28.62, 24.63], decimal=1
         )
+
+
+def test_load_checkpoint_saved_on_a_gpu(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Weights that were saved from a CUDA model also load on a machine without a GPU."""
+    from functools import partial
+
+    import torch
+
+    build = partial(torchvision.models.detection.ssdlite320_mobilenet_v3_large, weights_backbone=None)
+    monkeypatch.setitem(MODEL_NAME_TO_CONSTRUCTOR, "ssdlite320_mobilenet_v3_large", build)
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text("model_name: ssdlite320_mobilenet_v3_large\nnum_classes: 3\n")
+    state_dict = build(num_classes=3, weights=None).state_dict()
+    with monkeypatch.context() as patch:
+        # mark the saved tensors as CUDA tensors, which needs no GPU here
+        patch.setattr(torch.serialization, "location_tag", lambda storage: "cuda:0")
+        torch.save(state_dict, tmp_path / "model.pt")
+
+    model = TorchVisionDetectionModel(
+        model_path=str(tmp_path / "model.pt"), config_path=str(config_path), device=MODEL_DEVICE
+    )
+
+    loaded = model.model.state_dict()
+    assert all(torch.equal(loaded[name], value) for name, value in state_dict.items())
 
 
 def test_convert_original_predictions_keeps_every_image() -> None:
