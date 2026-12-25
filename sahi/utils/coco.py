@@ -889,6 +889,7 @@ class Coco:
         if not isinstance(category, CocoCategory):
             raise TypeError("category must be a CocoCategory instance")
         self.categories.append(category)
+        self._stats = None  # calculate the stats again when they are needed
 
     def add_image(self, image: CocoImage) -> None:
         """Add image to this Coco instance.
@@ -899,6 +900,7 @@ class Coco:
         if self.image_id_setting == "manual" and image.id is None:
             raise ValueError("image id should be manually set for image_id_setting='manual'")
         self.images.append(image)
+        self._stats = None  # calculate the stats again when they are needed
 
     def update_categories(self, desired_name2id: dict[str, int], update_image_filenames: bool = False) -> None:
         """Rearrange category mapping of given COCO object based on given desired_name2id.
