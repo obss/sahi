@@ -8,6 +8,56 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.18.0 发布说明
+
+此版本去掉了三个依赖，更可靠地选择设备，在模型所在的设备上合并检测框，在 `predict` 返回时即完成导出的视频，并修复了 16 位图像、FiftyOne、错误分析、COCO 导出、导出文件名以及 YOLOv5 阈值的问题。
+
+### ✨ 新功能
+
+- **SAHI 不再需要 `fire`、`pyyaml` 和 `tqdm`** ([#1601](https://github.com/obss/sahi/pull/1601), [#1602](https://github.com/obss/sahi/pull/1602), [#1623](https://github.com/obss/sahi/pull/1623))。内置的小型命令行工具以相同方式读取命令行参数，内置函数负责读写 YAML 文件，内置的小型进度条显示已处理的图像或切片数量。SAHI 的依赖从 7 个减少到 4 个。
+
+### ⚡ 性能
+
+- **检测框合并在模型所在的设备上运行** ([#1609](https://github.com/obss/sahi/pull/1609))。模型在 `cuda:1` 上时就在 `cuda:1` 上合并，模型在 CPU 上时就在 CPU 上合并，不会启动 CUDA。使用 GPU 模型时速度和保留的检测框都不变。
+
+### 👀 值得注意
+
+- **`select_device` 不再修改 `CUDA_VISIBLE_DEVICES`** ([#1603](https://github.com/obss/sahi/pull/1603))。`cuda:N` 是第 N 个可见的 GPU，与 PyTorch 一致，因此在有两块 GPU 的机器上可以使用 `cuda:1`。不可用的设备会回退到 CPU 并给出警告。
+- **只有后缀不同的图像会得到各自的导出文件** ([#1606](https://github.com/obss/sahi/pull/1606))。同一文件夹中有 `a.jpg` 和 `a.png` 时，第二个会导出为 `a_2`，不再覆盖第一个。
+- **如果你的代码因为 SAHI 安装了 `fire`、`yaml` 或 `tqdm` 而导入它们**，现在需要自行安装。
+- **"Performing prediction on N slices." 和 "Prediction time is" 现在与进度条一起输出到 stderr** ([#1623](https://github.com/obss/sahi/pull/1623))，因此在终端和 notebook 中都单独占一行。
+
+### 🐛 修复
+
+- **16 位灰度图像保留其灰度** ([#1627](https://github.com/obss/sahi/pull/1627))。Pillow 在转换为 RGB 时会把它们截断到 255，因此热成像、X 光等 16 位 PNG 和 TIFF 文件几乎全白，模型什么也检测不到。现在读取结果与 OpenCV 相同。
+- **FiftyOne 集成可以在当前版本的 FiftyOne 上使用** ([#1604](https://github.com/obss/sahi/pull/1604))。此前 `sahi coco fiftyone`、`sahi predict-fiftyone` 和 `create_fiftyone_dataset_from_coco_file` 在创建数据集时失败。
+- **类别没有 supercategory 时 `sahi coco analyse` 也能运行** ([#1605](https://github.com/obss/sahi/pull/1605))。
+- **YOLOv5 模型使用每次调用传入的 `confidence_threshold`** ([#1607](https://github.com/obss/sahi/pull/1607))，不再一直使用创建模型时的阈值。
+- **`sahi predict` 使用 `--dataset_json_path` 时，遇到面积为零的真实标注框不再崩溃** ([#1610](https://github.com/obss/sahi/pull/1610))。绘制时会跳过这些框，本次运行的预测结果都会保存。
+- **`sahi predict` 在最后一帧后关闭视频写入器** ([#1620](https://github.com/obss/sahi/pull/1620))，因此 `predict` 返回时导出的视频就已完成。
+- **设置 `ignore_negative_samples` 时，COCO 预测导出与数据集导出一致** ([#1613](https://github.com/obss/sahi/pull/1613))。两者都会跳过没有标注的图像，因此图像 id 能对应上。
+- **`update_categories` 和合并 `Coco` 对象时会保留预测结果** ([#1614](https://github.com/obss/sahi/pull/1614))。类别不在新列表中的预测会被删除。
+- **scikit-image 后备读取方式可以读取灰度和 RGBA 图像** ([#1615](https://github.com/obss/sahi/pull/1615))，并像主读取方式一样返回 RGB。
+- **`shift_bboxes` 可以处理空的框批次** ([#1616](https://github.com/obss/sahi/pull/1616))。
+- **numpy 分数会转换为 Python float** ([#1617](https://github.com/obss/sahi/pull/1617))，因此 `to_coco_predictions()` 返回的字典可以直接用于 `json.dumps`。
+- **`increment_path` 会忽略上级文件夹名称中的数字** ([#1618](https://github.com/obss/sahi/pull/1618))，因此在 `exp2/` 中运行不会被当作之前的运行。
+- **命令行中未知的命令和参数会指明是哪一个出错** ([#1601](https://github.com/obss/sahi/pull/1601))。
+
+### 📚 文档
+
+- **FiftyOne 和 CLI 页面使用正确的 `--iou_thresh` 参数** ([#1608](https://github.com/obss/sahi/pull/1608))，包括英文、土耳其文和中文版本。
+- **后处理后端页面说明检测框合并跟随模型所在的设备** ([#1609](https://github.com/obss/sahi/pull/1609))。
+- **SAHI 符合 REUSE 规范** ([#1625](https://github.com/obss/sahi/pull/1625))。每个文件都注明了版权和许可证，CI 会进行检查，README 中加入了 REUSE 和覆盖率徽章。
+
+### 🧪 测试
+
+- **测试套件已重构** ([#1619](https://github.com/obss/sahi/pull/1619))。重复的测试合并为参数表，CI 覆盖率从 79% 提高到 98%，低于 97% 时 CI 会失败。
+- **贡献指南链接到测试指南** ([#1624](https://github.com/obss/sahi/pull/1624))，新测试从现有表格中的一行开始。
+
+### 🙏 致谢
+
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@gvdnikhil](https://github.com/gvdnikhil)、[@Ishaan3H](https://github.com/Ishaan3H)、[@loka0001](https://github.com/loka0001)、[@alierguney1](https://github.com/alierguney1)、[@DaniilPak](https://github.com/DaniilPak) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
+
 ## 🚀 SAHI v0.17.0 发布说明
 
 此版本加快了文件夹推理，允许完整图像这一步以更大的尺寸运行，并修复了检测框检查、掩码中的孔洞、分割评估以及一些模型的边界情况。

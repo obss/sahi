@@ -1,5 +1,55 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.18.0 Release Notes
+
+A release that drops three dependencies, picks devices more reliably, runs box merging on the device of the model, closes exported videos as soon as `predict` returns and fixes 16-bit images, FiftyOne, error analysis, COCO exports, export names and YOLOv5 thresholds.
+
+### ✨ New
+
+- **SAHI no longer needs `fire`, `pyyaml` or `tqdm`** ([#1601](https://github.com/obss/sahi/pull/1601), [#1602](https://github.com/obss/sahi/pull/1602), [#1623](https://github.com/obss/sahi/pull/1623)). A small built-in runner reads the command line the same way, built-in helpers read and write the YAML files, and a small built-in progress bar shows how many images or slices are done. SAHI now lists 4 dependencies instead of 7.
+
+### ⚡ Performance
+
+- **Box merging runs on the device of the model** ([#1609](https://github.com/obss/sahi/pull/1609)). A model on `cuda:1` merges on `cuda:1`, and a model on the CPU merges on the CPU without starting CUDA. With a GPU model the speed and the kept boxes stay the same.
+
+### 👀 Worth knowing
+
+- **`select_device` no longer changes `CUDA_VISIBLE_DEVICES`** ([#1603](https://github.com/obss/sahi/pull/1603)). `cuda:N` is the N-th visible GPU, as in PyTorch, so `cuda:1` works on a machine with two GPUs. A device that is not there falls back to the CPU with a warning.
+- **Images that differ only in their suffix get their own exports** ([#1606](https://github.com/obss/sahi/pull/1606)). For `a.jpg` and `a.png` in one folder, the second is exported as `a_2` instead of overwriting the first.
+- **If your code imported `fire`, `yaml` or `tqdm` because SAHI installed them**, install them yourself now.
+- **"Performing prediction on N slices." and "Prediction time is" are printed to stderr** with the progress bar ([#1623](https://github.com/obss/sahi/pull/1623)), so they stay on their own line in a terminal and in notebooks.
+
+### 🐛 Fixes
+
+- **16-bit grayscale images keep their gray levels** ([#1627](https://github.com/obss/sahi/pull/1627)). Pillow clipped them at 255 when converting to RGB, so 16-bit PNG and TIFF files such as thermal or X-ray images came out almost white and the model found nothing. They now read the same as with OpenCV.
+- **The FiftyOne integration works with current FiftyOne** ([#1604](https://github.com/obss/sahi/pull/1604)). `sahi coco fiftyone`, `sahi predict-fiftyone` and `create_fiftyone_dataset_from_coco_file` failed while creating the dataset.
+- **`sahi coco analyse` works when categories have no supercategory** ([#1605](https://github.com/obss/sahi/pull/1605)).
+- **YOLOv5 models use the `confidence_threshold` of each call** ([#1607](https://github.com/obss/sahi/pull/1607)) instead of the one they were created with.
+- **`sahi predict` with `--dataset_json_path` no longer crashes on ground truth boxes with zero area** ([#1610](https://github.com/obss/sahi/pull/1610)). They are skipped when drawing, so the predictions of the run are saved.
+- **`sahi predict` closes the video writer after the last frame** ([#1620](https://github.com/obss/sahi/pull/1620)), so the exported video is finished as soon as `predict` returns.
+- **COCO prediction exports match the dataset export when `ignore_negative_samples` is set** ([#1613](https://github.com/obss/sahi/pull/1613)). Images without labels are skipped in both, so the image ids line up.
+- **`update_categories` and merging `Coco` objects keep the predictions** ([#1614](https://github.com/obss/sahi/pull/1614)). Predictions of a category that is not in the new list are dropped.
+- **The scikit-image fallback reads gray and RGBA images** ([#1615](https://github.com/obss/sahi/pull/1615)) and returns RGB, as the main reader does.
+- **`shift_bboxes` works on an empty batch of boxes** ([#1616](https://github.com/obss/sahi/pull/1616)).
+- **Numpy scores become Python floats** ([#1617](https://github.com/obss/sahi/pull/1617)), so the dicts from `to_coco_predictions()` work with `json.dumps`.
+- **`increment_path` ignores digits in parent folder names** ([#1618](https://github.com/obss/sahi/pull/1618)), so a run inside `exp2/` is not counted as a previous run.
+- **Unknown commands and flags on the command line say which one is wrong** ([#1601](https://github.com/obss/sahi/pull/1601)).
+
+### 📚 Documentation
+
+- **The FiftyOne and CLI pages use the right `--iou_thresh` flag** ([#1608](https://github.com/obss/sahi/pull/1608)), in English, Turkish and Chinese.
+- **The postprocess backend page says box merging follows the model device** ([#1609](https://github.com/obss/sahi/pull/1609)).
+- **SAHI is REUSE compliant** ([#1625](https://github.com/obss/sahi/pull/1625)). Every file lists its copyright and license, CI checks it, and the README has REUSE and coverage badges.
+
+### 🧪 Tests
+
+- **The test suite is reworked** ([#1619](https://github.com/obss/sahi/pull/1619)). Duplicated tests are merged into tables, CI coverage goes from 79% to 98%, and CI fails when it drops below 97%.
+- **The contributing guide links to the test guide** ([#1624](https://github.com/obss/sahi/pull/1624)), so a new test starts as a row in an existing table.
+
+### 🙏 Thanks
+
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@gvdnikhil](https://github.com/gvdnikhil), [@Ishaan3H](https://github.com/Ishaan3H), [@loka0001](https://github.com/loka0001), [@alierguney1](https://github.com/alierguney1), [@DaniilPak](https://github.com/DaniilPak) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+
 ## 🚀 SAHI v0.17.0 Release Notes
 
 A release that makes folder runs faster, lets the full image step run at a larger size and fixes box checks, mask holes, segm evaluation and a few model edge cases.
