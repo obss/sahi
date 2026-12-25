@@ -2,11 +2,11 @@
 
 ## 🚀 SAHI v0.18.0 Release Notes
 
-A release that drops two dependencies, picks devices more reliably, runs box merging on the device of the model, closes exported videos as soon as `predict` returns and fixes FiftyOne, error analysis, COCO exports, export names and YOLOv5 thresholds.
+A release that drops three dependencies, picks devices more reliably, runs box merging on the device of the model, closes exported videos as soon as `predict` returns and fixes FiftyOne, error analysis, COCO exports, export names and YOLOv5 thresholds.
 
 ### ✨ New
 
-- **SAHI no longer needs `fire` or `pyyaml`** ([#1601](https://github.com/obss/sahi/pull/1601), [#1602](https://github.com/obss/sahi/pull/1602)). A small built-in runner reads the command line the same way, and built-in helpers read and write the YAML files. SAHI now lists 5 dependencies instead of 7.
+- **SAHI no longer needs `fire`, `pyyaml` or `tqdm`** ([#1601](https://github.com/obss/sahi/pull/1601), [#1602](https://github.com/obss/sahi/pull/1602), [#1623](https://github.com/obss/sahi/pull/1623)). A small built-in runner reads the command line the same way, built-in helpers read and write the YAML files, and a small built-in progress bar shows how many images or slices are done. SAHI now lists 4 dependencies instead of 7.
 
 ### ⚡ Performance
 
@@ -16,7 +16,8 @@ A release that drops two dependencies, picks devices more reliably, runs box mer
 
 - **`select_device` no longer changes `CUDA_VISIBLE_DEVICES`** ([#1603](https://github.com/obss/sahi/pull/1603)). `cuda:N` is the N-th visible GPU, as in PyTorch, so `cuda:1` works on a machine with two GPUs. A device that is not there falls back to the CPU with a warning.
 - **Images that differ only in their suffix get their own exports** ([#1606](https://github.com/obss/sahi/pull/1606)). For `a.jpg` and `a.png` in one folder, the second is exported as `a_2` instead of overwriting the first.
-- **If your code imported `fire` or `yaml` because SAHI installed them**, install them yourself now.
+- **If your code imported `fire`, `yaml` or `tqdm` because SAHI installed them**, install them yourself now.
+- **"Performing prediction on N slices." and "Prediction time is" are printed to stderr** with the progress bar ([#1623](https://github.com/obss/sahi/pull/1623)), so they stay on their own line in a terminal and in notebooks.
 
 ### 🐛 Fixes
 
