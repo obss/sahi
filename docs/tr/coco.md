@@ -112,6 +112,8 @@ from sahi.slicing import slice_coco
 coco_dict, coco_path = slice_coco(
     coco_annotation_file_path="coco.json",
     image_dir="source/coco/image/dir",
+    output_coco_annotation_file_name="sliced",
+    output_dir="sliced_images/",
     slice_height=256,
     slice_width=256,
     overlap_height_ratio=0.2,
