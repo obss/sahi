@@ -714,8 +714,11 @@ def test_merge_three_cocos() -> None:
     assert merged_coco_dict["annotations"][9]["image_id"] == 3
 
     coco1, coco2, coco3 = (Coco.from_coco_dict_or_path(path, image_dir=image_dir) for path in coco_paths)
+    coco2_json = coco2.json
     coco1.merge(coco2)
     coco1.merge(coco3, verbose=0)
+    # merge leaves its argument as it is
+    assert coco2.json == coco2_json
     coco_json = coco1.json
     assert len(coco_json["images"]) == len(coco1.images) == 3
     assert len(coco_json["annotations"]) == 22
