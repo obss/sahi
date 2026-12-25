@@ -25,6 +25,7 @@ from sahi.postprocess.combine import (
 from sahi.prediction import ObjectPrediction, PredictionResult
 from sahi.slicing import slice_image
 from sahi.utils.coco import Coco, CocoImage
+from sahi.utils.cpu import speed_up_cpu
 from sahi.utils.cv import (
     IMAGE_EXTENSIONS,
     VIDEO_EXTENSIONS,
@@ -144,6 +145,7 @@ def get_prediction(
     if confidence_threshold is not None:
         detection_model.confidence_threshold = confidence_threshold
 
+    restore_cpu = speed_up_cpu(detection_model.device, detection_model.model_path)
     try:
         durations_in_seconds = dict()
         image_as_arr = read_image_as_pil(image, return_arr=True)
@@ -181,6 +183,7 @@ def get_prediction(
         if verbose == 1:
             print("Prediction performed in", durations_in_seconds["prediction"], "seconds.")
     finally:
+        restore_cpu()
         detection_model.confidence_threshold = original_confidence_threshold
 
     return PredictionResult(
@@ -324,6 +327,7 @@ def get_sliced_prediction(
     if confidence_threshold is not None:
         detection_model.confidence_threshold = confidence_threshold
 
+    restore_cpu = speed_up_cpu(detection_model.device, detection_model.model_path)
     try:
         durations_in_seconds = dict()
 
@@ -443,6 +447,7 @@ def get_sliced_prediction(
             print("Prediction performed in", durations_in_seconds["prediction"], "seconds.")
             print("Postprocessing performed in", durations_in_seconds["postprocess"], "seconds.")
     finally:
+        restore_cpu()
         detection_model.confidence_threshold = original_confidence_threshold
         detection_model.image_size = original_image_size
 

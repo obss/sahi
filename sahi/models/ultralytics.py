@@ -30,8 +30,6 @@ class UltralyticsDetectionModel(DetectionModel):
     """
 
     requires_contiguous_input: bool = False
-    cpu_workers: int = 1
-    _workers: Any = None
 
     def __init__(
         self,
@@ -40,7 +38,6 @@ class UltralyticsDetectionModel(DetectionModel):
         task: str | None = None,
         half: bool = False,
         compile: bool | str = False,
-        cpu_workers: int = 1,
         **kwargs: Any,
     ) -> None:
         """Initialize the Ultralytics detection model.
@@ -64,21 +61,14 @@ class UltralyticsDetectionModel(DetectionModel):
                 and ``batch_size`` above 1) and does nothing otherwise. Other tasks
                 pass it to Ultralytics. The first calls take longer while it compiles.
                 Default: False.
-            cpu_workers: Number of slices to run at the same time on the CPU, each on
-                one core, for ONNX detection, segmentation and OBB models. 0 uses
-                every core. More workers need more memory. Does nothing for other
-                weights. Default: 1.
             **kwargs: Arbitrary keyword arguments passed to DetectionModel.
         """
-        if cpu_workers < 0:
-            raise ValueError(f"cpu_workers must be 0 or higher, got {cpu_workers}")
         self.fuse: bool = fuse
         self.task: str | None = task
         self.half: bool = half
         self.compile: bool | str = compile
         self._compiled_batch = 0
         self._compiled: Any = None
-        self.cpu_workers = cpu_workers
         existing_packages = getattr(self, "required_packages", None) or []
         self.required_packages = [*list(existing_packages), "ultralytics"]
         super().__init__(*args, **kwargs)
@@ -113,24 +103,12 @@ class UltralyticsDetectionModel(DetectionModel):
             **kwargs: Any
                 Additional keyword arguments for model setup.
         """
-        self._close_workers()
         self.model = model
         # Build category_mapping from the model's class names unless one was passed in
         if not self.category_mapping:
             self._category_mapping_from_model = True
         if getattr(self, "_category_mapping_from_model", False):
             self.category_mapping = self._category_mapping_from_model_names()
-
-    def unload_model(self) -> None:
-        """Unloads the model and stops its CPU workers."""
-        self._close_workers()
-        super().unload_model()
-
-    def _close_workers(self) -> None:
-        """Stop the CPU workers, if there are any."""
-        if self._workers is not None:
-            self._workers.close()
-            self._workers = None
 
     def _category_mapping_from_model_names(self) -> dict[str, str]:
         """Map each class index to the class name the model currently reports."""
@@ -190,67 +168,7 @@ class UltralyticsDetectionModel(DetectionModel):
             images: list[np.ndarray]
                 List of numpy arrays (H, W, C) in RGB order.
         """
-        bgr_images = [rgb_to_bgr(img) for img in images]
-        shapes = [img.shape for img in images]
-        if len(images) == 1 or self._parallel_slices() == 1:
-            self._predict(bgr_images, shapes)
-            return
-
-        first: list = []
-        if self.model.predictor is None:
-            # the first prediction sets up the predictor
-            self._predict(bgr_images[:1], shapes[:1])
-            first = self._original_predictions
-        predictor = self.model.predictor
-        workers = self._onnx_workers()
-        if workers is not None:
-            predictor.inference = lambda batch, *args, **kwargs: workers(batch)
-        try:
-            self._predict(bgr_images[len(first) :], shapes[len(first) :])
-        finally:
-            vars(predictor).pop("inference", None)
-        self._original_predictions = first + self._original_predictions
-        self._original_shapes = shapes
-
-    def _parallel_slices(self) -> int:
-        """Number of slices to run at the same time on the CPU, 1 when this model runs them the usual way."""
-        from ultralytics import YOLO
-
-        if (
-            self.cpu_workers == 1
-            or str(self.device) != "cpu"
-            or not str(self.model_path).endswith(".onnx")
-            or self.config_path is not None
-            or type(self) is not UltralyticsDetectionModel
-            or type(self.model) is not YOLO
-            or self.model.task not in ("detect", "segment", "obb")
-            or any(self.model.overrides.get(key) for key in ("augment", "tile", "visualize", "embed"))
-        ):
-            return 1
-        if self.cpu_workers:
-            return self.cpu_workers
-        from sahi.models._ultralytics_tiles import cpu_core_count
-
-        return cpu_core_count()
-
-    def _onnx_workers(self) -> Any:
-        """The workers for the network of the current predictor, or None if it can not run on them."""
-        network = self.model.predictor.model
-        session = getattr(getattr(network, "backend", None), "session", None)
-        # a fixed export batch would be filled up with blank images for every slice
-        if (
-            session is None
-            or session.get_providers() != ["CPUExecutionProvider"]
-            or not (getattr(network, "dynamic", False) or getattr(network, "batch", None) == 1)
-        ):
-            return None
-        count = self._parallel_slices()
-        if self._workers is None or self._workers.network is not network or self._workers.count != count:
-            from sahi.models._ultralytics_tiles import OnnxWorkers
-
-            self._close_workers()
-            self._workers = OnnxWorkers(network, count, str(self.model_path))
-        return self._workers
+        self._predict([rgb_to_bgr(img) for img in images], [img.shape for img in images])
 
     def _tensor_slice_predictor(self, tile_shape: tuple[int, ...]) -> Callable | None:
         """Use tensor input only for PyTorch or TensorRT YOLO tiles that need no letterbox or channel conversion."""
