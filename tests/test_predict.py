@@ -305,6 +305,9 @@ def test_predict_folder_exports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     source.mkdir()
     for file_name in ["frames_01.jpg", "left_frames_01.jpg", "a.jpg", "a.png"]:
         Image.fromarray(np.full((20, 20, 3), 128, dtype=np.uint8)).save(source / file_name)
+    # sidecar files carry an image extension inside their name and are no images
+    for file_name in ["a.tif.aux.xml", "a.jpg.json"]:
+        (source / file_name).write_text("{}")
 
     for run in range(2):
         result = predict(
