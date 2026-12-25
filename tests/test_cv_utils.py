@@ -393,6 +393,23 @@ def test_visuals_and_crops_round_trip(tmp_path: Path, emulate_windows: bool, fol
     assert read_image(str(output_dir / "crops" / crops[1])).shape == (30, 20, 3)
 
 
+def test_crop_object_predictions_skips_empty_crops(tmp_path: Path) -> None:
+    """Zero-area and sub-pixel boxes are skipped instead of failing to save an empty crop."""
+    from sahi.prediction import ObjectPrediction
+
+    image = np.full((20, 20, 3), 90, dtype=np.uint8)
+    predictions = [
+        ObjectPrediction(bbox=[5, 5, 15, 15], category_id=1, full_shape=[20, 20]),
+        ObjectPrediction(bbox=[20, 5, 20, 10], category_id=2, full_shape=[20, 20]),
+        ObjectPrediction(bbox=[10.2, 10.2, 10.8, 10.8], category_id=3, full_shape=[20, 20]),
+    ]
+
+    crop_object_predictions(image, predictions, output_dir=str(tmp_path), file_name="crop")
+
+    assert [path.name for path in tmp_path.iterdir()] == ["crop_box0_class1.png"]
+    assert read_image(str(tmp_path / "crop_box0_class1.png")).shape == (10, 10, 3)
+
+
 @pytest.mark.parametrize("folder_name", ["images", "r\u00e9sultats"])
 def test_convert_and_raw_file_io(tmp_path: Path, emulate_windows: bool, folder_name: str) -> None:
     """convert_image_to writes next to the source, and the raw readers and writers report failures."""
