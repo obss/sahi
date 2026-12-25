@@ -845,6 +845,31 @@ def test_get_upsampled_coco() -> None:
     assert negative_upsampled_coco.stats["num_negative_images"] == coco.stats["num_negative_images"] * UPSAMPLE_RATIO
 
 
+@pytest.mark.parametrize(
+    "desired_name2id",
+    [{"car": 1, "human": 2}, {"car": 0, "human": 1}],
+    ids=["swapped-ids", "new-ids"],
+)
+def test_update_categories_of_upsampled_coco(desired_name2id: dict[str, int]) -> None:
+    """Upsampling repeats the same image object, and each copy gets the new ids once."""
+    from sahi.utils.coco import Coco, CocoAnnotation, CocoCategory, CocoImage, CocoPrediction
+
+    coco = Coco()
+    image = CocoImage(file_name="a.jpg", height=100, width=100)
+    for category_id, name in ((1, "human"), (2, "car")):
+        coco.add_category(CocoCategory(id=category_id, name=name))
+        image.add_annotation(CocoAnnotation(bbox=[1, 1, 10, 10], category_id=category_id, category_name=name))
+    image.add_prediction(CocoPrediction(bbox=[1, 1, 10, 10], category_id=1, category_name="human", score=0.5))
+    coco.add_image(image)
+
+    upsampled_coco = coco.get_upsampled_coco(upsample_ratio=2)
+    upsampled_coco.update_categories(desired_name2id)
+
+    expected_ids = [desired_name2id["human"], desired_name2id["car"]]
+    assert [annotation["category_id"] for annotation in upsampled_coco.json["annotations"]] == expected_ids * 2
+    assert [prediction["category_id"] for prediction in upsampled_coco.prediction_array] == expected_ids[:1] * 2
+
+
 def test_get_area_filtered_coco() -> None:
     """Test filtering COCO dataset by annotation area."""
     from sahi.utils.coco import Coco
