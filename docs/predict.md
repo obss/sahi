@@ -57,6 +57,28 @@ result = get_prediction(
 
 ```
 
+## Per-slice predictions
+
+`get_slice_predictions` slices and predicts the image the same way as `get_sliced_prediction`, but returns each
+slice's predictions separately, before they are merged. Each item holds the region of the image the slice covers and
+the slice's predictions in full image coordinates. Use it to merge the slices another way, to see which slice found
+an object, or to keep the slice of each prediction in an export.
+
+```python
+from sahi.postprocess.combine import GreedyNMMPostprocess
+from sahi.predict import get_slice_predictions
+
+slices = get_slice_predictions(image, detection_model, slice_height=256, slice_width=256)
+for slice_prediction in slices:
+    print(slice_prediction.bbox, len(slice_prediction.object_prediction_list))  # e.g. [0, 0, 256, 256] 3
+
+# merge the slices another way
+merge = GreedyNMMPostprocess(match_threshold=0.3, match_metric="IOU")
+merged = merge([p for s in slices for p in s.object_prediction_list])
+```
+
+No standard prediction on the full image is added; call `get_prediction` for it if needed.
+
 ## Batch inference
 
 ### Batch prediction over a folder or file list

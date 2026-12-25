@@ -22,8 +22,8 @@ from sahi.postprocess.combine import (
     NMSPostprocess,
     PostprocessPredictions,
 )
-from sahi.prediction import ObjectPrediction, PredictionResult
-from sahi.slicing import slice_image
+from sahi.prediction import ObjectPrediction, PredictionResult, SlicePrediction
+from sahi.slicing import SlicedImage, SliceImageResult, slice_image
 from sahi.utils.coco import Coco, CocoImage
 from sahi.utils.cv import (
     IMAGE_EXTENSIONS,
@@ -379,29 +379,20 @@ def get_sliced_prediction(
         else:
             slice_iterator = range(num_batches)
 
-        full_shape: list[int | float] = [
-            slice_image_result.original_image_height,
-            slice_image_result.original_image_width,
-        ]
         object_prediction_list = []
         slices_processed = 0
-        excluded_names = set(exclude_classes_by_name) if exclude_classes_by_name else None
-        excluded_ids = set(exclude_classes_by_id) if exclude_classes_by_id else None
-        for slices in predict_slice_batches(detection_model, slice_image_result, batch_size, slice_iterator):
-            batch_shifts: list[list[int | float]] = [list(tile.starting_pixel) for tile in slices]
-            current_batch_size = len(slices)
-            detection_model.convert_original_predictions(
-                shift_amount=batch_shifts,
-                full_shape=[full_shape] * current_batch_size,
-            )
+        for batch in _iter_slice_predictions(
+            detection_model,
+            slice_image_result,
+            batch_size,
+            slice_iterator,
+            exclude_classes_by_name,
+            exclude_classes_by_id,
+        ):
+            for _, slice_predictions in batch:
+                object_prediction_list.extend(slice_predictions)
 
-            for image_preds in detection_model.object_prediction_list_per_image:
-                filtered_preds = filter_predictions(image_preds, excluded_names, excluded_ids)
-                for object_prediction in filtered_preds:
-                    if object_prediction:
-                        object_prediction_list.append(object_prediction.get_shifted_object_prediction())
-
-            slices_processed += current_batch_size
+            slices_processed += len(batch)
 
             if merge_buffer_length is not None and len(object_prediction_list) > merge_buffer_length:
                 postprocess_time_start = time.time()
@@ -449,6 +440,138 @@ def get_sliced_prediction(
     return PredictionResult(
         image=image, object_prediction_list=object_prediction_list, durations_in_seconds=durations_in_seconds
     )
+
+
+def _iter_slice_predictions(
+    detection_model: DetectionModel,
+    slice_image_result: SliceImageResult,
+    batch_size: int,
+    batch_indices: Iterable[int],
+    exclude_classes_by_name: Collection[str] | None,
+    exclude_classes_by_id: Collection[int] | None,
+) -> Generator[list[tuple[SlicedImage, list[ObjectPrediction]]]]:
+    """Predict each batch of slices and yield every slice with its predictions in full image coordinates."""
+    full_shape: list[int | float] = [
+        slice_image_result.original_image_height,
+        slice_image_result.original_image_width,
+    ]
+    excluded_names = set(exclude_classes_by_name) if exclude_classes_by_name else None
+    excluded_ids = set(exclude_classes_by_id) if exclude_classes_by_id else None
+    for slices in predict_slice_batches(detection_model, slice_image_result, batch_size, batch_indices):
+        batch_shifts: list[list[int | float]] = [list(tile.starting_pixel) for tile in slices]
+        detection_model.convert_original_predictions(
+            shift_amount=batch_shifts,
+            full_shape=[full_shape] * len(slices),
+        )
+        batch = []
+        for tile, image_preds in zip(slices, detection_model.object_prediction_list_per_image, strict=True):
+            filtered_preds = filter_predictions(image_preds, excluded_names, excluded_ids)
+            batch.append(
+                (
+                    tile,
+                    [
+                        object_prediction.get_shifted_object_prediction()
+                        for object_prediction in filtered_preds
+                        if object_prediction
+                    ],
+                )
+            )
+        yield batch
+
+
+def get_slice_predictions(
+    image: str | np.ndarray | Image.Image,
+    detection_model: DetectionModel,
+    slice_height: int | None = None,
+    slice_width: int | None = None,
+    overlap_height_ratio: float = 0.2,
+    overlap_width_ratio: float = 0.2,
+    auto_slice_resolution: bool = True,
+    exclude_classes_by_name: list[str] | None = None,
+    exclude_classes_by_id: list[int] | None = None,
+    batch_size: int = 1,
+    confidence_threshold: float | None = None,
+) -> list[SlicePrediction]:
+    """Predict every slice of an image and return each slice's predictions, without merging them.
+
+    The image is sliced and predicted the same way as in ``get_sliced_prediction``, but the predictions are not
+    merged and no standard prediction on the full image is added. Use it to merge the slices another way, to see which
+    slice found an object, or to keep the slice of each prediction in an export.
+
+    Args:
+        image: str or np.ndarray or PIL.Image.Image
+            Location of image or numpy image matrix to slice.
+        detection_model: model.DetectionModel
+        slice_height: int
+            Height of each slice. Defaults to ``None``.
+        slice_width: int
+            Width of each slice. Defaults to ``None``.
+        overlap_height_ratio: float
+            Fractional overlap in height of each window. Default to ``0.2``.
+        overlap_width_ratio: float
+            Fractional overlap in width of each window. Default to ``0.2``.
+        auto_slice_resolution: bool
+            If slice parameters (slice_height, slice_width) are not given, compute them from the image resolution and
+            orientation.
+        exclude_classes_by_name: Optional[List[str]]
+            Category names whose predictions are left out.
+        exclude_classes_by_id: Optional[List[int]]
+            Category ids whose predictions are left out.
+        batch_size: int
+            Number of slices to process in a single batch inference call. Default: 1.
+        confidence_threshold: float, optional
+            Override the model's confidence threshold for this call only.
+
+    Returns:
+        list[SlicePrediction]: one per slice, in slicing order. Each holds the region of the image the slice covers,
+        as [x_min, y_min, x_max, y_max], and the slice's predictions in full image coordinates.
+
+    Example:
+        >>> from sahi.postprocess.combine import GreedyNMMPostprocess
+        >>> from sahi.predict import get_slice_predictions
+        >>> slices = get_slice_predictions("image.jpg", model, slice_height=512, slice_width=512)
+        >>> for slice_prediction in slices:
+        ...     print(slice_prediction.bbox, len(slice_prediction.object_prediction_list))
+        >>> # merge the slices another way
+        >>> merge = GreedyNMMPostprocess(match_threshold=0.3, match_metric="IOU")
+        >>> merged = merge([p for s in slices for p in s.object_prediction_list])
+    """
+    if batch_size < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+    if detection_model is None:
+        raise ValueError("detection_model must be provided for sliced prediction")
+
+    original_confidence_threshold = detection_model.confidence_threshold
+    if confidence_threshold is not None:
+        detection_model.confidence_threshold = confidence_threshold
+    try:
+        slice_image_result = slice_image(
+            image=image,
+            slice_height=slice_height,
+            slice_width=slice_width,
+            overlap_height_ratio=overlap_height_ratio,
+            overlap_width_ratio=overlap_width_ratio,
+            auto_slice_resolution=auto_slice_resolution,
+        )
+        num_batches = (len(slice_image_result) + batch_size - 1) // batch_size
+        slice_predictions = []
+        for batch in _iter_slice_predictions(
+            detection_model,
+            slice_image_result,
+            batch_size,
+            range(num_batches),
+            exclude_classes_by_name,
+            exclude_classes_by_id,
+        ):
+            for tile, object_prediction_list in batch:
+                x_min, y_min = tile.starting_pixel
+                height, width = tile.image.shape[:2]
+                bbox = [int(x_min), int(y_min), int(x_min + width), int(y_min + height)]
+                slice_predictions.append(SlicePrediction(bbox=bbox, object_prediction_list=object_prediction_list))
+    finally:
+        detection_model.confidence_threshold = original_confidence_threshold
+
+    return slice_predictions
 
 
 def bbox_sort(a: tuple, b: tuple, thresh: int | float) -> int:
