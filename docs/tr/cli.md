@@ -111,6 +111,7 @@ SAHI varsayılan olarak çok aşamalı inference gerçekleştirir (hem standart 
 
 - `--no_sliced_prediction` - Sliced inference'ı devre dışı bırakır (yalnızca standart)
 - `--no_standard_prediction` - Standart inference'ı devre dışı bırakır (yalnızca sliced)
+- `--preset balanced` - Bir [ön ayarın](guides/sliced-inference.md#presets) değerlerini kullanır: `balanced`, `fast`, `precise` veya bir YAML dosyası
 
 ### COCO Veri Kümesi Değerlendirmesi
 

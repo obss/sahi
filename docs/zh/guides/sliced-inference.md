@@ -90,6 +90,52 @@ SAHI 还可以选择在缩放到模型输入尺寸（`image_size`）的**完整�
 
 **后处理阈值**：`postprocess_match_threshold` 控制合并重复结果的积极程度。值越小，合并越多；值越大，保留的独立边界框越多。默认值 0.5 适用于大多数场景。
 
+## 预设 { #presets }
+
+预设是针对一个目标准备好的一组参数，无需逐一调参即可作为起点：
+
+```python
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+from sahi.presets import load_preset
+
+# 模型参数传给 from_pretrained，预测参数传给 get_sliced_prediction
+preset = load_preset("balanced")
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.pt",
+    **preset.model,
+)
+result = get_sliced_prediction("image.jpg", detection_model, **preset.predict)
+
+# 自己传入的参数优先，其余仍来自预设
+result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict, "batch_size": 4})
+```
+
+| 预设 | 具体设置 | 适用场景 | 速度\* |
+| --- | --- | --- | --- |
+| `balanced` | 640 切片，每批 8 个，外加缩放到 640 的完整图像 | 通用。检出的大型目标与默认设置一样多 | 约 2 至 3 倍 |
+| `fast` | 640 切片，每批 8 个，不处理完整图像 | 追求速度，大型目标不太重要时 | 2 至 7 倍 |
+| `precise` | 仅处理缩放到 1920 的完整图像。大于 1920 的图像还会切分为 1920 切片，每批 8 个 | 减少误检，大型目标不太重要时 | 2.5 至 4.5 倍 |
+
+所有预设在 NVIDIA GPU 上都以 FP16 运行 Ultralytics 模型。`sahi predict` 命令通过 `--preset` 使用相同的预设，命令行中输入的选项优先。预设针对 SAHI 通过 Ultralytics 运行的模型（如 YOLO 和 RT-DETR）调优。对于其他模型或自行传入的模型，`sahi predict` 只使用切片和批大小参数，在 Python 中只传入 `preset.predict`。
+
+\* 与不使用预设的 `get_sliced_prediction`（逐个处理切片）相比，在 NVIDIA GPU 上使用 YOLO26 模型对无人机图像测得。
+
+预设假定模型以 640x640 训练。如果模型以其他尺寸训练，请同时传入 `image_size`。RT-DETR 模型以及未使用 `dynamic=True` 导出的模型，使用 `precise` 时可能漏检许多目标。`precise` 会把图像放大到 1920，这有助于检测小目标，但会让大型目标更难被找到，因此适合关注的目标较小时使用。
+
+如需使用自己的参数，将其写入 YAML 文件并传入路径，`load_preset("my_preset.yaml")` 或 `--preset my_preset.yaml`。每一行都是可选的。例如，下面的文件使用 640 切片，并另外以 1920 运行完整图像：
+
+```yaml
+image_size: 640                # 每个切片的模型输入尺寸
+half: true                     # FP16，仅用于 Ultralytics 模型
+slice_height: 640
+slice_width: 640
+batch_size: 8                  # 每次前向推理的切片数
+perform_standard_pred: true    # 同时对完整图像推理
+standard_pred_image_size: 1920 # 完整图像的模型输入尺寸
+```
+
 ## 下一步
 
 - [快速开始](../quick-start.md)：开始使用 SAHI

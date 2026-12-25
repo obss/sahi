@@ -1,5 +1,7 @@
 """High-level prediction API for object detection."""
 
+import functools
+import inspect
 import os
 import time
 from collections.abc import Callable, Collection, Generator, Iterable
@@ -11,7 +13,7 @@ import numpy as np
 from PIL import Image
 
 from sahi.annotation import ObjectAnnotation
-from sahi.auto_model import AutoDetectionModel
+from sahi.auto_model import MODEL_TYPE_TO_MODEL_CLASS_NAME, ULTRALYTICS_MODEL_NAMES, AutoDetectionModel
 from sahi.logger import logger
 from sahi.models.base import DetectionModel, predict_slice_batches
 from sahi.postprocess.backends import postprocess_device
@@ -23,6 +25,7 @@ from sahi.postprocess.combine import (
     PostprocessPredictions,
 )
 from sahi.prediction import ObjectPrediction, PredictionResult
+from sahi.presets import load_preset
 from sahi.slicing import slice_image
 from sahi.utils.coco import Coco, CocoImage
 from sahi.utils.cv import (
@@ -34,7 +37,7 @@ from sahi.utils.cv import (
     read_image_as_pil,
     visualize_object_predictions,
 )
-from sahi.utils.file import Path, increment_path, list_files, save_json, save_pickle
+from sahi.utils.file import Path, import_model_class, increment_path, list_files, save_json, save_pickle
 from sahi.utils.import_utils import check_requirements
 from sahi.utils.progress import progress, write
 
@@ -534,6 +537,49 @@ def _prefetch_images(image_paths: Iterable[str | Image.Image]) -> Generator[np.n
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _is_ultralytics(model_type: str) -> bool:
+    """Return whether the model type runs through Ultralytics, like YOLO and RT-DETR."""
+    if model_type in ULTRALYTICS_MODEL_NAMES:
+        return True
+    if model_type not in MODEL_TYPE_TO_MODEL_CLASS_NAME:
+        return False
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    return issubclass(
+        import_model_class(model_type, MODEL_TYPE_TO_MODEL_CLASS_NAME[model_type]), UltralyticsDetectionModel
+    )
+
+
+def _fill_from_preset(predict: Callable) -> Callable:
+    """Let the preset of predict fill in the arguments that are not given."""
+    signature = inspect.signature(predict)
+
+    @functools.wraps(predict)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        given = signature.bind_partial(*args, **kwargs).arguments
+        if given.get("preset") is None:
+            return predict(*args, **kwargs)
+        preset = load_preset(str(given["preset"]))
+        settings = {**preset.model, **preset.predict}
+        perform_standard_pred = settings.pop("perform_standard_pred", None)
+        if perform_standard_pred is not None and not given.get("no_sliced_prediction"):
+            settings["no_standard_prediction"] = not perform_standard_pred
+        # the sizes are tuned for Ultralytics models, and only used when predict loads the model
+        if given.get("detection_model") is not None or not _is_ultralytics(
+            given.get("model_type", signature.parameters["model_type"].default)
+        ):
+            for name in ("image_size", "half", "standard_pred_image_size"):
+                settings.pop(name, None)
+        if "half" in settings:
+            given.setdefault("kwargs", {}).setdefault("half", settings.pop("half"))
+        for name, value in settings.items():
+            given.setdefault(name, value)
+        return predict(**given.pop("kwargs", {}), **given)
+
+    return wrapper
+
+
+@_fill_from_preset
 def predict(
     detection_model: DetectionModel | None = None,
     model_type: str = "ultralytics",
@@ -576,6 +622,8 @@ def predict(
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
     batch_size: int = 1,
+    standard_pred_image_size: int | None = None,
+    preset: str | None = None,
     **kwargs: Any,
 ) -> dict | None:
     """Performs prediction for all present images in given folder.
@@ -683,6 +731,11 @@ def predict(
             Whether to show a progress bar. Default is False.
         batch_size: int
             Batch size for processing images. Default is 1.
+        standard_pred_image_size: int
+            Input size of the standard prediction that is added to the sliced one. Default is image_size.
+        preset: str
+            Settings for one goal: "balanced", "fast", "precise" or a YAML file. Arguments you pass
+            yourself win over it.
         **kwargs: Additional keyword arguments passed to the prediction pipeline.
     """
     # assert prediction type
@@ -813,6 +866,7 @@ def predict(
                 exclude_classes_by_id=exclude_classes_by_id,
                 progress_bar=progress_bar,
                 batch_size=batch_size,
+                standard_pred_image_size=standard_pred_image_size,
                 force_postprocess_type=force_postprocess_type,
             )
             object_prediction_list = prediction_result.object_prediction_list
