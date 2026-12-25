@@ -247,6 +247,13 @@ _EXIF_QUARTER_TURNS = frozenset({5, 6, 7, 8})
 _ARRAY_DECODE_MODES = frozenset({"1", "L", "LA", "P", "PA", "RGB", "RGBA"})
 
 
+def _to_rgb(image: Image.Image) -> Image.Image:
+    """Convert to RGB. Pillow clips 16-bit gray at 255, so its high byte is kept first, as OpenCV does."""
+    if image.mode.startswith("I;16"):
+        image = Image.fromarray((np.asarray(image) >> 8).astype(np.uint8))
+    return image.convert("RGB")
+
+
 def _orientation_outside_exif(image: Image.Image) -> bool:
     """Whether Pillow finds an orientation that is not in the EXIF block, e.g. one set only in XMP."""
     orientation = image.getexif().get(_EXIF_ORIENTATION_TAG)
@@ -425,7 +432,7 @@ def read_image_as_pil(
     if isinstance(image, Image.Image):
         if image.mode != "RGB":
             # an image path is converted to RGB below, an opened image has to match it
-            image = image.convert("RGB")
+            image = _to_rgb(image)
         if return_arr:
             return np.asarray(image)
         return image
@@ -438,7 +445,7 @@ def read_image_as_pil(
         # read image if str image path is provided
         try:
             source = BytesIO(_download_bytes(image)) if image.startswith("http") else image
-            image_pil = Image.open(source).convert("RGB")
+            image_pil = _to_rgb(Image.open(source))
             if exif_fix:
                 ImageOps.exif_transpose(image_pil, in_place=True)
         except Exception as e:  # handle large/tiff image reading
