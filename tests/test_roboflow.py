@@ -207,6 +207,7 @@ def test_rfdetr_class_name_does_not_use_universe() -> None:
 
 def test_rfdetr_plus_model_missing_does_not_break_local(monkeypatch: pytest.MonkeyPatch) -> None:
     """Missing optional rfdetr[plus] classes must not break standard local models."""
+    import importlib.machinery
     import types
 
     from sahi.models.roboflow import RoboflowDetectionModel
@@ -216,17 +217,17 @@ def test_rfdetr_plus_model_missing_does_not_break_local(monkeypatch: pytest.Monk
             self.kwargs = kwargs
 
     fake_detr = types.ModuleType("rfdetr.detr")
-    fake_detr.RFDETRNano = RFDETRNano  # type: ignore[attr-defined]
+    setattr(fake_detr, "RFDETRNano", RFDETRNano)
 
     class _FakeRfdetr(types.ModuleType):
-        detr = fake_detr
-
         def __getattr__(self, name: str) -> object:
             if name in {"RFDETRAtto", "RFDETRFemto", "RFDETRPico", "RFDETRXLarge", "RFDETR2XLarge"}:
                 raise ImportError("requires rfdetr[plus]")
             raise AttributeError(name)
 
     fake_rfdetr = _FakeRfdetr("rfdetr")
+    fake_rfdetr.__spec__ = importlib.machinery.ModuleSpec("rfdetr", loader=None)
+    setattr(fake_rfdetr, "detr", fake_detr)
     monkeypatch.setitem(sys.modules, "rfdetr", fake_rfdetr)
     monkeypatch.setitem(sys.modules, "rfdetr.detr", fake_detr)
 
