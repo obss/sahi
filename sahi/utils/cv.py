@@ -248,22 +248,18 @@ _ARRAY_DECODE_MODES = frozenset({"1", "L", "LA", "P", "PA", "RGB", "RGBA"})
 
 
 def _samples_to_uint8(arr: np.ndarray) -> np.ndarray:
-    """Return integer samples as uint8, keeping the high byte of 16-bit samples as OpenCV does.
-
-    Values that already fit in 8 bits are kept, some files store 8-bit data in 16-bit samples.
-    """
-    if arr.dtype == np.uint16 and arr.size and arr.max() > 255:
-        arr = arr >> 8
+    """Return samples as uint8, keeping the high byte of 16-bit samples as OpenCV does."""
+    if arr.dtype.kind in "ui" and arr.dtype.itemsize > 1:
+        arr = np.clip(arr >> 8, 0, 255)
     return arr.astype(np.uint8)
 
 
 def _pil_to_rgb(image: Image.Image) -> Image.Image:
-    """Convert to RGB. Pillow clips 16-bit grayscale at 255, so scale it to 8 bits first."""
+    """Convert to RGB. Pillow clips 16-bit grayscale at 255, so its high byte is taken first."""
     if image.mode == "I" or image.mode.startswith("I;16"):
-        # point() can scale mode "I", but not the big-endian 16-bit modes
-        image = image.convert("I")
-        if 255 < image.getextrema()[1] <= 65535:  # ty: ignore[unsupported-operator]
-            image = image.point(lambda value: value * (1 / 256))
+        gray = Image.fromarray(_samples_to_uint8(np.asarray(image)))
+        gray.info = image.info
+        image = gray
     return image.convert("RGB")
 
 
