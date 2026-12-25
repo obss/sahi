@@ -141,7 +141,7 @@ for i, preds in enumerate(detection_model.object_prediction_list_per_image):
 Two options were added to control and receive progress updates when running
 sliced inference over many slices:
 
-- `progress_bar` (bool): When True, shows a tqdm progress bar during slice
+- `progress_bar` (bool): When True, shows a progress bar during slice
   processing. Useful for visual feedback in terminals and notebooks. Default is
   False.
 - `progress_callback` (callable): A callback function that will be called after
@@ -169,14 +169,14 @@ result = get_sliced_prediction(
     slice_width=512,
     overlap_height_ratio=0.2,
     overlap_width_ratio=0.2,
-    progress_bar=False,           # disable tqdm bar
+    progress_bar=False,           # disable the progress bar
     progress_callback=my_progress_callback,  # use callback to receive updates
 )
 ```
 
 !!! tip "Notes"
 
-    `progress_bar` and `progress_callback` can be used together. When both are provided, the tqdm bar will display and the callback will be called after each slice group is processed.
+    `progress_bar` and `progress_callback` can be used together. When both are provided, the progress bar will display and the callback will be called after each slice group is processed.
 
     The `progress_callback` is called with 1-based indices, so the first call will be `(1, total)`.
 

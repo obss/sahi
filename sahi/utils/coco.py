@@ -12,10 +12,10 @@ from threading import Lock, Thread
 from typing import Any, Literal, TypeVar, cast
 
 import shapely
-from tqdm import tqdm
 
 from sahi.logger import logger
 from sahi.utils.file import is_colab, load_json, load_yaml, save_json, save_yaml
+from sahi.utils.progress import progress
 from sahi.utils.shapely import ShapelyAnnotation, box, get_shapely_multipolygon
 
 _TCocoCategory = TypeVar("_TCocoCategory", bound="CocoCategory")
@@ -1091,7 +1091,7 @@ class Coco:
             _coco: Coco,
             lock: Lock,
         ) -> None:
-            for coco_image_dict in tqdm(
+            for coco_image_dict in progress(
                 image_list[start:finish], f"Loading coco annotations between {start} and {finish}"
             ):
                 coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
@@ -1140,7 +1140,7 @@ class Coco:
                 t.join()
 
         else:
-            for coco_image_dict in tqdm(coco_dict["images"], "Loading coco annotations"):
+            for coco_image_dict in progress(coco_dict["images"], "Loading coco annotations"):
                 coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
                 image_id = coco_image_dict["id"]
                 # https://github.com/obss/sahi/issues/98
@@ -1595,10 +1595,10 @@ def export_yolo_images_and_txts_from_coco_object(
             ]
             pool.starmap(
                 export_single_yolo_image_and_corresponding_txt,
-                tqdm(args, total=len(args)),
+                progress(args, "Exporting yolo files"),
             )
     else:
-        for coco_image in tqdm(coco.images):
+        for coco_image in progress(coco.images, "Exporting yolo files"):
             export_single_yolo_image_and_corresponding_txt(
                 coco_image, image_dir, output_dir, ignore_negative_samples, disable_symlink, category_id_to_yolo_id
             )
