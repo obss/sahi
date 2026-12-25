@@ -41,6 +41,7 @@ A release that drops two dependencies, picks devices more reliably, runs box mer
 ### 🧪 Tests
 
 - **The test suite is reworked** ([#1619](https://github.com/obss/sahi/pull/1619)). Duplicated tests are merged into tables, CI coverage goes from 79% to 98%, and CI fails when it drops below 97%.
+- **The contributing guide links to the test guide** ([#1624](https://github.com/obss/sahi/pull/1624)), so a new test starts as a row in an existing table.
 
 ### 🙏 Thanks
 
