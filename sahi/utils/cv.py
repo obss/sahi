@@ -188,7 +188,7 @@ def read_large_image(image_path: str) -> tuple[np.ndarray, bool]:
             raise ImportError(
                 'Please run "pip install -U scikit-image" to install scikit-image first for large image handling.'
             )
-        img = skimage.io.imread(image_path).astype(np.uint8)
+        img = _samples_to_uint8(skimage.io.imread(image_path))
         use_cv2 = False
     return img, use_cv2
 
@@ -245,6 +245,26 @@ _EXIF_QUARTER_TURNS = frozenset({5, 6, 7, 8})
 # dtype only says so once the whole file has been decoded, which is the cost being cut.
 # CMYK is left to Pillow too, OpenCV rounds its RGB conversion differently.
 _ARRAY_DECODE_MODES = frozenset({"1", "L", "LA", "P", "PA", "RGB", "RGBA"})
+
+
+def _samples_to_uint8(arr: np.ndarray) -> np.ndarray:
+    """Return integer samples as uint8, keeping the high byte of 16-bit samples as OpenCV does.
+
+    Values that already fit in 8 bits are kept, some files store 8-bit data in 16-bit samples.
+    """
+    if arr.dtype == np.uint16 and arr.size and arr.max() > 255:
+        arr = arr >> 8
+    return arr.astype(np.uint8)
+
+
+def _pil_to_rgb(image: Image.Image) -> Image.Image:
+    """Convert to RGB. Pillow clips 16-bit grayscale at 255, so scale it to 8 bits first."""
+    if image.mode == "I" or image.mode.startswith("I;16"):
+        # point() can scale mode "I", but not the big-endian 16-bit modes
+        image = image.convert("I")
+        if 255 < image.getextrema()[1] <= 65535:  # ty: ignore[unsupported-operator]
+            image = image.point(lambda value: value * (1 / 256))
+    return image.convert("RGB")
 
 
 def _orientation_outside_exif(image: Image.Image) -> bool:
@@ -425,7 +445,7 @@ def read_image_as_pil(
     if isinstance(image, Image.Image):
         if image.mode != "RGB":
             # an image path is converted to RGB below, an opened image has to match it
-            image = image.convert("RGB")
+            image = _pil_to_rgb(image)
         if return_arr:
             return np.asarray(image)
         return image
@@ -438,7 +458,7 @@ def read_image_as_pil(
         # read image if str image path is provided
         try:
             source = BytesIO(_download_bytes(image)) if image.startswith("http") else image
-            image_pil = Image.open(source).convert("RGB")
+            image_pil = _pil_to_rgb(Image.open(source))
             if exif_fix:
                 ImageOps.exif_transpose(image_pil, in_place=True)
         except Exception as e:  # handle large/tiff image reading
@@ -447,7 +467,7 @@ def read_image_as_pil(
                 import skimage.io
             except ImportError:
                 raise ImportError("Please run 'pip install -U scikit-image imagecodecs' for large image handling.")
-            image_sk = skimage.io.imread(image).astype(np.uint8)
+            image_sk = _samples_to_uint8(skimage.io.imread(image))
             # grayscale and RGBA arrays become RGB there, as Pillow does above
             return read_image_as_pil(image_sk, return_arr=return_arr)
         if return_arr:
