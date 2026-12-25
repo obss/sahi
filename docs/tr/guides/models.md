@@ -56,6 +56,21 @@ result = get_sliced_prediction(
 )
 ```
 
+CPU üzerinde `cpu_workers`, bir ONNX modelinde her biri bir çekirdekte olmak üzere birden
+fazla dilimi aynı anda çalıştırır. Daha fazla worker daha fazla bellek ister, büyük
+modellerde daha küçük bir sayı verin. Ağırlıkları `dynamic=True` ile veya varsayılan batch
+değeri 1 ile dışa aktarın:
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.onnx",
+    confidence_threshold=0.25,
+    device="cpu",
+    cpu_workers=0,  # 0 tüm çekirdekleri kullanır
+)
+```
+
 NVIDIA GPU üzerinde FP16 ve derlenmiş ağ, büyük görüntülerde dilimli çıkarımı FP32
 varsayılanına göre yaklaşık 2 ila 3 kat hızlandırabilir. Dilimlerin
 görüntüden GPU üzerinde kesilmesi için `image_size` değerini dilim boyutuna eşitleyin

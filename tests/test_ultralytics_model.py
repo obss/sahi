@@ -285,6 +285,54 @@ def test_compiled_tiles_pad_to_the_current_batch_size() -> None:
     assert len(adapter.original_predictions) == 1
 
 
+def test_cpu_workers_match_one_worker() -> None:
+    """Slices that run at the same time on the CPU give the same predictions and progress as one after another."""
+    pytest.importorskip("onnxruntime", reason="onnxruntime is not installed")
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.predict import get_sliced_prediction
+
+    download_yolo26n_onnx_model()
+    image = read_image("tests/data/small-vehicles1.jpeg")[:, :640]
+    results = []
+    for cpu_workers in (1, 3):
+        model = UltralyticsDetectionModel(
+            model_path=UltralyticsConstants.YOLO26N_ONNX_MODEL_PATH,
+            confidence_threshold=0.05,
+            device="cpu",
+            cpu_workers=cpu_workers,
+        )
+        progress: list[tuple[int, int]] = []
+        result = get_sliced_prediction(
+            image,
+            model,
+            slice_height=320,
+            slice_width=320,
+            batch_size=2,
+            force_postprocess_type=True,
+            verbose=0,
+            progress_callback=lambda done, total: progress.append((done, total)),
+        )
+        assert (model._workers is not None) == (cpu_workers > 1)
+        model.unload_model()
+        assert model._workers is None
+        results.append((progress, [p.to_coco_annotation().json for p in result.object_prediction_list]))
+
+    (progress_one, one), (progress_many, many) = results
+    assert progress_one == progress_many
+    assert len(one) == len(many) > 0
+    for got, want in zip(many, one):
+        assert got["category_id"] == want["category_id"]
+        assert got["bbox"] == pytest.approx(want["bbox"], abs=0.5)
+
+
+def test_cpu_workers_rejects_negative_numbers() -> None:
+    """A negative number of workers is an error."""
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+
+    with pytest.raises(ValueError, match="cpu_workers"):
+        UltralyticsDetectionModel(device="cpu", load_at_init=False, cpu_workers=-1)
+
+
 @pytest.mark.parametrize(
     ("keys", "device", "options", "task", "expected"),
     [

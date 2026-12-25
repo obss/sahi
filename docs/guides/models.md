@@ -62,6 +62,20 @@ result = get_sliced_prediction(
 )
 ```
 
+On a CPU, `cpu_workers` runs several slices of an ONNX model at the same time, each on one
+core. More workers need more memory, so pass a smaller number for large models. Export the
+weights with `dynamic=True` or the default batch of 1:
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.onnx",
+    confidence_threshold=0.25,
+    device="cpu",
+    cpu_workers=0,  # 0 uses every core
+)
+```
+
 On an NVIDIA GPU, FP16 and a compiled network can make sliced inference about
 2 to 3 times faster than the FP32 default on large images. Set `image_size` to the
 slice size and `batch_size` above 1 so slices are cut from the image on the GPU. For

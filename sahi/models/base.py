@@ -332,9 +332,20 @@ def predict_slice_batches(
         infer_tensors = prepare(tiles[0].image.shape)
     contiguous = getattr(model, "requires_contiguous_input", True)
     if infer_tensors is None:
+        parallel = getattr(model, "_parallel_slices", None)
+        # Models that run slices in parallel get enough batches at once to keep every worker busy
+        group = -(-parallel() // batch_size) if parallel is not None else 1
+        predictions: list = []
         for i in indices:
             batch = tiles[i * batch_size : (i + 1) * batch_size]
-            model.perform_batch_inference([np.ascontiguousarray(t.image) if contiguous else t.image for t in batch])
+            if i % group == 0:
+                run = tiles[i * batch_size : (i + group) * batch_size]
+                model.perform_batch_inference([np.ascontiguousarray(t.image) if contiguous else t.image for t in run])
+                predictions = model._original_predictions
+            if group > 1:
+                start = i % group * batch_size
+                model._original_predictions = predictions[start : start + batch_size]
+                model._original_shapes = [tile.image.shape for tile in batch]
             yield batch
         return
 

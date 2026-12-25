@@ -56,6 +56,20 @@ result = get_sliced_prediction(
 )
 ```
 
+在 CPU 上，`cpu_workers` 可同时运行 ONNX 模型的多个切片，每个切片使用一个核心。worker
+越多，占用的内存越多，大模型请使用较小的数值。导出权重时请使用 `dynamic=True` 或默认的
+batch 1：
+
+```python
+detection_model = AutoDetectionModel.from_pretrained(
+    model_type="ultralytics",
+    model_path="yolo26n.onnx",
+    confidence_threshold=0.25,
+    device="cpu",
+    cpu_workers=0,  # 0 表示使用所有核心
+)
+```
+
 在 NVIDIA GPU 上，对于大图像，FP16 和编译后的网络可让切片推理比 FP32 默认设置快约
 2 到 3 倍。将 `image_size` 设为切片大小并让 `batch_size` 大于 1，切片就会直接在 GPU
 上从图像中裁剪。对于检测模型，`compile` 只在这种情况下生效：
