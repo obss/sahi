@@ -25,6 +25,8 @@ def progress(iterable: Iterable[T], desc: str = "", total: int | None = None) ->
     def show(end: str = "") -> None:
         # a video can report a wrong frame count, then only the count is shown
         count = f"{100 * done // total}% {done}/{total}" if total and 0 < total >= done else str(done)
+        # print() output written before the bar comes out first, also in notebooks
+        sys.stdout.flush()
         sys.stderr.write(f"\r{label}{count} [{time.perf_counter() - start:.1f}s]{end}")
         sys.stderr.flush()
 
@@ -45,6 +47,9 @@ def progress(iterable: Iterable[T], desc: str = "", total: int | None = None) ->
 
 
 def write(message: str) -> None:
-    """Print a message on its own line while a progress bar is shown."""
-    sys.stderr.write("\r\033[K")
-    print(message)
+    """Print a message on its own line while a progress bar is shown.
+
+    The message goes to stderr like the bar, so a notebook keeps both in one output and replaces the bar line.
+    """
+    sys.stderr.write(f"\r\033[K{message}\n")
+    sys.stderr.flush()
