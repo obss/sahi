@@ -314,6 +314,23 @@ def test_stats_with_unused_category() -> None:
     json.dumps(stats, allow_nan=False)
 
 
+def test_stats_after_adding_to_coco() -> None:
+    """Stats include the images and categories added after they were first read."""
+    from sahi.utils.coco import Coco, CocoAnnotation, CocoCategory, CocoImage
+
+    coco = Coco.from_coco_dict_or_path("tests/data/coco_utils/terrain1_coco.json")
+    assert (coco.stats["num_images"], coco.stats["num_annotations"], coco.stats["num_categories"]) == (1, 7, 1)
+
+    coco.add_category(CocoCategory(id=5, name="bus"))
+    assert coco.stats["num_categories"] == 2
+
+    image = CocoImage(file_name="bus.jpg", height=20, width=20)
+    image.add_annotation(CocoAnnotation(bbox=[0, 0, 5, 6], category_id=5, category_name="bus"))
+    coco.add_image(image)
+    assert (coco.stats["num_images"], coco.stats["num_annotations"]) == (2, 8)
+    assert coco.stats["num_annotations_per_category"]["bus"] == 1
+
+
 def test_split_coco_as_train_val() -> None:
     """Test splitting COCO dataset into train and validation sets."""
     from sahi.utils.coco import Coco
