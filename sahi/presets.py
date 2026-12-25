@@ -26,8 +26,6 @@ PRESETS: dict[str, dict[str, Any]] = {
     "fast": {**_TILES, "perform_standard_pred": False},
     # does not slice images up to 1920 pixels, for few false detections
     "precise": {**_TILES, "image_size": 1920, "slice_height": 1920, "slice_width": 1920},
-    # also runs the full image at 1920, finds the most objects
-    "thorough": {**_TILES, "standard_pred_image_size": 1920},
 }
 
 

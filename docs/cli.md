@@ -116,7 +116,7 @@ prediction):
 
 - `--no_sliced_prediction` - Disable sliced inference (standard only)
 - `--no_standard_prediction` - Disable standard inference (sliced only)
-- `--preset balanced` - Use the settings of a [preset](guides/sliced-inference.md#presets): `balanced`, `fast`, `precise`, `thorough` or a YAML file
+- `--preset balanced` - Use the settings of a [preset](guides/sliced-inference.md#presets): `balanced`, `fast`, `precise` or a YAML file
 
 ### COCO Dataset Evaluation
 

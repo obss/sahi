@@ -146,7 +146,6 @@ result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict
 | `balanced` | Slices of 640 in batches of 8, plus the full image resized to 640 | General use. Finds as many large objects as the defaults | about 2x to 3x |
 | `fast` | Slices of 640 in batches of 8, without the full image | Speed, when large objects matter less | 2x to 7x |
 | `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 in batches of 8 | Few false detections, when large objects matter less | 2.5x to 4.5x |
-| `thorough` | Slices of 640 in batches of 8, plus the full image resized to 1920 | Finding as many objects as possible | 1x to 2.5x |
 
 All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win over it. Presets are tuned for the models SAHI runs through Ultralytics, such as YOLO and RT-DETR. With other models, or a model you pass in yourself, `sahi predict` only takes the slice and batch settings, and in Python you pass only `preset.predict`.
 
@@ -157,7 +156,7 @@ models and exports without `dynamic=True` can miss many objects with `precise`. 
 with small objects but makes large objects harder to find, so use it when the objects you care about are small.
 
 To use your own settings, put them in a YAML file and pass its path, `load_preset("my_preset.yaml")` or `--preset my_preset.yaml`. Every line is optional.
-This file has the settings of `thorough`:
+For example, this file slices at 640 and also runs the full image at 1920:
 
 ```yaml
 image_size: 640                # model input size for each slice
