@@ -1111,7 +1111,8 @@ class Coco:
                     # apply category remapping if remapping_dict is provided
                     if _coco.remapping_dict is not None:
                         # apply category remapping (id:id)
-                        category_id = _coco.remapping_dict[coco_annotation_dict["category_id"]]
+                        current_id = coco_annotation_dict["category_id"]
+                        category_id = _coco.remapping_dict.get(current_id, current_id)
                         # update category id
                         coco_annotation_dict = {**coco_annotation_dict, "category_id": category_id}
                     else:
@@ -1158,7 +1159,8 @@ class Coco:
                     # apply category remapping if remapping_dict is provided
                     if coco.remapping_dict is not None:
                         # apply category remapping (id:id)
-                        category_id = coco.remapping_dict[coco_annotation_dict["category_id"]]
+                        current_id = coco_annotation_dict["category_id"]
+                        category_id = coco.remapping_dict.get(current_id, current_id)
                         # update category id
                         coco_annotation_dict = {**coco_annotation_dict, "category_id": category_id}
                     else:
