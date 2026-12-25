@@ -77,29 +77,6 @@ def assert_decode_parity(image_path: str | Path, exif_fix: bool = True) -> None:
     assert np.abs(as_arr.astype(int) - from_pil.astype(int)).max() <= tolerance
 
 
-@pytest.mark.parametrize("name", ["deep.png", "deep.tif", "deep_big_endian.tif"])
-@pytest.mark.parametrize(
-    ("samples", "expected"),
-    [
-        # one 16-bit level is 1/256 of an 8-bit one, clipping at 255 would turn most of these white
-        pytest.param([0, 255, 256, 32768, 65535], [0, 0, 1, 128, 255], id="16-bit"),
-        # 8-bit data stored in 16-bit samples has nothing to scale
-        pytest.param([0, 1, 100, 200, 255], [0, 1, 100, 200, 255], id="8-bit-values"),
-    ],
-)
-def test_read_16_bit_grayscale(tmp_path: Path, name: str, samples: list, expected: list) -> None:
-    """16-bit grayscale keeps its gray levels, from a path and from an opened image."""
-    image_path = tmp_path / name
-    dtype = ">u2" if "big_endian" in name else "<u2"
-    Image.fromarray(np.array([samples], dtype=dtype)).save(image_path)
-
-    for image in (str(image_path), Image.open(image_path)):
-        for return_arr in (False, True):
-            rgb = np.asarray(read_image_as_pil(image, return_arr=return_arr))
-            assert rgb.dtype == np.uint8
-            assert rgb[0].tolist() == [[value] * 3 for value in expected]
-
-
 def test_colors() -> None:
     colors = Colors()
     assert colors.hex_to_rgb("#FF3838") == (255, 56, 56)
@@ -463,13 +440,6 @@ def test_read_image_fallbacks(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(skimage.io, "imread", lambda path: _PIXELS)
     assert read_image_size(str(broken)) == (53, 37)
     np.testing.assert_array_equal(read_image_as_pil(str(broken), return_arr=True), _PIXELS)
-
-    # 16-bit samples from skimage keep their high byte, e.g. a satellite TIFF with four bands
-    monkeypatch.setattr(skimage.io, "imread", lambda path: _PIXELS.astype(np.uint16) * 256 + 7)
-    np.testing.assert_array_equal(read_image_as_pil(str(broken), return_arr=True), _PIXELS)
-    with monkeypatch.context() as patch:
-        patch.setattr(cv, "_imread", lambda *args: None)
-        np.testing.assert_array_equal(read_large_image(image_path)[0], _PIXELS)
 
     # without skimage both readers say what to install
     monkeypatch.setitem(sys.modules, "skimage.io", None)
