@@ -32,7 +32,7 @@ tags:
     <a href="https://anaconda.org/conda-forge/sahi"><img src="https://anaconda.org/conda-forge/sahi/badges/version.svg" alt="conda version"></a>
     <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://github.com/obss/sahi/actions/workflows/ci.yml/badge.svg" alt="Continuous Integration"></a>
     <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/coverage-97%25%2B-brightgreen?logo=pytest&logoColor=white" alt="Coverage"></a>
-    <a href="https://github.com/obss/sahi/actions/workflows/reuse.yaml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/reuse.yaml?branch=main&label=REUSE&logo=spdx&logoColor=white" alt="REUSE"></a>
+    <a href="https://api.reuse.software/info/github.com/obss/sahi"><img src="https://api.reuse.software/badge/github.com/obss/sahi" alt="REUSE"></a>
   <br>
     <a href="https://context7.com/obss/sahi"><img src="https://img.shields.io/badge/Context7%20MCP-Indexed-blue" alt="Context7 MCP"></a>
     <a href="https://context7.com/obss/sahi/llms.txt"><img src="https://img.shields.io/badge/llms.txt-✓-brightgreen" alt="llms.txt"></a>
