@@ -87,6 +87,8 @@ uv run pytest tests/test_predict.py
 uv run pytest --cov=sahi
 ```
 
+Test eklemeden önce [tests/README.md](https://github.com/obss/sahi/blob/main/tests/README.md) dosyasını okuyun. Çoğu yeni davranış için mevcut bir tabloya yeni bir satır eklemek yeterlidir.
+
 ## Pull Request Gönderme
 
 1. Yeni bir dal oluşturun: `git checkout -b feature-name`
