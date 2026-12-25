@@ -20,8 +20,8 @@
   <a href="https://huggingface.co/spaces/fcakyon/sahi-yolox"><img src="https://raw.githubusercontent.com/obss/sahi/main/resources/hf_spaces_badge.svg" alt="HuggingFace Spaces"></a>
   <br>
   <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a>
-  <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/coverage-97%25%2B-brightgreen?logo=pytest&logoColor=white" alt="Coverage"></a>
-  <a href="https://github.com/obss/sahi/actions/workflows/reuse.yaml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/reuse.yaml?branch=main&label=REUSE&logo=spdx&logoColor=white" alt="REUSE"></a>
+  <a href="https://github.com/obss/sahi/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/coverage-97%25%2B-brightgreen?logo=pytest&logoColor=white" alt="覆盖率"></a>
+  <a href="https://github.com/obss/sahi/actions/workflows/reuse.yaml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/reuse.yaml?branch=main&label=REUSE&logo=spdx&logoColor=white" alt="REUSE 合规"></a>
   <a href="https://github.com/obss/sahi/actions/workflows/publish_docs.yml"><img src="https://img.shields.io/github/actions/workflow/status/obss/sahi/publish_docs.yml?branch=main&label=docs&logo=materialformkdocs&logoColor=white" alt="Docs"></a>
   <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
   <a href="https://github.com/astral-sh/ty"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ty/main/assets/badge/v0.json" alt="ty"></a>
