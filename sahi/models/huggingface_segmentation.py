@@ -95,7 +95,7 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
         self.model = model
         self.model.to(self.device)
         self._processor = processor
-        self.category_mapping = self.model.config.id2label
+        self.category_mapping = {**self.model.config.id2label, **self._custom_category_names}
 
     def perform_inference(self, image: list[np.ndarray] | np.ndarray) -> None:
         import torch
