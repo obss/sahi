@@ -136,7 +136,7 @@ sahi predict --model_path path/to/model --source images/ \
   --slice_width 512 --slice_height 512 --progress_bar
 ```
 
-> **Not:** `--progress_bar` bayrağı CLI görsel ilerlemesini (tqdm) kontrol eder. `progress_callback` parametresi Python API'sinde mevcuttur ancak CLI seçeneği olarak sunulmamıştır.
+> **Not:** `--progress_bar` bayrağı CLI görsel ilerlemesini kontrol eder. `progress_callback` parametresi Python API'sinde mevcuttur ancak CLI seçeneği olarak sunulmamıştır.
 
 ---
 
