@@ -1,0 +1,1 @@
+This file holds annotations from the VisDrone2019 dataset (https://github.com/VisDrone/VisDrone-Dataset), which has its own terms of use. It is not covered by the MIT license of this repository.
