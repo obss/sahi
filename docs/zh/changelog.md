@@ -10,7 +10,7 @@ tags:
 
 ## 🚀 SAHI v0.18.0 发布说明
 
-此版本去掉了三个依赖，更可靠地选择设备，在模型所在的设备上合并检测框，在 `predict` 返回时即完成导出的视频，并修复了 FiftyOne、错误分析、COCO 导出、导出文件名以及 YOLOv5 阈值的问题。
+此版本去掉了三个依赖，更可靠地选择设备，在模型所在的设备上合并检测框，在 `predict` 返回时即完成导出的视频，并修复了 16 位图像、FiftyOne、错误分析、COCO 导出、导出文件名以及 YOLOv5 阈值的问题。
 
 ### ✨ 新功能
 
@@ -29,6 +29,7 @@ tags:
 
 ### 🐛 修复
 
+- **16 位灰度图像保留其灰度** ([#1627](https://github.com/obss/sahi/pull/1627))。Pillow 在转换为 RGB 时会把它们截断到 255，因此热成像、X 光等 16 位 PNG 和 TIFF 文件几乎全白，模型什么也检测不到。现在读取结果与 OpenCV 相同。
 - **FiftyOne 集成可以在当前版本的 FiftyOne 上使用** ([#1604](https://github.com/obss/sahi/pull/1604))。此前 `sahi coco fiftyone`、`sahi predict-fiftyone` 和 `create_fiftyone_dataset_from_coco_file` 在创建数据集时失败。
 - **类别没有 supercategory 时 `sahi coco analyse` 也能运行** ([#1605](https://github.com/obss/sahi/pull/1605))。
 - **YOLOv5 模型使用每次调用传入的 `confidence_threshold`** ([#1607](https://github.com/obss/sahi/pull/1607))，不再一直使用创建模型时的阈值。
@@ -46,6 +47,7 @@ tags:
 
 - **FiftyOne 和 CLI 页面使用正确的 `--iou_thresh` 参数** ([#1608](https://github.com/obss/sahi/pull/1608))，包括英文、土耳其文和中文版本。
 - **后处理后端页面说明检测框合并跟随模型所在的设备** ([#1609](https://github.com/obss/sahi/pull/1609))。
+- **SAHI 符合 REUSE 规范** ([#1625](https://github.com/obss/sahi/pull/1625))。每个文件都注明了版权和许可证，CI 会进行检查，README 中加入了 REUSE 和覆盖率徽章。
 
 ### 🧪 测试
 
@@ -54,7 +56,7 @@ tags:
 
 ### 🙏 致谢
 
-感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@gvdnikhil](https://github.com/gvdnikhil)、[@Ishaan3H](https://github.com/Ishaan3H)、[@loka0001](https://github.com/loka0001)、[@alierguney1](https://github.com/alierguney1) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@gvdnikhil](https://github.com/gvdnikhil)、[@Ishaan3H](https://github.com/Ishaan3H)、[@loka0001](https://github.com/loka0001)、[@alierguney1](https://github.com/alierguney1)、[@DaniilPak](https://github.com/DaniilPak) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
 
 ## 🚀 SAHI v0.17.0 发布说明
 

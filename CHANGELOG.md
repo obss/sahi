@@ -2,7 +2,7 @@
 
 ## 🚀 SAHI v0.18.0 Release Notes
 
-A release that drops three dependencies, picks devices more reliably, runs box merging on the device of the model, closes exported videos as soon as `predict` returns and fixes FiftyOne, error analysis, COCO exports, export names and YOLOv5 thresholds.
+A release that drops three dependencies, picks devices more reliably, runs box merging on the device of the model, closes exported videos as soon as `predict` returns and fixes 16-bit images, FiftyOne, error analysis, COCO exports, export names and YOLOv5 thresholds.
 
 ### ✨ New
 
@@ -21,6 +21,7 @@ A release that drops three dependencies, picks devices more reliably, runs box m
 
 ### 🐛 Fixes
 
+- **16-bit grayscale images keep their gray levels** ([#1627](https://github.com/obss/sahi/pull/1627)). Pillow clipped them at 255 when converting to RGB, so 16-bit PNG and TIFF files such as thermal or X-ray images came out almost white and the model found nothing. They now read the same as with OpenCV.
 - **The FiftyOne integration works with current FiftyOne** ([#1604](https://github.com/obss/sahi/pull/1604)). `sahi coco fiftyone`, `sahi predict-fiftyone` and `create_fiftyone_dataset_from_coco_file` failed while creating the dataset.
 - **`sahi coco analyse` works when categories have no supercategory** ([#1605](https://github.com/obss/sahi/pull/1605)).
 - **YOLOv5 models use the `confidence_threshold` of each call** ([#1607](https://github.com/obss/sahi/pull/1607)) instead of the one they were created with.
@@ -38,6 +39,7 @@ A release that drops three dependencies, picks devices more reliably, runs box m
 
 - **The FiftyOne and CLI pages use the right `--iou_thresh` flag** ([#1608](https://github.com/obss/sahi/pull/1608)), in English, Turkish and Chinese.
 - **The postprocess backend page says box merging follows the model device** ([#1609](https://github.com/obss/sahi/pull/1609)).
+- **SAHI is REUSE compliant** ([#1625](https://github.com/obss/sahi/pull/1625)). Every file lists its copyright and license, CI checks it, and the README has REUSE and coverage badges.
 
 ### 🧪 Tests
 
@@ -46,7 +48,7 @@ A release that drops three dependencies, picks devices more reliably, runs box m
 
 ### 🙏 Thanks
 
-Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@gvdnikhil](https://github.com/gvdnikhil), [@Ishaan3H](https://github.com/Ishaan3H), [@loka0001](https://github.com/loka0001), [@alierguney1](https://github.com/alierguney1) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@gvdnikhil](https://github.com/gvdnikhil), [@Ishaan3H](https://github.com/Ishaan3H), [@loka0001](https://github.com/loka0001), [@alierguney1](https://github.com/alierguney1), [@DaniilPak](https://github.com/DaniilPak) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
 
 ## 🚀 SAHI v0.17.0 Release Notes
 
