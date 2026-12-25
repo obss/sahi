@@ -11,7 +11,6 @@ from typing import Any
 
 import numpy as np
 from PIL import Image
-from tqdm import tqdm
 
 from sahi.annotation import ObjectAnnotation
 from sahi.auto_model import MODEL_TYPE_TO_MODEL_CLASS_NAME, ULTRALYTICS_MODEL_NAMES, AutoDetectionModel
@@ -40,6 +39,7 @@ from sahi.utils.cv import (
 )
 from sahi.utils.file import Path, import_model_class, increment_path, list_files, save_json, save_pickle
 from sahi.utils.import_utils import check_requirements
+from sahi.utils.progress import progress, write
 
 POSTPROCESS_NAME_TO_CLASS: dict[str, Callable[..., PostprocessPredictions]] = {
     "GREEDYNMM": GreedyNMMPostprocess,
@@ -375,10 +375,10 @@ def get_sliced_prediction(
         time_start = time.perf_counter()
         num_batches = (num_slices + batch_size - 1) // batch_size
         if verbose == 1 or verbose == 2:
-            tqdm.write(f"Performing prediction on {num_slices} slices.")
+            write(f"Performing prediction on {num_slices} slices.")
 
         if progress_bar:
-            slice_iterator = tqdm(range(num_batches), desc="Processing slices", total=num_batches)
+            slice_iterator = progress(range(num_batches), "Processing slices")
         else:
             slice_iterator = range(num_batches)
 
@@ -808,7 +808,7 @@ def predict(
     if isinstance(image_iterator, list) and len(image_iterator) > 1:
         prefetched_images = _prefetch_images(image_iterator)
     for ind, image_path in enumerate(
-        tqdm(image_iterator, f"Performing inference on {input_type_str}", total=num_frames)
+        progress(image_iterator, f"Performing inference on {input_type_str}", total=num_frames)
     ):
         # Source is an image: Iterating over Image objects
         if source and source_is_video:
@@ -889,9 +889,7 @@ def predict(
         durations_in_seconds["prediction"] += prediction_result.durations_in_seconds["prediction"]
         # Show prediction time
         if verbose:
-            tqdm.write(
-                "Prediction time is: {:.2f} ms".format(prediction_result.durations_in_seconds["prediction"] * 1000)
-            )
+            write("Prediction time is: {:.2f} ms".format(prediction_result.durations_in_seconds["prediction"] * 1000))
 
         if dataset_json_path:
             if source_is_video is True:

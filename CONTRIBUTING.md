@@ -80,6 +80,8 @@ uv run pytest tests/test_predict.py
 uv run pytest --cov=sahi
 ```
 
+Before adding a test, read [tests/README.md](https://github.com/obss/sahi/blob/main/tests/README.md). Most new behaviour only needs a new row in an existing table.
+
 ## Submitting Pull Requests
 
 1. Create a new branch: `git checkout -b feature-name`

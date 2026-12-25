@@ -142,7 +142,7 @@ sahi predict --model_path path/to/model --source images/ \
   --slice_width 512 --slice_height 512 --progress_bar
 ```
 
-> **Note:** The `--progress_bar` flag controls CLI visual progress (tqdm). The
+> **Note:** The `--progress_bar` flag controls CLI visual progress. The
 > `progress_callback` parameter is available in the Python API but not exposed
 > as a CLI option.
 

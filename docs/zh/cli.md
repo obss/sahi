@@ -137,7 +137,7 @@ sahi predict --model_path path/to/model --source images/ \
   --slice_width 512 --slice_height 512 --progress_bar
 ```
 
-> **注意：** `--progress_bar` 参数控制 CLI 的可视化进度（tqdm）。`progress_callback` 参数仅在 Python API 中可用，不作为 CLI 选项暴露。
+> **注意：** `--progress_bar` 参数控制 CLI 的可视化进度。`progress_callback` 参数仅在 Python API 中可用，不作为 CLI 选项暴露。
 
 ---
 

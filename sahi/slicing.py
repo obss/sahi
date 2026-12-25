@@ -9,13 +9,13 @@ from typing import Any, Literal, overload
 import numpy as np
 from PIL import Image
 from shapely.errors import TopologicalError
-from tqdm import tqdm
 
 from sahi.annotation import BoundingBox
 from sahi.logger import logger
 from sahi.utils.coco import Coco, CocoAnnotation, CocoImage, create_coco_dict
 from sahi.utils.cv import IMAGE_EXTENSIONS_LOSSY, read_image_as_pil
 from sahi.utils.file import load_json, save_json
+from sahi.utils.progress import progress
 
 _CPU_COUNT = os.cpu_count() or 4
 MAX_WORKERS = max(1, min(32, _CPU_COUNT * 2))
@@ -553,7 +553,7 @@ def slice_coco(
     sliced_coco_images: list = []
 
     # iterate over images and slice
-    for idx, coco_image in enumerate(tqdm(coco.images)):
+    for idx, coco_image in enumerate(progress(coco.images, "Slicing images")):
         # get image path
         image_path: str = os.path.join(image_dir, coco_image.file_name)
         # get annotation json list corresponding to selected coco image

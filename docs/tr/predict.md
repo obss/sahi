@@ -136,7 +136,7 @@ for i, preds in enumerate(detection_model.object_prediction_list_per_image):
 
 Çok sayıda dilim üzerinde Sliced Inference çalıştırırken ilerleme güncellemelerini kontrol etmek ve almak için iki seçenek eklenmiştir:
 
-- `progress_bar` (bool): True olduğunda, dilim işleme sırasında bir tqdm ilerleme çubuğu gösterir. Terminal ve notebook'larda görsel geri bildirim için kullanışlıdır. Varsayılan False'tur.
+- `progress_bar` (bool): True olduğunda, dilim işleme sırasında bir ilerleme çubuğu gösterir. Terminal ve notebook'larda görsel geri bildirim için kullanışlıdır. Varsayılan False'tur.
 - `progress_callback` (callable): Her dilim (veya dilim grubu) işlendikten sonra çağrılacak bir geri çağırma (callback) fonksiyonu. Callback iki tamsayı argüman alır: `(current_slice_index, total_slices)`. Bunu özel ilerleme raporlamasını entegre etmek için kullanın (örneğin bir GUI öğesini güncellemek veya bir dosyaya ilerleme kaydetmek).
 
 Callback kullanımına örnek:
@@ -158,14 +158,14 @@ result = get_sliced_prediction(
     slice_width=512,
     overlap_height_ratio=0.2,
     overlap_width_ratio=0.2,
-    progress_bar=False,           # disable tqdm bar
+    progress_bar=False,           # disable the progress bar
     progress_callback=my_progress_callback,  # use callback to receive updates
 )
 ```
 
 !!! tip "Notlar"
 
-    `progress_bar` ve `progress_callback` birlikte kullanılabilir. İkisi de sağlandığında, tqdm çubuğu görüntülenir ve her dilim grubu işlendikten sonra callback çağrılır.
+    `progress_bar` ve `progress_callback` birlikte kullanılabilir. İkisi de sağlandığında, ilerleme çubuğu görüntülenir ve her dilim grubu işlendikten sonra callback çağrılır.
 
     `progress_callback` 1 tabanlı indekslerle çağrılır, yani ilk çağrı `(1, total)` olacaktır.
 

@@ -135,7 +135,7 @@ for i, preds in enumerate(detection_model.object_prediction_list_per_image):
 
 提供了两个选项来控制和接收切片推理过程中的进度更新：
 
-- `progress_bar` (bool)：设为 True 时，在切片处理过程中显示 tqdm 进度条。适用于终端和 notebook 中的可视化反馈。默认为 False。
+- `progress_bar` (bool)：设为 True 时，在切片处理过程中显示进度条。适用于终端和 notebook 中的可视化反馈。默认为 False。
 - `progress_callback` (callable)：一个回调函数，在每个切片（或切片组）处理完成后被调用。该回调接收两个整数参数：`(current_slice_index, total_slices)`。可用于集成自定义进度报告（例如，更新 GUI 元素或将进度记录到文件）。
 
 使用回调的示例：
@@ -157,14 +157,14 @@ result = get_sliced_prediction(
     slice_width=512,
     overlap_height_ratio=0.2,
     overlap_width_ratio=0.2,
-    progress_bar=False,           # 禁用 tqdm 进度条
+    progress_bar=False,           # 禁用进度条
     progress_callback=my_progress_callback,  # 使用回调接收进度更新
 )
 ```
 
 !!! tip "注意"
 
-    `progress_bar` 和 `progress_callback` 可以同时使用。当两者都提供时，tqdm 进度条会显示，同时回调函数也会在每个切片组处理后被调用。
+    `progress_bar` 和 `progress_callback` 可以同时使用。当两者都提供时，进度条会显示，同时回调函数也会在每个切片组处理后被调用。
 
     `progress_callback` 使用从 1 开始的索引，因此第一次调用为 `(1, total)`。
 
