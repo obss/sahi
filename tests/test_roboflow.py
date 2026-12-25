@@ -190,11 +190,54 @@ def test_rfdetr_class_name_does_not_use_universe() -> None:
     """Class-name strings must not be routed to the API, plain strings must be."""
     from sahi.models.roboflow import RoboflowDetectionModel
 
-    local = RoboflowDetectionModel(model="RFDETRSegMedium", load_at_init=False)
-    assert local._use_universe is False
+    for name in (
+        "RFDETRAtto",
+        "RFDETRFemto",
+        "RFDETRPico",
+        "RFDETRXLarge",
+        "RFDETR2XLarge",
+        "RFDETRSegMedium",
+    ):
+        local = RoboflowDetectionModel(model=name, load_at_init=False)
+        assert local._use_universe is False
 
     universe = RoboflowDetectionModel(model="rfdetr-base", load_at_init=False)
     assert universe._use_universe is True
+
+
+def test_rfdetr_plus_model_missing_does_not_break_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Missing optional rfdetr[plus] classes must not break standard local models."""
+    import importlib.machinery
+    import types
+
+    from sahi.models.roboflow import RoboflowDetectionModel
+
+    class RFDETRNano:
+        def __init__(self, **kwargs: object) -> None:
+            self.kwargs = kwargs
+
+    fake_detr = types.ModuleType("rfdetr.detr")
+    setattr(fake_detr, "RFDETRNano", RFDETRNano)
+
+    class _FakeRfdetr(types.ModuleType):
+        def __getattr__(self, name: str) -> object:
+            if name in {"RFDETRAtto", "RFDETRFemto", "RFDETRPico", "RFDETRXLarge", "RFDETR2XLarge"}:
+                raise ImportError("requires rfdetr[plus]")
+            raise AttributeError(name)
+
+    fake_rfdetr = _FakeRfdetr("rfdetr")
+    fake_rfdetr.__spec__ = importlib.machinery.ModuleSpec("rfdetr", loader=None)
+    setattr(fake_rfdetr, "detr", fake_detr)
+    monkeypatch.setitem(sys.modules, "rfdetr", fake_rfdetr)
+    monkeypatch.setitem(sys.modules, "rfdetr.detr", fake_detr)
+
+    plus_model = RoboflowDetectionModel(model="RFDETRAtto", load_at_init=False)
+    with pytest.raises(ImportError, match=r"rfdetr\[plus\]"):
+        plus_model.load_model()
+
+    nano_model = RoboflowDetectionModel(model="RFDETRNano", load_at_init=False)
+    nano_model.load_model()
+    assert isinstance(nano_model.model, RFDETRNano)
 
 
 def test_rfdetr_unresolvable_model_raises() -> None:

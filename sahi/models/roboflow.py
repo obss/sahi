@@ -16,10 +16,15 @@ from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bo
 
 RFDETR_MODEL_NAMES = (
     "RFDETRBase",
+    "RFDETRAtto",
+    "RFDETRFemto",
+    "RFDETRPico",
     "RFDETRNano",
     "RFDETRSmall",
     "RFDETRMedium",
     "RFDETRLarge",
+    "RFDETRXLarge",
+    "RFDETR2XLarge",
     "RFDETRSegNano",
     "RFDETRSegSmall",
     "RFDETRSegMedium",
@@ -143,15 +148,30 @@ class RoboflowDetectionModel(DetectionModel):
             )
 
         else:
+            import rfdetr
             import rfdetr.detr
+
+            def _resolve_rfdetr_class(name: str) -> Any:
+                for module in (rfdetr, rfdetr.detr):
+                    try:
+                        return getattr(module, name)
+                    except (AttributeError, ImportError):
+                        continue
+                return None
 
             model, model_path = self._model, self.model_path
             model_names = RFDETR_MODEL_NAMES
-            model_types = tuple(getattr(rfdetr.detr, name) for name in RFDETR_MODEL_NAMES)
+            model_types = tuple(cls for name in model_names if (cls := _resolve_rfdetr_class(name)) is not None)
 
             # Accept the class name as a string so local models work without importing rfdetr.
             if isinstance(model, str) and model in model_names:
-                model = getattr(rfdetr.detr, model)
+                resolved = _resolve_rfdetr_class(model)
+                if resolved is None:
+                    raise ImportError(
+                        f"{model!r} is not available in the installed `rfdetr` package. "
+                        'Install or upgrade it with `pip install "rfdetr[plus]"`.'
+                    )
+                model = resolved
 
             # deprecated rfdetr classes are wrapped, so match by name rather than isinstance(model, type)
             if callable(model) and getattr(model, "__name__", None) in model_names:
