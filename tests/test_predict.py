@@ -283,8 +283,9 @@ def test_get_slice_predictions_options(kwargs: dict, names: list[str]) -> None:
     ],
 )
 def test_get_slice_predictions_rejects_invalid_input(kwargs: dict, match: str) -> None:
+    kwargs = {"detection_model": _NoInferenceModel(), **kwargs}
     with pytest.raises(ValueError, match=match):
-        get_slice_predictions(IMAGE, **{"detection_model": _NoInferenceModel(), **kwargs})
+        get_slice_predictions(IMAGE, **kwargs)
 
 
 def test_get_slice_predictions_merge_to_the_sliced_prediction() -> None:
