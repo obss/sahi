@@ -1,0 +1,33 @@
+version = 1
+
+[[annotations]]
+path = "**"
+SPDX-FileCopyrightText = "2020 obss"
+SPDX-License-Identifier = "MIT"
+
+# configs copied from MMDetection for the mmdet tests
+[[annotations]]
+path = ["tests/data/models/mmdet/**", "tests/data/models/mmdet_*/**"]
+SPDX-FileCopyrightText = "OpenMMLab"
+SPDX-License-Identifier = "Apache-2.0"
+
+[[annotations]]
+path = "CODE_OF_CONDUCT.md"
+SPDX-FileCopyrightText = "Contributor Covenant contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# stock photos, the photographers keep the copyright
+[[annotations]]
+path = ["tests/data/small-vehicles1.jpeg", "demo/demo_data/small-vehicles1.jpeg"]
+SPDX-FileCopyrightText = "Eyematrix, iStockphoto"
+SPDX-License-Identifier = "LicenseRef-Stock-Photo"
+
+[[annotations]]
+path = "tests/data/coco_utils/terrain1.jpg"
+SPDX-FileCopyrightText = "2018 Morten Falch Sortland, Getty Images"
+SPDX-License-Identifier = "LicenseRef-Stock-Photo"
+
+[[annotations]]
+path = "tests/data/coco_utils/visdrone2019-det-train-first50image.json"
+SPDX-FileCopyrightText = "VisDrone team, AISKYEYE, Tianjin University"
+SPDX-License-Identifier = "LicenseRef-VisDrone"
