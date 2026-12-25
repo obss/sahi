@@ -87,6 +87,8 @@ uv run pytest tests/test_predict.py
 uv run pytest --cov=sahi
 ```
 
+添加测试前请先阅读 [tests/README.md](https://github.com/obss/sahi/blob/main/tests/README.md)。大多数新行为只需在现有表格中添加一行。
+
 ## 提交 Pull Request
 
 1. 创建新分支：`git checkout -b feature-name`

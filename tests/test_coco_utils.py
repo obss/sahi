@@ -1350,27 +1350,33 @@ def test_coco_skips_duplicate_image_ids(use_threads: bool) -> None:
 @pytest.mark.parametrize(
     ("kwargs", "image_ids"),
     [
-        pytest.param({}, [1, 1, 2], id="auto"),
-        pytest.param({"ignore_negative_samples": True}, [1, 1], id="ignore-negative"),
+        pytest.param({}, [2, 2, 3], id="auto"),
+        pytest.param({"ignore_negative_samples": True}, [2, 2], id="ignore-negative"),
         pytest.param({"image_id_setting": "manual"}, [7, 7, 8], id="manual"),
     ],
 )
 def test_prediction_array(kwargs: dict, image_ids: list[int]) -> None:
-    """Predictions get running ids and the image ids of the chosen setting."""
+    """Predictions get running ids and the same image ids as the dataset export."""
     from sahi.utils.coco import Coco, CocoAnnotation, CocoImage, CocoPrediction
 
     coco = Coco(**kwargs)
-    first, second, negative = (CocoImage(f"{i}.jpg", 10, 10, id=7 + i) for i in range(3))
+    labelled, first, second, negative = (CocoImage(f"{i}.jpg", 10, 10, id=6 + i) for i in range(4))
     for score in (0.9, 0.4):
         first.add_prediction(CocoPrediction(bbox=[1, 1, 2, 2], category_id=0, category_name="car", score=score))
     second.add_prediction(CocoPrediction(segmentation=[[1, 1, 3, 1, 3, 3]], category_id=1, category_name="a", score=1))
-    # only the first image has a label, so ignore_negative_samples drops the second like create_coco_dict does
-    first.add_annotation(CocoAnnotation(bbox=[1, 1, 2, 2], category_id=0, category_name="car"))
-    for image in (first, second, negative):
+    # 2.jpg has no label, so ignore_negative_samples drops it like create_coco_dict does,
+    # while 0.jpg has a label but no predictions and still takes an image id
+    for image in (labelled, first):
+        image.add_annotation(CocoAnnotation(bbox=[1, 1, 2, 2], category_id=0, category_name="car"))
+    for image in (labelled, first, second, negative):
         coco.add_image(image)
 
     predictions = coco.prediction_array
     assert [p["image_id"] for p in predictions] == image_ids
+    # every prediction points at the id its image has in the dataset export
+    dataset_ids = {image["file_name"]: image["id"] for image in coco.json["images"]}
+    files = [name for name in ("1.jpg", "1.jpg", "2.jpg") if name in dataset_ids]
+    assert [p["image_id"] for p in predictions] == [dataset_ids[name] for name in files]
     assert [p["id"] for p in predictions] == list(range(1, len(image_ids) + 1))
     assert predictions[0] == {
         "id": 1,
