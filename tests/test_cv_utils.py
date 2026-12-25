@@ -269,6 +269,8 @@ def test_array_decode_matches_pil_decode_per_mode(tmp_path: Path, name: str, exi
     image_path = tmp_path / name
     DECODER_FIXTURES[name]().save(image_path)
     assert_decode_parity(image_path, exif_fix=exif_fix)
+    if name.startswith("deep"):  # 16-bit samples keep their high byte instead of turning white
+        np.testing.assert_array_equal(read_image_as_pil(str(image_path), return_arr=True)[..., 0], _PIXELS[..., 0])
 
 
 @pytest.mark.parametrize("suffix", [".jpg", ".tif"])
