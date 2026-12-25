@@ -1,5 +1,6 @@
 """A small progress bar, so SAHI does not need tqdm."""
 
+import contextlib
 import sys
 import time
 from collections.abc import Iterable, Iterator, Sized
@@ -26,7 +27,8 @@ def progress(iterable: Iterable[T], desc: str = "", total: int | None = None) ->
         # a video can report a wrong frame count, then only the count is shown
         count = f"{100 * done // total}% {done}/{total}" if total and 0 < total >= done else str(done)
         # print() output written before the bar comes out first, also in notebooks
-        sys.stdout.flush()
+        with contextlib.suppress(AttributeError, OSError, ValueError):  # stdout can be closed or missing
+            sys.stdout.flush()
         sys.stderr.write(f"\r{label}{count} [{time.perf_counter() - start:.1f}s]{end}")
         sys.stderr.flush()
 
