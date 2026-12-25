@@ -74,6 +74,8 @@ def test_coco_categories() -> None:
         # a target id that is also a source id is remapped once
         pytest.param([0, 1], {0: 1, 1: 2}, [1, 2], id="chained-ids"),
         pytest.param([1, 2], {1: 0, 2: 1}, [0, 1], id="shift-down"),
+        # an id that is not in remapping_dict stays the same
+        pytest.param([1, 2], {1: 0}, [0, 2], id="partial"),
     ],
 )
 @pytest.mark.parametrize("use_threads", [False, True])
