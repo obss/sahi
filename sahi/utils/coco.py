@@ -940,7 +940,7 @@ class Coco:
             updated_coco.add_category(updated_coco_category)
 
         # add updated images & annotations
-        for coco_image in copy.deepcopy(self.images):
+        for coco_image in map(copy.deepcopy, self.images):
             updated_coco_image = CocoImage.from_coco_image_dict(coco_image.json)
             # update filename to abspath
             file_name_is_abspath = True if os.path.abspath(coco_image.file_name) == coco_image.file_name else False
