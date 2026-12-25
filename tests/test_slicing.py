@@ -245,6 +245,13 @@ def test_process_coco_annotations_skips_zero_area(degenerate_annotation: CocoAnn
     assert [sliced_annotation.bbox for sliced_annotation in sliced] == [[10, 10, 30, 30]]
 
 
+def test_process_coco_annotations_skips_empty_intersection() -> None:
+    """A polygon whose bbox overlaps the slice but whose shape does not is left out, also with min_area_ratio=0."""
+    triangle = CocoAnnotation(segmentation=[[0, 0, 100, 0, 0, 100]], category_id=1, category_name="car")
+
+    assert process_coco_annotations([triangle], [50, 50, 100, 100], min_area_ratio=0) == []
+
+
 def test_shift_bboxes() -> None:
     """Test shifting bounding boxes with different input types."""
     import torch
