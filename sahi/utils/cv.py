@@ -105,6 +105,9 @@ def crop_object_predictions(
                 :,
             ]
         )
+        # a zero-area or sub-pixel box has no pixels to save
+        if cropped_img.size == 0:
+            continue
         save_path = os.path.join(
             output_dir,
             file_name + "_box" + str(ind) + "_class" + str(category_id) + "." + export_format,
