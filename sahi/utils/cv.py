@@ -860,7 +860,7 @@ def visualize_object_predictions(
     return {"image": image, "elapsed_time": elapsed_time}
 
 
-def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[float]]:
+def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray, offset: tuple[int, int] = (0, 0)) -> list[list[float]]:
     """Convert boolean mask to COCO segmentation format.
 
     Converts a 2D boolean mask to COCO polygon format:
@@ -872,6 +872,10 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
 
     The polygons follow the outer edges of the mask pixels, the way COCO reads them, so a mask
     covering columns 0 to 9 gives a polygon from x=0 to x=10 with the same area and bbox as the mask.
+
+    Args:
+        bool_mask: Mask to convert.
+        offset: (x, y) of the top left mask pixel, added to every point. Use it for a mask cut out of a larger one.
     """
     # Generate polygons from mask
     # drop batch or channel axes only, so a mask that is one row or one column tall stays 2D
@@ -887,8 +891,8 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
     mask = mask[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1].astype(np.uint8)
     mask = cv2.resize(mask, (mask.shape[1] * 2, mask.shape[0] * 2), interpolation=cv2.INTER_NEAREST)
     mask = cv2.copyMakeBorder(mask, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=(0, 0, 0))
-    offset = (2 * int(cols[0]) - 1, 2 * int(rows[0]) - 1)
-    contour_result = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE, offset=offset)
+    start = (2 * (offset[0] + int(cols[0])) - 1, 2 * (offset[1] + int(rows[0])) - 1)
+    contour_result = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE, offset=start)
     polygons = contour_result[0] if len(contour_result) == 2 else contour_result[1]
     # Convert polygon to coco segmentation
     coco_segmentation = []

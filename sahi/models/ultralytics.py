@@ -434,12 +434,18 @@ class UltralyticsDetectionModel(DetectionModel):
                 continue
 
             boxes = box_tensor.cpu().detach().numpy()
-            masks_or_points = image_predictions[1].cpu().detach().numpy() if (has_mask or is_obb) else None
+            masks_or_points = image_predictions[1].detach() if (has_mask or is_obb) else None
             shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
             full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
             max_h, max_w = full_shape if full_shape is not None else (None, None)
             image_shape = self._original_shapes[image_ind]
             object_prediction_list: list[ObjectPrediction] = []
+            filled = None
+            if masks_or_points is not None:
+                if has_mask and masks_or_points.device.type != "cpu" and masks_or_points.shape[1:] == image_shape[:2]:
+                    filled = [masks_or_points.any(dim=dim).cpu().numpy() for dim in (1, 2)]
+                else:
+                    masks_or_points = masks_or_points.cpu().numpy()
 
             # Process each prediction
             for pred_ind, prediction in enumerate(boxes.tolist()):
@@ -469,17 +475,25 @@ class UltralyticsDetectionModel(DetectionModel):
                 if masks_or_points is not None:
                     if has_mask:
                         bool_mask = masks_or_points[pred_ind]
-                        # The mask is in the letterboxed model input frame, cut the padding off first
-                        mask_height, mask_width = bool_mask.shape[:2]
-                        gain = min(mask_height / image_shape[0], mask_width / image_shape[1])
-                        content_height = max(round(image_shape[0] * gain), 1)
-                        content_width = max(round(image_shape[1] * gain), 1)
-                        top = round((mask_height - content_height) / 2 - 0.1)
-                        left = round((mask_width - content_width) / 2 - 0.1)
-                        bool_mask = bool_mask[top : top + content_height, left : left + content_width]
-                        # Resize mask to original image size
-                        bool_mask = cv2.resize(bool_mask.astype(np.uint8), (image_shape[1], image_shape[0]))
-                        segmentation = get_coco_segmentation_from_bool_mask(bool_mask)
+                        offset = (0, 0)
+                        if filled is not None:
+                            cols, rows = (np.flatnonzero(side[pred_ind]) for side in filled)
+                            if len(rows) == 0:
+                                continue
+                            offset = (int(cols[0]), int(rows[0]))
+                            bool_mask = bool_mask[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1].cpu().numpy()
+                        elif bool_mask.shape != image_shape[:2]:
+                            # The mask is in the letterboxed model input frame, cut the padding off first
+                            mask_height, mask_width = bool_mask.shape[:2]
+                            gain = min(mask_height / image_shape[0], mask_width / image_shape[1])
+                            content_height = max(round(image_shape[0] * gain), 1)
+                            content_width = max(round(image_shape[1] * gain), 1)
+                            top = round((mask_height - content_height) / 2 - 0.1)
+                            left = round((mask_width - content_width) / 2 - 0.1)
+                            bool_mask = bool_mask[top : top + content_height, left : left + content_width]
+                            # Resize mask to original image size
+                            bool_mask = cv2.resize(bool_mask.astype(np.uint8), (image_shape[1], image_shape[0]))
+                        segmentation = get_coco_segmentation_from_bool_mask(bool_mask, offset)
                     else:  # is_obb
                         obb_points = masks_or_points[pred_ind]  # Get OBB points for this prediction
                         segmentation = [obb_points.reshape(-1).tolist()]

@@ -149,6 +149,7 @@ def test_get_coco_segmentation_from_bool_mask_follows_pixel_edges() -> None:
     mask = np.zeros((4, 4), dtype=bool)
     mask[1, 2] = True
     assert get_coco_segmentation_from_bool_mask(mask) == [[2, 1, 2, 2, 3, 2, 3, 1]]
+    assert get_coco_segmentation_from_bool_mask(mask[1:, 1:], offset=(1, 1)) == [[2, 1, 2, 2, 3, 2, 3, 1]]
 
     # two blobs give two polygons
     mask = np.zeros((10, 20), dtype=bool)
