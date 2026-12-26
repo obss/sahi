@@ -149,29 +149,15 @@ class RoboflowDetectionModel(DetectionModel):
 
         else:
             import rfdetr
-            import rfdetr.detr
-
-            def _resolve_rfdetr_class(name: str) -> Any:
-                for module in (rfdetr, rfdetr.detr):
-                    try:
-                        return getattr(module, name)
-                    except (AttributeError, ImportError):
-                        continue
-                return None
+            from rfdetr.detr import RFDETR
 
             model, model_path = self._model, self.model_path
             model_names = RFDETR_MODEL_NAMES
-            model_types = tuple(cls for name in model_names if (cls := _resolve_rfdetr_class(name)) is not None)
 
             # Accept the class name as a string so local models work without importing rfdetr.
             if isinstance(model, str) and model in model_names:
-                resolved = _resolve_rfdetr_class(model)
-                if resolved is None:
-                    raise ImportError(
-                        f"{model!r} is not available in the installed `rfdetr` package. "
-                        'Install or upgrade it with `pip install "rfdetr[plus]"`.'
-                    )
-                model = resolved
+                # rfdetr raises an error with the install command when a plus model is missing
+                model = getattr(rfdetr, model)
 
             # deprecated rfdetr classes are wrapped, so match by name rather than isinstance(model, type)
             if callable(model) and getattr(model, "__name__", None) in model_names:
@@ -184,9 +170,7 @@ class RoboflowDetectionModel(DetectionModel):
                         model_params["resolution"] = int(self.image_size)
 
                 model = model(**model_params)
-            elif isinstance(model, model_types):
-                model = model
-            else:
+            elif not isinstance(model, RFDETR):
                 raise ValueError(
                     f"Could not resolve a local RF-DETR model from {self._model!r}. Pass `model` as one of "
                     f"{model_names} (the class, an instance, or its name as a string) together with "
