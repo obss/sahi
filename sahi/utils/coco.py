@@ -942,7 +942,7 @@ class Coco:
             updated_coco.add_category(updated_coco_category)
 
         # add updated images & annotations
-        for coco_image in copy.deepcopy(self.images):
+        for coco_image in self.images:
             updated_coco_image = CocoImage.from_coco_image_dict(coco_image.json)
             # update filename to abspath
             file_name_is_abspath = True if os.path.abspath(coco_image.file_name) == coco_image.file_name else False
@@ -957,7 +957,8 @@ class Coco:
                 desired_category_id = currentid2desiredid_mapping[current_category_id]
                 # append annotations with category id present in desired_name2id
                 if desired_category_id is not None:
-                    # update cetegory id
+                    # change a copy, an upsampled dataset holds the same image more than once
+                    coco_annotation = copy.copy(coco_annotation)
                     coco_annotation.category_id = desired_category_id
                     # append updated annotation to target coco dict
                     updated_coco_image.add_annotation(coco_annotation)
@@ -966,6 +967,7 @@ class Coco:
                 # a model can predict a category that is not in the dataset, drop those
                 desired_category_id = currentid2desiredid_mapping.get(coco_prediction.category_id)
                 if desired_category_id is not None:
+                    coco_prediction = copy.copy(coco_prediction)
                     coco_prediction.category_id = desired_category_id
                     updated_coco_image.add_prediction(coco_prediction)
             updated_coco.add_image(updated_coco_image)
