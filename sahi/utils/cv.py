@@ -251,7 +251,6 @@ def _to_rgb(image: Image.Image) -> Image.Image:
     """Convert to RGB. Pillow clips 16-bit gray at 255, so its high byte is kept first, as OpenCV does."""
     if image.mode.startswith("I;16"):
         gray = Image.fromarray((np.asarray(image) >> 8).astype(np.uint8))
-        # the EXIF orientation is applied after this conversion, a 16-bit transparent color no longer fits
         gray.info = {key: value for key, value in image.info.items() if key != "transparency"}
         image = gray
     return image.convert("RGB")
