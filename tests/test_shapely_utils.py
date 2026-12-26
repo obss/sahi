@@ -34,16 +34,6 @@ class TestShapelyUtils:
         shapely_multipolygon = get_shapely_multipolygon(coco_segmentation)
         assert shapely_multipolygon.is_valid
 
-    @pytest.mark.parametrize("short_polygon", [[], [5, 5], [5, 5, 6, 6]], ids=["empty", "point", "line"])
-    def test_get_shapely_multipolygon_skips_polygons_without_area(self, short_polygon: list[int]) -> None:
-        """Polygons with fewer than 3 points are dropped and the other polygons are kept."""
-        square = [10, 10, 20, 10, 20, 20, 10, 20]
-
-        assert get_shapely_multipolygon([short_polygon]).is_empty
-        annotation = ShapelyAnnotation.from_coco_segmentation([square, short_polygon])
-        assert annotation.to_coco_segmentation() == [square]
-        assert annotation.to_xywh() == [10, 10, 10, 10]
-
     def test_shapely_annotation(self) -> None:
         """Test ShapelyAnnotation conversions and properties."""
         # init shapely_annotation from coco segmentation

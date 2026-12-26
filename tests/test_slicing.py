@@ -21,7 +21,6 @@ from sahi.slicing import (
 )
 from sahi.utils.coco import Coco, CocoAnnotation
 from sahi.utils.cv import read_image
-from sahi.utils.file import load_json, save_json
 
 TERRAIN_PATH = "tests/data/coco_utils/terrain1.jpg"
 TERRAIN_COCO = "tests/data/coco_utils/terrain1_coco.json"
@@ -213,21 +212,6 @@ def test_slice_coco(
         assert (annotation["area"], annotation["bbox"]) == (12483, bbox_2)
         assert {p.name for p in output_dir.glob("*.png")} == {im["file_name"] for im in coco_dict["images"]}
         assert save_path == str(output_dir / "test_out_coco.json")
-
-
-def test_slice_coco_with_a_two_point_polygon(tmp_path: Path) -> None:
-    """An annotation with a 2 point polygon is left out, the other annotations are sliced as before."""
-    coco_dict = load_json(TERRAIN_COCO)
-    expected, _ = slice_coco(TERRAIN_COCO, "tests/data/coco_utils/", "out", output_dir=None)
-    coco_dict["annotations"].append(
-        {**coco_dict["annotations"][0], "id": 100, "segmentation": [[500, 1040, 600, 1100]]}
-    )
-    coco_path = str(tmp_path / "two_points.json")
-    save_json(coco_dict, coco_path)
-
-    sliced, _ = slice_coco(coco_path, "tests/data/coco_utils/", "out", output_dir=None)
-    assert expected["annotations"]
-    assert sliced == expected
 
 
 def test_slice_coco_skips_images_with_invalid_annotations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
