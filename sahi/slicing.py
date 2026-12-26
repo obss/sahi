@@ -183,7 +183,8 @@ def _slice_prepared_annotations(
     sliced_coco_annotation_list: list[CocoAnnotation] = []
     for ind in np.flatnonzero(inside).tolist():
         sliced_coco_annotation = annotations[ind].get_sliced_coco_annotation(slice_bbox)
-        if sliced_coco_annotation.area / areas[ind] >= min_area_ratio:
+        # the boxes can overlap while the polygon stays outside the slice, which leaves no bbox
+        if sliced_coco_annotation.bbox and sliced_coco_annotation.area / areas[ind] >= min_area_ratio:
             sliced_coco_annotation_list.append(sliced_coco_annotation)
     return sliced_coco_annotation_list
 

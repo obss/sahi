@@ -1,5 +1,6 @@
 """Prediction classes for object detection results."""
 
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -170,6 +171,19 @@ class ObjectPrediction(ObjectAnnotation):
     mask: {self.mask},
     score: {self.score},
     category: {self.category}>"""
+
+
+@dataclass
+class SlicePrediction:
+    """Predictions of one slice, before slices are merged.
+
+    Attributes:
+        bbox: The region of the full image the slice covers, as [x_min, y_min, x_max, y_max].
+        object_prediction_list: The slice's predictions in full image coordinates.
+    """
+
+    bbox: list[int]
+    object_prediction_list: list[ObjectPrediction]
 
 
 class PredictionResult:
