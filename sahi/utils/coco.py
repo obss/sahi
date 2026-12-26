@@ -1087,94 +1087,45 @@ class Coco:
 
         lock = Lock()
 
-        def fill_image_id_set(
-            start: int,
-            finish: int,
-            image_list: list,
-            _image_id_set: set,
-            _image_id_to_annotation_list: dict,
-            _coco: Coco,
-            lock: Lock,
-        ) -> None:
-            for coco_image_dict in progress(
-                image_list[start:finish], f"Loading coco annotations between {start} and {finish}"
-            ):
-                coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
+        def load_images(image_list: list[dict], description: str) -> None:
+            for coco_image_dict in progress(image_list, description):
                 image_id = coco_image_dict["id"]
                 # https://github.com/obss/sahi/issues/98
-                if image_id in _image_id_set:
+                with lock:
+                    is_duplicate = image_id in image_id_set
+                    image_id_set.add(image_id)
+                if is_duplicate:
                     print(f"duplicate image_id: {image_id}, will be ignored.")
                     continue
-                else:
-                    lock.acquire()
-                    _image_id_set.add(image_id)
-                    lock.release()
 
-                # select annotations of the image
-                annotation_list = _image_id_to_annotation_list[image_id]
-                for coco_annotation_dict in annotation_list:
-                    # apply category remapping if remapping_dict is provided
-                    if _coco.remapping_dict is not None:
-                        # apply category remapping (id:id)
-                        category_id = _coco.remapping_dict[coco_annotation_dict["category_id"]]
-                        # update category id
-                        coco_annotation_dict = {**coco_annotation_dict, "category_id": category_id}
-                    else:
-                        category_id = coco_annotation_dict["category_id"]
-                    # get category name (id:name)
-                    category_name = category_mapping[category_id]
-                    coco_annotation = CocoAnnotation.from_coco_annotation_dict(
-                        category_name=category_name, annotation_dict=coco_annotation_dict
+                coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
+                for annotation_dict in image_id_to_annotation_list[image_id]:
+                    category_id = annotation_dict["category_id"]
+                    if remapping_dict is not None:
+                        # an id that is not in remapping_dict stays the same, as it does for the categories
+                        category_id = remapping_dict.get(category_id, category_id)
+                        annotation_dict = {**annotation_dict, "category_id": category_id}
+                    coco_image.add_annotation(
+                        CocoAnnotation.from_coco_annotation_dict(
+                            category_name=category_mapping[category_id], annotation_dict=annotation_dict
+                        )
                     )
-                    coco_image.add_annotation(coco_annotation)
-                _coco.add_image(coco_image)
+                coco.add_image(coco_image)
 
         if use_threads is True:
             threads = []
             for i in range(num_threads):
                 start = i * dict_size // num_threads
                 finish = (i + 1) * dict_size // num_threads
-                t = Thread(
-                    target=fill_image_id_set,
-                    args=(start, finish, coco_dict["images"], image_id_set, image_id_to_annotation_list, coco, lock),
-                )
+                description = f"Loading coco annotations between {start} and {finish}"
+                t = Thread(target=load_images, args=(coco_dict["images"][start:finish], description))
                 t.start()
                 threads.append(t)
 
             for t in threads:
                 t.join()
-
         else:
-            for coco_image_dict in progress(coco_dict["images"], "Loading coco annotations"):
-                coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
-                image_id = coco_image_dict["id"]
-                # https://github.com/obss/sahi/issues/98
-                if image_id in image_id_set:
-                    print(f"duplicate image_id: {image_id}, will be ignored.")
-                    continue
-                else:
-                    image_id_set.add(image_id)
-                # select annotations of the image
-                annotation_list = image_id_to_annotation_list[image_id]
-                # TODO: coco_annotation_dict is of type CocoAnnotation according to how image_id_to_annotation_list
-                # was created. Either image_id_to_annotation_list is not defined correctly or the following
-                # loop is wrong as it expects a dict.
-                for coco_annotation_dict in annotation_list:
-                    # apply category remapping if remapping_dict is provided
-                    if coco.remapping_dict is not None:
-                        # apply category remapping (id:id)
-                        category_id = coco.remapping_dict[coco_annotation_dict["category_id"]]
-                        # update category id
-                        coco_annotation_dict = {**coco_annotation_dict, "category_id": category_id}
-                    else:
-                        category_id = coco_annotation_dict["category_id"]
-                    # get category name (id:name)
-                    category_name = category_mapping[category_id]
-                    coco_annotation = CocoAnnotation.from_coco_annotation_dict(
-                        category_name=category_name, annotation_dict=coco_annotation_dict
-                    )
-                    coco_image.add_annotation(coco_annotation)
-                coco.add_image(coco_image)
+            load_images(coco_dict["images"], "Loading coco annotations")
 
         if clip_bboxes_to_img_dims:
             coco = cast(_TCoco, coco.get_coco_with_clipped_bboxes())
