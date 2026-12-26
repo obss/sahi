@@ -107,12 +107,12 @@ result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
 
 | 预设 | 具体设置 | 适用场景 | 速度\* |
 | --- | --- | --- | --- |
-| `none` | 默认设置：按图像选择切片大小，逐个处理切片，并加上完整图像，使用 FP32 | 与不使用预设的结果相同 | 1 倍 |
+| `None`（默认） | 按图像选择切片大小，逐个处理切片，并加上完整图像，使用 FP32 | 现有代码，没有任何变化 | 1 倍 |
 | `balanced` | 640 切片，每批 8 个，外加缩放到 640 的完整图像 | 通用。检出的大型目标与默认设置一样多 | 1.7 至 3.4 倍 |
 | `fast` | 640 切片，每批 8 个，不处理完整图像 | 视频和边缘设备，大型目标不太重要时 | 2 至 7 倍 |
 | `precise` | 仅处理缩放到 1920 的完整图像。大于 1920 的图像还会切分为 1920 切片，每批 8 个 | 无人机、卫星或检测图像中的小目标，且误检较少 | 1.9 至 4.5 倍 |
 
-除 `none` 外，所有预设在 NVIDIA GPU 上都以 FP16 运行 Ultralytics 模型。`sahi predict` 命令通过 `--preset` 使用相同的预设，命令行中输入的选项优先。预设针对 SAHI 通过 Ultralytics 运行的模型（如 YOLO 和 RT-DETR）调优。其他模型只使用切片和批大小参数。
+所有预设在 NVIDIA GPU 上都以 FP16 运行 Ultralytics 模型。`sahi predict` 命令通过 `--preset` 使用相同的预设，命令行中输入的选项优先。预设针对 SAHI 通过 Ultralytics 运行的模型（如 YOLO 和 RT-DETR）调优。其他模型只使用切片和批大小参数。
 
 \* 与不使用预设的 `get_sliced_prediction`（逐个处理切片）相比，在 NVIDIA GPU 上使用 YOLO26 模型对无人机图像测得。提升幅度取决于 GPU 和模型。
 

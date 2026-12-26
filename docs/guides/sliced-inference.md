@@ -136,12 +136,12 @@ result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
 
 | Preset | What it does | Best for | Speed\* |
 | --- | --- | --- | --- |
-| `none` | The defaults: slice size picked per image, one slice at a time, plus the full image, in FP32 | The same results as without a preset | 1x |
+| `None` (default) | Slice size picked per image, one slice at a time, plus the full image, in FP32 | Existing code, nothing changes | 1x |
 | `balanced` | Slices of 640 in batches of 8, plus the full image resized to 640 | General use. Finds as many large objects as the defaults | 1.7x to 3.4x |
 | `fast` | Slices of 640 in batches of 8, without the full image | Video and edge devices, when large objects matter less | 2x to 7x |
 | `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 in batches of 8 | Small objects in drone, satellite or inspection images, with few false detections | 1.9x to 4.5x |
 
-All presets except `none` run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win. Presets are tuned for the models SAHI runs through Ultralytics, such as YOLO and RT-DETR. Other models only take the slice and batch settings.
+All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win. Presets are tuned for the models SAHI runs through Ultralytics, such as YOLO and RT-DETR. Other models only take the slice and batch settings.
 
 \* Compared with `get_sliced_prediction` without a preset, which runs the slices one at a time. Measured on drone images with YOLO26 models on NVIDIA GPUs. The gain depends on the GPU and the model.
 
