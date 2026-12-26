@@ -990,7 +990,8 @@ class Coco:
 
         # create desired_name2id by combining all categories, if desired_name2id is not specified
         coco1 = self
-        coco2 = coco
+        # update_categories replaces the attributes, so a shallow copy leaves the caller's object as it is
+        coco2 = copy.copy(coco)
         category_ind = 0
         if desired_name2id is None:
             desired_name2id = {}
