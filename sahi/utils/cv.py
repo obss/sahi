@@ -96,15 +96,7 @@ def crop_object_predictions(
     for ind, object_prediction in enumerate(object_prediction_list):
         bbox = object_prediction.bbox.to_xyxy()
         category_id = object_prediction.category.id
-        # crop detections
-        # deepcopy crops so that the original is not altered
-        cropped_img = copy.deepcopy(
-            image[
-                int(bbox[1]) : int(bbox[3]),
-                int(bbox[0]) : int(bbox[2]),
-                :,
-            ]
-        )
+        cropped_img = image[int(bbox[1]) : int(bbox[3]), int(bbox[0]) : int(bbox[2])]
         # a zero-area or sub-pixel box has no pixels to save
         if cropped_img.size == 0:
             continue
