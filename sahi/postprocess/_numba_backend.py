@@ -28,7 +28,7 @@ from sahi.postprocess._sparse_backend import estimate_mean_degree, should_use_sp
 
 # The JIT loops skip suppressed candidates, so they stay competitive far longer
 # than the numpy ones. Sparse only pays off while boxes have few neighbours;
-# past this many the STRtree query costs more than the loop it replaces.
+# past this many finding the pairs costs more than the loop it replaces.
 NUMBA_SPARSE_MAX_DEGREE = 12.0
 
 

@@ -1,16 +1,16 @@
 """Utilities for postprocessing object predictions."""
 
+import math
 from collections.abc import Sequence
 from typing import Any, Protocol, TypeGuard
 
 import numpy as np
-from shapely.geometry import MultiPolygon, Polygon
-from shapely.geometry.collection import GeometryCollection
 
 from sahi.annotation import BoundingBox, Category, Mask
 from sahi.prediction import ObjectPrediction
+from sahi.utils.cv import get_bool_mask_from_coco_segmentation, get_coco_segmentation_from_bool_mask
 from sahi.utils.import_utils import is_available
-from sahi.utils.shapely import ShapelyAnnotation, get_shapely_multipolygon
+from sahi.utils.polygon import clean_polygons, polygon_bounds
 
 
 class _SupportsToList(Protocol):
@@ -139,81 +139,6 @@ class ObjectPredictionList(Sequence):
             return self.list[0]
         else:
             return self.list
-
-
-def repair_polygon(shapely_polygon: Polygon) -> Polygon:
-    """Attempt to fix an invalid Shapely polygon using a zero-width buffer.
-
-    If the repaired result is a MultiPolygon or GeometryCollection, the
-    polygon with the largest area is returned.
-
-    Args:
-        shapely_polygon: A Shapely Polygon that may be invalid.
-
-    Returns:
-        A valid Polygon, or the original if it was already valid or
-        could not be repaired.
-    """
-    if not shapely_polygon.is_valid:
-        fixed_polygon = shapely_polygon.buffer(0)
-        if fixed_polygon.is_valid:
-            if isinstance(fixed_polygon, Polygon):
-                return fixed_polygon
-            elif isinstance(fixed_polygon, MultiPolygon):
-                return max(fixed_polygon.geoms, key=lambda p: p.area)
-            elif isinstance(fixed_polygon, GeometryCollection):
-                polygons = [geom for geom in fixed_polygon.geoms if isinstance(geom, Polygon)]
-                return max(polygons, key=lambda p: p.area) if polygons else shapely_polygon
-
-    return shapely_polygon
-
-
-def repair_multipolygon(shapely_multipolygon: MultiPolygon) -> MultiPolygon:
-    """Attempt to fix an invalid Shapely MultiPolygon using a zero-width buffer.
-
-    If the repaired result is a single Polygon, it is wrapped in a
-    MultiPolygon. GeometryCollection results are filtered to polygons only.
-
-    Args:
-        shapely_multipolygon: A Shapely MultiPolygon that may be invalid.
-
-    Returns:
-        A valid MultiPolygon, or the original if it was already valid or
-        could not be repaired.
-    """
-    if not shapely_multipolygon.is_valid:
-        fixed_geometry = shapely_multipolygon.buffer(0)
-
-        if fixed_geometry.is_valid:
-            if isinstance(fixed_geometry, MultiPolygon):
-                return fixed_geometry
-            elif isinstance(fixed_geometry, Polygon):
-                return MultiPolygon([fixed_geometry])
-            elif isinstance(fixed_geometry, GeometryCollection):
-                polygons = [geom for geom in fixed_geometry.geoms if isinstance(geom, Polygon)]
-                return MultiPolygon(polygons) if polygons else shapely_multipolygon
-
-    return shapely_multipolygon
-
-
-def coco_segmentation_to_shapely(segmentation: list | list[list]) -> MultiPolygon:
-    """Convert COCO segmentation format to a Shapely MultiPolygon."""
-    if isinstance(segmentation, list) and all([not isinstance(seg, list) for seg in segmentation]):
-        segmentation = [segmentation]
-    elif isinstance(segmentation, list) and all([isinstance(seg, list) for seg in segmentation]):
-        pass
-    else:
-        raise ValueError("segmentation must be List or List[List]")
-
-    polygon_list = []
-
-    for coco_polygon in segmentation:
-        point_list = list(zip(coco_polygon[::2], coco_polygon[1::2]))
-        shapely_polygon = Polygon(point_list)
-        polygon_list.append(repair_polygon(shapely_polygon))
-
-    shapely_multipolygon = repair_multipolygon(MultiPolygon(polygon_list))
-    return shapely_multipolygon
 
 
 def object_prediction_list_to_torch(object_prediction_list: ObjectPredictionList | list[ObjectPrediction]) -> object:
@@ -383,26 +308,35 @@ def get_merged_mask(pred1: ObjectPrediction, pred2: ObjectPrediction) -> Mask:
     if mask1 is None or mask2 is None:
         raise ValueError("Both predictions must have masks to merge them")
 
-    # buffer(0) is a quickhack to fix invalid polygons most of the time
-    poly1 = get_shapely_multipolygon(mask1.segmentation).buffer(0)
-    poly2 = get_shapely_multipolygon(mask2.segmentation).buffer(0)
-
-    if poly1.is_empty:
-        poly1 = coco_segmentation_to_shapely(mask1.segmentation)
-    if poly2.is_empty:
-        poly2 = coco_segmentation_to_shapely(mask2.segmentation)
-
-    union_poly = poly1.union(poly2)
-    if not hasattr(union_poly, "geoms"):
-        union_poly = MultiPolygon([union_poly])
-    else:
-        union_poly = MultiPolygon([g.buffer(0) for g in union_poly.geoms if isinstance(g, Polygon)])
-    union = ShapelyAnnotation(multipolygon=union_poly).to_coco_segmentation()
     return Mask(
-        segmentation=union,
+        segmentation=_merge_polygons(clean_polygons(mask1.segmentation), clean_polygons(mask2.segmentation)),
         full_shape=mask1.full_shape,
         shift_amount=mask1.shift_amount,
     )
+
+
+def _merge_polygons(polygons1: list[list[float]], polygons2: list[list[float]]) -> list[list[float]]:
+    """Return the outline of the pixels covered by either shape."""
+    if not polygons1 or not polygons2:
+        return polygons1 or polygons2
+    xmin1, ymin1, xmax1, ymax1 = polygon_bounds(polygons1)
+    xmin2, ymin2, xmax2, ymax2 = polygon_bounds(polygons2)
+    if xmax1 < xmin2 or xmax2 < xmin1 or ymax1 < ymin2 or ymax2 < ymin1:
+        return polygons1 + polygons2
+
+    # only the area around both shapes is drawn, not the full image
+    left, top = math.floor(min(xmin1, xmin2)), math.floor(min(ymin1, ymin2))
+    width, height = math.ceil(max(xmax1, xmax2)) - left, math.ceil(max(ymax1, ymax2)) - top
+    offset = np.array([left, top])
+    covered = np.zeros((height, width), dtype=bool)
+    for polygons in (polygons1, polygons2):
+        moved = [(np.reshape(polygon, (-1, 2)) - offset).ravel().tolist() for polygon in polygons]
+        covered |= get_bool_mask_from_coco_segmentation(moved, width=width, height=height)
+    outline = get_coco_segmentation_from_bool_mask(covered)
+    if not outline:
+        # too thin to cover the center of a pixel
+        return polygons1 + polygons2
+    return [(np.reshape(polygon, (-1, 2)) + offset).ravel().tolist() for polygon in outline]
 
 
 def get_merged_score(

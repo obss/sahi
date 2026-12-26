@@ -11,12 +11,10 @@ from pathlib import Path
 from threading import Lock, Thread
 from typing import Any, Literal, TypeVar, cast
 
-import shapely
-
 from sahi.logger import logger
 from sahi.utils.file import is_colab, load_json, load_yaml, save_json, save_yaml
+from sahi.utils.polygon import clean_polygons, clip_polygons, polygon_areas, polygon_bounds
 from sahi.utils.progress import progress
-from sahi.utils.shapely import ShapelyAnnotation, box, get_shapely_multipolygon
 
 _TCocoCategory = TypeVar("_TCocoCategory", bound="CocoCategory")
 _TCocoAnnotation = TypeVar("_TCocoAnnotation", bound="CocoAnnotation")
@@ -171,32 +169,6 @@ class CocoAnnotation:
                 iscrowd=annotation_dict.get("iscrowd", 0),
             )
 
-    @classmethod
-    def from_shapely_annotation(
-        cls: type[_TCocoAnnotation],
-        shapely_annotation: ShapelyAnnotation,
-        category_id: int,
-        category_name: str,
-        iscrowd: int,
-    ) -> _TCocoAnnotation:
-        """Create CocoAnnotation object from ShapelyAnnotation object.
-
-        Args:
-            shapely_annotation: ShapelyAnnotation object to convert.
-            category_id: Category id of the annotation.
-            category_name: Category name of the annotation.
-            iscrowd: 0 or 1.
-        """
-        coco_annotation = cls(
-            bbox=[0, 0, 0, 0],
-            category_id=category_id,
-            category_name=category_name,
-            iscrowd=iscrowd,
-        )
-        coco_annotation._segmentation = shapely_annotation.to_coco_segmentation()
-        coco_annotation._shapely_annotation = shapely_annotation
-        return coco_annotation
-
     def __init__(
         self,
         category_id: int,
@@ -230,14 +202,16 @@ class CocoAnnotation:
         self._category_name = category_name
         self._image_id = image_id
         self._iscrowd = iscrowd
+        self._area: float | None = None  # measured when it is needed
 
         if self._segmentation:
-            shapely_annotation = ShapelyAnnotation.from_coco_segmentation(segmentation=self._segmentation)
+            self._polygons = clean_polygons(self._segmentation)
         else:
             if not bbox:
                 raise TypeError("Coco bounding box not set")
-            shapely_annotation = ShapelyAnnotation.from_coco_bbox(bbox=bbox)
-        self._shapely_annotation = shapely_annotation
+            x, y, width, height = bbox
+            self._polygons = clean_polygons([[x, y, x, y + height, x + width, y + height, x + width, y]])
+            self._area = float(abs(width * height))
 
     def get_sliced_coco_annotation(self, slice_bbox: list[int]) -> "CocoAnnotation":
         """Get the annotation sliced by a bounding box.
@@ -248,32 +222,41 @@ class CocoAnnotation:
         Returns:
             CocoAnnotation: The sliced annotation.
         """
-        shapely_polygon = box(slice_bbox[0], slice_bbox[1], slice_bbox[2], slice_bbox[3])
-        intersection_shapely_annotation = self._shapely_annotation.get_intersection(shapely_polygon)
-        return CocoAnnotation.from_shapely_annotation(
-            intersection_shapely_annotation,
+        polygons = clip_polygons(self._polygons, slice_bbox)
+        xmin, ymin = slice_bbox[:2]
+        sliced = CocoAnnotation(
+            bbox=[0, 0, 0, 0],
             category_id=self.category_id,
             category_name=self.category_name or "",
             iscrowd=self.iscrowd,
         )
+        # an annotation that lies inside the slice keeps its area
+        sliced._area = self._area if polygons is self._polygons else None
+        sliced._polygons = sliced._segmentation = [
+            [coord - (ymin if i % 2 else xmin) for i, coord in enumerate(polygon)] for polygon in polygons
+        ]
+        return sliced
 
     @property
     def area(self) -> float:
         """Returns area of annotation polygon (or bbox if no polygon available)."""
-        return self._shapely_annotation.area
+        if self._area is None:
+            measure_areas([self])
+        # a whole number can end up just below itself, 12021.999999999998 is 12022
+        return int((self._area or 0) + 1e-6)
 
     @property
     def bbox(self) -> list[float]:
         """Returns coco formatted bbox of the annotation as [xmin, ymin, width, height]."""
-        return self._shapely_annotation.to_xywh()
+        if not self._polygons:
+            return []
+        xmin, ymin, xmax, ymax = polygon_bounds(self._polygons)
+        return [xmin, ymin, xmax - xmin, ymax - ymin]
 
     @property
     def segmentation(self) -> list[list[float]]:
         """Returns coco formatted segmentation of the annotation as `[[1, 1, 325, 125, 250, 200, 5, 200]]`."""
-        if self._segmentation:
-            return self._shapely_annotation.to_coco_segmentation()
-        else:
-            return []
+        return [polygon.copy() for polygon in self._polygons] if self._segmentation else []
 
     @property
     def category_id(self) -> int:
@@ -335,6 +318,13 @@ class CocoAnnotation:
     category_name: {self.category_name},
     iscrowd: {self.iscrowd},
     area: {self.area}>"""
+
+
+def measure_areas(annotations: list[CocoAnnotation]) -> None:
+    """Measure the annotations without a known area in one go, which is faster than one at a time."""
+    pending = [annotation for annotation in annotations if getattr(annotation, "_area", 0) is None]
+    for annotation, area in zip(pending, polygon_areas([annotation._polygons for annotation in pending]).tolist()):
+        annotation._area = area
 
 
 class CocoPrediction(CocoAnnotation):
@@ -1534,19 +1524,19 @@ class Coco:
                     annotation={"bbox": coco_ann_bbox}, slice_bbox=img_dims
                 ):
                     continue
-                shapely_ann = coco_ann.get_sliced_coco_annotation(img_dims)
-                bbox = ShapelyAnnotation.to_xywh(shapely_ann._shapely_annotation)
+                sliced_ann = coco_ann.get_sliced_coco_annotation(img_dims)
+                bbox = sliced_ann.bbox
                 if not bbox:
                     continue
-                coco_ann_from_shapely = CocoAnnotation(
-                    segmentation=shapely_ann.segmentation if coco_ann.segmentation else None,
+                clipped_ann = CocoAnnotation(
+                    segmentation=sliced_ann.segmentation if coco_ann.segmentation else None,
                     bbox=bbox,
                     category_id=coco_ann.category_id,
                     category_name=coco_ann.category_name,
                     image_id=coco_ann.image_id,
                     iscrowd=coco_ann.iscrowd,
                 )
-                coco_image.add_annotation(coco_ann_from_shapely)
+                coco_image.add_annotation(clipped_ann)
             coco.add_image(coco_image)
         return coco
 
@@ -1971,29 +1961,16 @@ def create_coco_dict(
             coco_dict["images"].append(out_image)
             exported_images.append((image_id, coco_annotations))
 
-    # compute [xmin, ymin, width, height] of all annotation geometries with vectorised shapely/numpy calls
-    annotation_xywh = shapely.bounds(
-        [
-            getattr(getattr(coco_annotation, "_shapely_annotation", None), "multipolygon", None)
-            for _, coco_annotations in exported_images
-            for coco_annotation in coco_annotations
-        ]
-    ).reshape(-1, 4)
-    annotation_xywh[:, 2:] -= annotation_xywh[:, :2]
-    annotation_xywh = annotation_xywh.tolist()
+    measure_areas([annotation for _, coco_annotations in exported_images for annotation in coco_annotations])
 
     # do the same for image annotations
     for image_id, coco_annotations in exported_images:
         for coco_annotation in coco_annotations:
-            if type(coco_annotation).bbox is CocoAnnotation.bbox:
-                bbox = coco_annotation._shapely_annotation._finalize_xywh(annotation_xywh[annotation_id - 1])
-            else:
-                bbox = coco_annotation.bbox
             # create coco annotation object
             out_annotation = {
                 "iscrowd": coco_annotation.iscrowd,
                 "image_id": image_id,
-                "bbox": bbox,
+                "bbox": coco_annotation.bbox,
                 "segmentation": coco_annotation.segmentation,
                 "category_id": coco_annotation.category_id,
                 "id": annotation_id,
@@ -2108,8 +2085,7 @@ def add_bbox_and_area_to_coco(
 
         # assign annotation area
         if add_area:
-            shapely_multipolygon = get_shapely_multipolygon(coco_segmentation=annotation["segmentation"])
-            annotations[ind]["area"] = shapely_multipolygon.area
+            annotations[ind]["area"] = float(polygon_areas([clean_polygons(annotation["segmentation"])])[0])
 
     coco_dict["annotations"] = annotations
     save_json(coco_dict, target_coco_path)
