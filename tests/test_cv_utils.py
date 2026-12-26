@@ -273,15 +273,15 @@ def test_array_decode_matches_pil_decode_per_mode(tmp_path: Path, name: str, exi
         np.testing.assert_array_equal(read_image_as_pil(str(image_path), return_arr=True)[..., 0], _PIXELS[..., 0])
 
 
-@pytest.mark.parametrize("suffix", [".jpg", ".tif"])
+@pytest.mark.parametrize("name", ["rgb.jpg", "rgb.tif", "deep.png"])
 @pytest.mark.parametrize("orientation", range(1, 9))
 @pytest.mark.parametrize("exif_fix", [True, False])
 def test_array_decode_matches_pil_decode_per_orientation(
-    tmp_path: Path, suffix: str, orientation: int, exif_fix: bool
+    tmp_path: Path, name: str, orientation: int, exif_fix: bool
 ) -> None:
     """Both decoders land on the same pixels for every EXIF orientation, and the header size agrees."""
-    image_path = tmp_path / f"rotated{suffix}"
-    image = Image.fromarray(_PIXELS)
+    image_path = tmp_path / name
+    image = DECODER_FIXTURES[name]()
     exif = image.getexif()
     exif[0x0112] = orientation
     image.save(image_path, exif=exif)

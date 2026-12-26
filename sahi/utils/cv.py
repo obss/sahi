@@ -250,7 +250,9 @@ _ARRAY_DECODE_MODES = frozenset({"1", "L", "LA", "P", "PA", "RGB", "RGBA"})
 def _to_rgb(image: Image.Image) -> Image.Image:
     """Convert to RGB. Pillow clips 16-bit gray at 255, so its high byte is kept first, as OpenCV does."""
     if image.mode.startswith("I;16"):
-        image = Image.fromarray((np.asarray(image) >> 8).astype(np.uint8))
+        gray = Image.fromarray((np.asarray(image) >> 8).astype(np.uint8))
+        gray.info = image.info  # the EXIF orientation is applied after this conversion
+        image = gray
     return image.convert("RGB")
 
 
