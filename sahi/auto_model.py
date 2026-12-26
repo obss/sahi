@@ -69,8 +69,8 @@ class AutoDetectionModel:
             image_size: int
                 Inference input size.
             preset: str
-                Settings for one goal: "balanced", "fast", "precise" or a YAML file. ``get_sliced_prediction`` uses them
-                too, and arguments you pass yourself always win.
+                Settings for one goal: "none" (the defaults), "balanced", "fast", "precise" or a YAML file.
+                ``get_sliced_prediction`` uses them too, and arguments you pass yourself always win.
             **kwargs: object
                 Additional keyword arguments to pass to the model.
 

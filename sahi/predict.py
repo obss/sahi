@@ -817,7 +817,8 @@ def predict(
         standard_pred_image_size: int
             Input size of the standard prediction that is added to the sliced one. Default is image_size.
         preset: str
-            Settings for one goal: "balanced", "fast", "precise" or a YAML file. Arguments you pass yourself win.
+            Settings for one goal: "none" (the defaults), "balanced", "fast", "precise" or a YAML file.
+            Arguments you pass yourself win.
         **kwargs: Additional keyword arguments passed to the prediction pipeline.
     """
     # assert prediction type

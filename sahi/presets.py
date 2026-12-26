@@ -8,6 +8,8 @@ from sahi.utils.file import load_yaml
 _TILES = {"image_size": 640, "half": True, "slice_height": 640, "slice_width": 640, "batch_size": 8}
 
 PRESETS: dict[str, dict[str, Any]] = {
+    # the defaults, the same as not giving a preset
+    "none": {},
     # tiles and full image, like the defaults but faster
     "balanced": _TILES,
     # skips the full image
