@@ -214,20 +214,6 @@ def test_slice_coco(
         assert save_path == str(output_dir / "test_out_coco.json")
 
 
-def test_slice_coco_skips_images_with_invalid_annotations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """An image whose annotations shapely can't slice is left out with a warning."""
-    from shapely.errors import TopologicalError
-
-    import sahi.slicing
-
-    def fail(**kwargs: Any) -> None:
-        raise TopologicalError("bad polygon")
-
-    monkeypatch.setattr(sahi.slicing, "slice_image", fail)
-    coco_dict, save_path = slice_coco(TERRAIN_COCO, "tests/data/coco_utils/", "out", output_dir=None)
-    assert (coco_dict["images"], coco_dict["annotations"], save_path) == ([], [], "")
-
-
 @pytest.mark.parametrize(
     "degenerate_annotation",
     [

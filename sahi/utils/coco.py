@@ -11,12 +11,10 @@ from pathlib import Path
 from threading import Lock, Thread
 from typing import Any, Literal, TypeVar, cast
 
-import shapely
-
 from sahi.logger import logger
 from sahi.utils.file import is_colab, load_json, load_yaml, save_json, save_yaml
+from sahi.utils.polygon import clean_polygons, clip_polygons, polygon_areas, polygon_bounds
 from sahi.utils.progress import progress
-from sahi.utils.shapely import ShapelyAnnotation, box, get_shapely_multipolygon
 
 _TCocoCategory = TypeVar("_TCocoCategory", bound="CocoCategory")
 _TCocoAnnotation = TypeVar("_TCocoAnnotation", bound="CocoAnnotation")
@@ -171,32 +169,6 @@ class CocoAnnotation:
                 iscrowd=annotation_dict.get("iscrowd", 0),
             )
 
-    @classmethod
-    def from_shapely_annotation(
-        cls: type[_TCocoAnnotation],
-        shapely_annotation: ShapelyAnnotation,
-        category_id: int,
-        category_name: str,
-        iscrowd: int,
-    ) -> _TCocoAnnotation:
-        """Create CocoAnnotation object from ShapelyAnnotation object.
-
-        Args:
-            shapely_annotation: ShapelyAnnotation object to convert.
-            category_id: Category id of the annotation.
-            category_name: Category name of the annotation.
-            iscrowd: 0 or 1.
-        """
-        coco_annotation = cls(
-            bbox=[0, 0, 0, 0],
-            category_id=category_id,
-            category_name=category_name,
-            iscrowd=iscrowd,
-        )
-        coco_annotation._segmentation = shapely_annotation.to_coco_segmentation()
-        coco_annotation._shapely_annotation = shapely_annotation
-        return coco_annotation
-
     def __init__(
         self,
         category_id: int,
@@ -230,14 +202,16 @@ class CocoAnnotation:
         self._category_name = category_name
         self._image_id = image_id
         self._iscrowd = iscrowd
+        self._area: float | None = None  # measured when it is needed
 
         if self._segmentation:
-            shapely_annotation = ShapelyAnnotation.from_coco_segmentation(segmentation=self._segmentation)
+            self._polygons = clean_polygons(self._segmentation)
         else:
             if not bbox:
                 raise TypeError("Coco bounding box not set")
-            shapely_annotation = ShapelyAnnotation.from_coco_bbox(bbox=bbox)
-        self._shapely_annotation = shapely_annotation
+            x, y, width, height = bbox
+            self._polygons = clean_polygons([[x, y, x, y + height, x + width, y + height, x + width, y]])
+            self._area = float(abs(width * height))
 
     def get_sliced_coco_annotation(self, slice_bbox: list[int]) -> "CocoAnnotation":
         """Get the annotation sliced by a bounding box.
@@ -248,32 +222,41 @@ class CocoAnnotation:
         Returns:
             CocoAnnotation: The sliced annotation.
         """
-        shapely_polygon = box(slice_bbox[0], slice_bbox[1], slice_bbox[2], slice_bbox[3])
-        intersection_shapely_annotation = self._shapely_annotation.get_intersection(shapely_polygon)
-        return CocoAnnotation.from_shapely_annotation(
-            intersection_shapely_annotation,
+        polygons = clip_polygons(self._polygons, slice_bbox)
+        xmin, ymin = slice_bbox[:2]
+        sliced = CocoAnnotation(
+            bbox=[0, 0, 0, 0],
             category_id=self.category_id,
             category_name=self.category_name or "",
             iscrowd=self.iscrowd,
         )
+        # an annotation that lies inside the slice keeps its area
+        sliced._area = self._area if polygons is self._polygons else None
+        sliced._polygons = sliced._segmentation = [
+            [coord - (ymin if i % 2 else xmin) for i, coord in enumerate(polygon)] for polygon in polygons
+        ]
+        return sliced
 
     @property
     def area(self) -> float:
         """Returns area of annotation polygon (or bbox if no polygon available)."""
-        return self._shapely_annotation.area
+        if self._area is None:
+            measure_areas([self])
+        # a whole number can end up just below itself, 12021.999999999998 is 12022
+        return int((self._area or 0) + 1e-6)
 
     @property
     def bbox(self) -> list[float]:
         """Returns coco formatted bbox of the annotation as [xmin, ymin, width, height]."""
-        return self._shapely_annotation.to_xywh()
+        if not self._polygons:
+            return []
+        xmin, ymin, xmax, ymax = polygon_bounds(self._polygons)
+        return [xmin, ymin, xmax - xmin, ymax - ymin]
 
     @property
     def segmentation(self) -> list[list[float]]:
         """Returns coco formatted segmentation of the annotation as `[[1, 1, 325, 125, 250, 200, 5, 200]]`."""
-        if self._segmentation:
-            return self._shapely_annotation.to_coco_segmentation()
-        else:
-            return []
+        return [polygon.copy() for polygon in self._polygons] if self._segmentation else []
 
     @property
     def category_id(self) -> int:
@@ -335,6 +318,13 @@ class CocoAnnotation:
     category_name: {self.category_name},
     iscrowd: {self.iscrowd},
     area: {self.area}>"""
+
+
+def measure_areas(annotations: list[CocoAnnotation]) -> None:
+    """Measure the annotations without a known area in one go, which is faster than one at a time."""
+    pending = [annotation for annotation in annotations if getattr(annotation, "_area", 0) is None]
+    for annotation, area in zip(pending, polygon_areas([annotation._polygons for annotation in pending]).tolist()):
+        annotation._area = area
 
 
 class CocoPrediction(CocoAnnotation):
@@ -889,6 +879,7 @@ class Coco:
         if not isinstance(category, CocoCategory):
             raise TypeError("category must be a CocoCategory instance")
         self.categories.append(category)
+        self._stats = None  # calculate the stats again when they are needed
 
     def add_image(self, image: CocoImage) -> None:
         """Add image to this Coco instance.
@@ -899,6 +890,7 @@ class Coco:
         if self.image_id_setting == "manual" and image.id is None:
             raise ValueError("image id should be manually set for image_id_setting='manual'")
         self.images.append(image)
+        self._stats = None  # calculate the stats again when they are needed
 
     def update_categories(self, desired_name2id: dict[str, int], update_image_filenames: bool = False) -> None:
         """Rearrange category mapping of given COCO object based on given desired_name2id.
@@ -940,7 +932,7 @@ class Coco:
             updated_coco.add_category(updated_coco_category)
 
         # add updated images & annotations
-        for coco_image in copy.deepcopy(self.images):
+        for coco_image in self.images:
             updated_coco_image = CocoImage.from_coco_image_dict(coco_image.json)
             # update filename to abspath
             file_name_is_abspath = True if os.path.abspath(coco_image.file_name) == coco_image.file_name else False
@@ -955,7 +947,8 @@ class Coco:
                 desired_category_id = currentid2desiredid_mapping[current_category_id]
                 # append annotations with category id present in desired_name2id
                 if desired_category_id is not None:
-                    # update cetegory id
+                    # change a copy, an upsampled dataset holds the same image more than once
+                    coco_annotation = copy.copy(coco_annotation)
                     coco_annotation.category_id = desired_category_id
                     # append updated annotation to target coco dict
                     updated_coco_image.add_annotation(coco_annotation)
@@ -964,6 +957,7 @@ class Coco:
                 # a model can predict a category that is not in the dataset, drop those
                 desired_category_id = currentid2desiredid_mapping.get(coco_prediction.category_id)
                 if desired_category_id is not None:
+                    coco_prediction = copy.copy(coco_prediction)
                     coco_prediction.category_id = desired_category_id
                     updated_coco_image.add_prediction(coco_prediction)
             updated_coco.add_image(updated_coco_image)
@@ -990,7 +984,8 @@ class Coco:
 
         # create desired_name2id by combining all categories, if desired_name2id is not specified
         coco1 = self
-        coco2 = coco
+        # update_categories replaces the attributes, so a shallow copy leaves the caller's object as it is
+        coco2 = copy.copy(coco)
         category_ind = 0
         if desired_name2id is None:
             desired_name2id = {}
@@ -1082,94 +1077,45 @@ class Coco:
 
         lock = Lock()
 
-        def fill_image_id_set(
-            start: int,
-            finish: int,
-            image_list: list,
-            _image_id_set: set,
-            _image_id_to_annotation_list: dict,
-            _coco: Coco,
-            lock: Lock,
-        ) -> None:
-            for coco_image_dict in progress(
-                image_list[start:finish], f"Loading coco annotations between {start} and {finish}"
-            ):
-                coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
+        def load_images(image_list: list[dict], description: str) -> None:
+            for coco_image_dict in progress(image_list, description):
                 image_id = coco_image_dict["id"]
                 # https://github.com/obss/sahi/issues/98
-                if image_id in _image_id_set:
+                with lock:
+                    is_duplicate = image_id in image_id_set
+                    image_id_set.add(image_id)
+                if is_duplicate:
                     print(f"duplicate image_id: {image_id}, will be ignored.")
                     continue
-                else:
-                    lock.acquire()
-                    _image_id_set.add(image_id)
-                    lock.release()
 
-                # select annotations of the image
-                annotation_list = _image_id_to_annotation_list[image_id]
-                for coco_annotation_dict in annotation_list:
-                    # apply category remapping if remapping_dict is provided
-                    if _coco.remapping_dict is not None:
-                        # apply category remapping (id:id)
-                        category_id = _coco.remapping_dict[coco_annotation_dict["category_id"]]
-                        # update category id
-                        coco_annotation_dict = {**coco_annotation_dict, "category_id": category_id}
-                    else:
-                        category_id = coco_annotation_dict["category_id"]
-                    # get category name (id:name)
-                    category_name = category_mapping[category_id]
-                    coco_annotation = CocoAnnotation.from_coco_annotation_dict(
-                        category_name=category_name, annotation_dict=coco_annotation_dict
+                coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
+                for annotation_dict in image_id_to_annotation_list[image_id]:
+                    category_id = annotation_dict["category_id"]
+                    if remapping_dict is not None:
+                        # an id that is not in remapping_dict stays the same, as it does for the categories
+                        category_id = remapping_dict.get(category_id, category_id)
+                        annotation_dict = {**annotation_dict, "category_id": category_id}
+                    coco_image.add_annotation(
+                        CocoAnnotation.from_coco_annotation_dict(
+                            category_name=category_mapping[category_id], annotation_dict=annotation_dict
+                        )
                     )
-                    coco_image.add_annotation(coco_annotation)
-                _coco.add_image(coco_image)
+                coco.add_image(coco_image)
 
         if use_threads is True:
             threads = []
             for i in range(num_threads):
                 start = i * dict_size // num_threads
                 finish = (i + 1) * dict_size // num_threads
-                t = Thread(
-                    target=fill_image_id_set,
-                    args=(start, finish, coco_dict["images"], image_id_set, image_id_to_annotation_list, coco, lock),
-                )
+                description = f"Loading coco annotations between {start} and {finish}"
+                t = Thread(target=load_images, args=(coco_dict["images"][start:finish], description))
                 t.start()
                 threads.append(t)
 
             for t in threads:
                 t.join()
-
         else:
-            for coco_image_dict in progress(coco_dict["images"], "Loading coco annotations"):
-                coco_image = CocoImage.from_coco_image_dict(coco_image_dict)
-                image_id = coco_image_dict["id"]
-                # https://github.com/obss/sahi/issues/98
-                if image_id in image_id_set:
-                    print(f"duplicate image_id: {image_id}, will be ignored.")
-                    continue
-                else:
-                    image_id_set.add(image_id)
-                # select annotations of the image
-                annotation_list = image_id_to_annotation_list[image_id]
-                # TODO: coco_annotation_dict is of type CocoAnnotation according to how image_id_to_annotation_list
-                # was created. Either image_id_to_annotation_list is not defined correctly or the following
-                # loop is wrong as it expects a dict.
-                for coco_annotation_dict in annotation_list:
-                    # apply category remapping if remapping_dict is provided
-                    if coco.remapping_dict is not None:
-                        # apply category remapping (id:id)
-                        category_id = coco.remapping_dict[coco_annotation_dict["category_id"]]
-                        # update category id
-                        coco_annotation_dict = {**coco_annotation_dict, "category_id": category_id}
-                    else:
-                        category_id = coco_annotation_dict["category_id"]
-                    # get category name (id:name)
-                    category_name = category_mapping[category_id]
-                    coco_annotation = CocoAnnotation.from_coco_annotation_dict(
-                        category_name=category_name, annotation_dict=coco_annotation_dict
-                    )
-                    coco_image.add_annotation(coco_annotation)
-                coco.add_image(coco_image)
+            load_images(coco_dict["images"], "Loading coco annotations")
 
         if clip_bboxes_to_img_dims:
             coco = cast(_TCoco, coco.get_coco_with_clipped_bboxes())
@@ -1534,19 +1480,19 @@ class Coco:
                     annotation={"bbox": coco_ann_bbox}, slice_bbox=img_dims
                 ):
                     continue
-                shapely_ann = coco_ann.get_sliced_coco_annotation(img_dims)
-                bbox = ShapelyAnnotation.to_xywh(shapely_ann._shapely_annotation)
+                sliced_ann = coco_ann.get_sliced_coco_annotation(img_dims)
+                bbox = sliced_ann.bbox
                 if not bbox:
                     continue
-                coco_ann_from_shapely = CocoAnnotation(
-                    segmentation=shapely_ann.segmentation if coco_ann.segmentation else None,
+                clipped_ann = CocoAnnotation(
+                    segmentation=sliced_ann.segmentation if coco_ann.segmentation else None,
                     bbox=bbox,
                     category_id=coco_ann.category_id,
                     category_name=coco_ann.category_name,
                     image_id=coco_ann.image_id,
                     iscrowd=coco_ann.iscrowd,
                 )
-                coco_image.add_annotation(coco_ann_from_shapely)
+                coco_image.add_annotation(clipped_ann)
             coco.add_image(coco_image)
         return coco
 
@@ -1971,29 +1917,16 @@ def create_coco_dict(
             coco_dict["images"].append(out_image)
             exported_images.append((image_id, coco_annotations))
 
-    # compute [xmin, ymin, width, height] of all annotation geometries with vectorised shapely/numpy calls
-    annotation_xywh = shapely.bounds(
-        [
-            getattr(getattr(coco_annotation, "_shapely_annotation", None), "multipolygon", None)
-            for _, coco_annotations in exported_images
-            for coco_annotation in coco_annotations
-        ]
-    ).reshape(-1, 4)
-    annotation_xywh[:, 2:] -= annotation_xywh[:, :2]
-    annotation_xywh = annotation_xywh.tolist()
+    measure_areas([annotation for _, coco_annotations in exported_images for annotation in coco_annotations])
 
     # do the same for image annotations
     for image_id, coco_annotations in exported_images:
         for coco_annotation in coco_annotations:
-            if type(coco_annotation).bbox is CocoAnnotation.bbox:
-                bbox = coco_annotation._shapely_annotation._finalize_xywh(annotation_xywh[annotation_id - 1])
-            else:
-                bbox = coco_annotation.bbox
             # create coco annotation object
             out_annotation = {
                 "iscrowd": coco_annotation.iscrowd,
                 "image_id": image_id,
-                "bbox": bbox,
+                "bbox": coco_annotation.bbox,
                 "segmentation": coco_annotation.segmentation,
                 "category_id": coco_annotation.category_id,
                 "id": annotation_id,
@@ -2108,8 +2041,7 @@ def add_bbox_and_area_to_coco(
 
         # assign annotation area
         if add_area:
-            shapely_multipolygon = get_shapely_multipolygon(coco_segmentation=annotation["segmentation"])
-            annotations[ind]["area"] = shapely_multipolygon.area
+            annotations[ind]["area"] = float(polygon_areas([clean_polygons(annotation["segmentation"])])[0])
 
     coco_dict["annotations"] = annotations
     save_json(coco_dict, target_coco_path)

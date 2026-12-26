@@ -8,11 +8,10 @@ from typing import Any, Literal, overload
 
 import numpy as np
 from PIL import Image
-from shapely.errors import TopologicalError
 
 from sahi.annotation import BoundingBox
 from sahi.logger import logger
-from sahi.utils.coco import Coco, CocoAnnotation, CocoImage, create_coco_dict
+from sahi.utils.coco import Coco, CocoAnnotation, CocoImage, create_coco_dict, measure_areas
 from sahi.utils.cv import IMAGE_EXTENSIONS_LOSSY, read_image_as_pil
 from sahi.utils.file import load_json, save_json
 from sahi.utils.progress import progress
@@ -155,6 +154,7 @@ def _prepare_coco_annotations(coco_annotation_list: list[CocoAnnotation]) -> _Pr
     A degenerate or sub-pixel annotation has area 0 (and no bbox when it has no
     area at all), so there is nothing to slice and no area ratio to filter by.
     """
+    measure_areas(coco_annotation_list)
     annotations: list[CocoAnnotation] = []
     areas: list[float] = []
     boxes: list[tuple[float, float, float, float]] = []
@@ -180,12 +180,15 @@ def _slice_prepared_annotations(
         & (boxes[:, 2] > slice_bbox[0])
         & (boxes[:, 3] > slice_bbox[1])
     )
-    sliced_coco_annotation_list: list[CocoAnnotation] = []
-    for ind in np.flatnonzero(inside).tolist():
-        sliced_coco_annotation = annotations[ind].get_sliced_coco_annotation(slice_bbox)
-        if sliced_coco_annotation.area / areas[ind] >= min_area_ratio:
-            sliced_coco_annotation_list.append(sliced_coco_annotation)
-    return sliced_coco_annotation_list
+    indices = np.flatnonzero(inside).tolist()
+    sliced = [annotations[ind].get_sliced_coco_annotation(slice_bbox) for ind in indices]
+    measure_areas(sliced)
+    return [
+        annotation
+        for ind, annotation in zip(indices, sliced)
+        # the boxes can overlap while the polygon stays outside the slice, which leaves no bbox
+        if annotation.bbox and annotation.area / areas[ind] >= min_area_ratio
+    ]
 
 
 class SlicedImage:
@@ -558,26 +561,23 @@ def slice_coco(
         image_path: str = os.path.join(image_dir, coco_image.file_name)
         # get annotation json list corresponding to selected coco image
         # slice image
-        try:
-            slice_image_result = slice_image(
-                image=image_path,
-                coco_annotation_list=coco_image.annotations,
-                output_file_name=f"{Path(coco_image.file_name).stem}_{idx}",
-                output_dir=output_dir,
-                slice_height=slice_height,
-                slice_width=slice_width,
-                overlap_height_ratio=overlap_height_ratio,
-                overlap_width_ratio=overlap_width_ratio,
-                min_area_ratio=min_area_ratio,
-                out_ext=out_ext,
-                verbose=verbose,
-                exif_fix=exif_fix,
-                ignore_negative_samples=bool(ignore_negative_samples),
-            )
-            # append slice outputs
-            sliced_coco_images.extend(slice_image_result.coco_images)
-        except TopologicalError:
-            logger.warning(f"Invalid annotation found, skipping this image: {image_path}")
+        slice_image_result = slice_image(
+            image=image_path,
+            coco_annotation_list=coco_image.annotations,
+            output_file_name=f"{Path(coco_image.file_name).stem}_{idx}",
+            output_dir=output_dir,
+            slice_height=slice_height,
+            slice_width=slice_width,
+            overlap_height_ratio=overlap_height_ratio,
+            overlap_width_ratio=overlap_width_ratio,
+            min_area_ratio=min_area_ratio,
+            out_ext=out_ext,
+            verbose=verbose,
+            exif_fix=exif_fix,
+            ignore_negative_samples=bool(ignore_negative_samples),
+        )
+        # append slice outputs
+        sliced_coco_images.extend(slice_image_result.coco_images)
 
     # create and save coco dict
     ignore_negative_samples_val: bool = ignore_negative_samples if ignore_negative_samples is not None else False
