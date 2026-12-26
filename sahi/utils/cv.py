@@ -96,15 +96,10 @@ def crop_object_predictions(
     for ind, object_prediction in enumerate(object_prediction_list):
         bbox = object_prediction.bbox.to_xyxy()
         category_id = object_prediction.category.id
-        # crop detections
-        # deepcopy crops so that the original is not altered
-        cropped_img = copy.deepcopy(
-            image[
-                int(bbox[1]) : int(bbox[3]),
-                int(bbox[0]) : int(bbox[2]),
-                :,
-            ]
-        )
+        cropped_img = image[int(bbox[1]) : int(bbox[3]), int(bbox[0]) : int(bbox[2])]
+        # a zero-area or sub-pixel box has no pixels to save
+        if cropped_img.size == 0:
+            continue
         save_path = os.path.join(
             output_dir,
             file_name + "_box" + str(ind) + "_class" + str(category_id) + "." + export_format,
@@ -250,7 +245,9 @@ _ARRAY_DECODE_MODES = frozenset({"1", "L", "LA", "P", "PA", "RGB", "RGBA"})
 def _to_rgb(image: Image.Image) -> Image.Image:
     """Convert to RGB. Pillow clips 16-bit gray at 255, so its high byte is kept first, as OpenCV does."""
     if image.mode.startswith("I;16"):
-        image = Image.fromarray((np.asarray(image) >> 8).astype(np.uint8))
+        gray = Image.fromarray((np.asarray(image) >> 8).astype(np.uint8))
+        gray.info = {key: value for key, value in image.info.items() if key != "transparency"}
+        image = gray
     return image.convert("RGB")
 
 

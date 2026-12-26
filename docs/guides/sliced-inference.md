@@ -126,36 +126,29 @@ A preset is a ready-made set of settings for one goal, a starting point without 
 ```python
 from sahi import AutoDetectionModel
 from sahi.predict import get_sliced_prediction
-from sahi.presets import load_preset
 
-# the model settings go to from_pretrained, the prediction settings to get_sliced_prediction
-preset = load_preset("balanced")
-detection_model = AutoDetectionModel.from_pretrained(
-    model_type="ultralytics",
-    model_path="yolo26n.pt",
-    **preset.model,
-)
-result = get_sliced_prediction("image.jpg", detection_model, **preset.predict)
+detection_model = AutoDetectionModel.from_pretrained("ultralytics", "yolo26n.pt", preset="balanced")
+result = get_sliced_prediction("image.jpg", detection_model)
 
-# arguments you pass yourself win over the preset, the rest stays
-result = get_sliced_prediction("image.jpg", detection_model, **{**preset.predict, "batch_size": 4})
+# your own values win, the rest still comes from the preset
+result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
 ```
 
 | Preset | What it does | Best for | Speed\* |
 | --- | --- | --- | --- |
-| `balanced` | Slices of 640 in batches of 8, plus the full image resized to 640 | General use. Finds as many large objects as the defaults | about 2x to 3x |
-| `fast` | Slices of 640 in batches of 8, without the full image | Speed, when large objects matter less | 2x to 7x |
-| `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 in batches of 8 | Few false detections, when large objects matter less | 2.5x to 4.5x |
+| `balanced` | Slices of 640 in batches of 8, plus the full image resized to 640 | General use. Finds as many large objects as the defaults | 1.7x to 3.4x |
+| `fast` | Slices of 640 in batches of 8, without the full image | Video and edge devices, when large objects matter less | 2x to 7x |
+| `precise` | Only the full image resized to 1920. Images larger than 1920 also get slices of 1920 in batches of 8 | Small objects in drone, satellite or inspection images, with few false detections | 1.9x to 4.5x |
 
-All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win over it. Presets are tuned for the models SAHI runs through Ultralytics, such as YOLO and RT-DETR. With other models, or a model you pass in yourself, `sahi predict` only takes the slice and batch settings, and in Python you pass only `preset.predict`.
+All presets run Ultralytics models in FP16 on an NVIDIA GPU. The `sahi predict` command takes the same presets with `--preset`, and the options you type win. Presets are tuned for the models SAHI runs through Ultralytics, such as YOLO and RT-DETR. Other models only take the slice and batch settings.
 
-\* Compared with `get_sliced_prediction` without a preset, which runs the slices one at a time. Measured on drone images with YOLO26 models on an NVIDIA GPU.
+\* Compared with `get_sliced_prediction` without a preset, which runs the slices one at a time. Measured on drone images with YOLO26 models on NVIDIA GPUs. The gain depends on the GPU and the model.
 
 The presets assume a model trained at 640x640. Pass `image_size` as well if yours was trained at another size. RT-DETR
 models and exports without `dynamic=True` can miss many objects with `precise`. `precise` scales the image up to 1920, which helps
 with small objects but makes large objects harder to find, so use it when the objects you care about are small.
 
-To use your own settings, put them in a YAML file and pass its path, `load_preset("my_preset.yaml")` or `--preset my_preset.yaml`. Every line is optional.
+To use your own settings, put them in a YAML file and pass its path, `preset="my_preset.yaml"` or `--preset my_preset.yaml`. Every line is optional.
 For example, this file slices at 640 and also runs the full image at 1920:
 
 ```yaml

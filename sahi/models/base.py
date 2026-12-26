@@ -4,7 +4,8 @@ Provides a unified interface for loading, inference, and prediction conversion
 across different detection frameworks.
 """
 
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -31,6 +32,8 @@ class DetectionModel:
 
     required_packages: list[str] | None = None
     requires_contiguous_input: bool = True
+    # slice and batch settings that sliced prediction uses for the arguments that are not given
+    preset: Mapping[str, Any] = MappingProxyType({})
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Give a new inference implementation contiguous images unless it explicitly opts out."""
