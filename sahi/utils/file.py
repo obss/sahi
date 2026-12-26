@@ -80,8 +80,9 @@ def save_yaml(data: dict, save_path: str | Path) -> None:
 
 def _yaml_value(text: str) -> Any:
     text = text.strip()
-    if text[:1] not in ("'", '"'):
-        text = re.split(r"\s#", text, maxsplit=1)[0].strip()  # drop a trailing comment
+    # drop a trailing comment, but keep a "#" inside a quoted value or list item
+    quoted = r"""(?:^|[\[,])\s*(?:"(?:\\.|[^"\\])*"|'(?:''|[^'])*')"""
+    text = re.sub(rf"({quoted})|(?:^|\s)#.*", lambda match: match[1] or "", text).strip()
     if text.lower() in ("", "~", "null"):
         return None
     if text.lower() in ("true", "false"):

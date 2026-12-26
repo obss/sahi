@@ -183,7 +183,12 @@ def _slice_prepared_annotations(
     indices = np.flatnonzero(inside).tolist()
     sliced = [annotations[ind].get_sliced_coco_annotation(slice_bbox) for ind in indices]
     measure_areas(sliced)
-    return [annotation for ind, annotation in zip(indices, sliced) if annotation.area / areas[ind] >= min_area_ratio]
+    return [
+        annotation
+        for ind, annotation in zip(indices, sliced)
+        # the boxes can overlap while the polygon stays outside the slice, which leaves no bbox
+        if annotation.bbox and annotation.area / areas[ind] >= min_area_ratio
+    ]
 
 
 class SlicedImage:
