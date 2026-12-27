@@ -100,6 +100,21 @@ def test_object_prediction_list_conversion() -> None:
 
 
 @pytest.mark.parametrize(
+    ("first", "second", "area", "intersection"),
+    [
+        pytest.param(np.array([0, 0, 10, 10], np.uint8), np.array([20, 0, 30, 10], np.uint8), 100, 0, id="apart"),
+        pytest.param(
+            np.array([0, 0, 512, 512], np.uint16), np.array([0, 0, 256, 512], np.uint16), 262144, 131072, id="large"
+        ),
+        pytest.param(np.array([0, 0, 8.5, 2], np.float16), np.array([8, 0, 9, 2], np.float16), 17, 1, id="fractional"),
+    ],
+)
+def test_box_areas(first: np.ndarray, second: np.ndarray, area: float, intersection: float) -> None:
+    assert postprocess_utils.calculate_area(first) == area
+    assert postprocess_utils.calculate_intersection_area(first, second) == intersection
+
+
+@pytest.mark.parametrize(
     ("box2", "metric", "threshold", "expected"),
     [
         pytest.param([0, 0, 10, 10], "IOU", 1.0, True, id="identical"),
