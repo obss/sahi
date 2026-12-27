@@ -191,6 +191,11 @@ def get_prediction(
     )
 
 
+def _first_given(*values: Any) -> Any:
+    """Return the first value that is not None."""
+    return next((value for value in values if value is not None), None)
+
+
 def get_sliced_prediction(
     image: str | np.ndarray | Image.Image,
     detection_model: DetectionModel | None = None,
@@ -198,7 +203,7 @@ def get_sliced_prediction(
     slice_width: int | None = None,
     overlap_height_ratio: float = 0.2,
     overlap_width_ratio: float = 0.2,
-    perform_standard_pred: bool = True,
+    perform_standard_pred: bool | None = None,
     postprocess_type: str = "GREEDYNMM",
     postprocess_match_metric: str = "IOS",
     postprocess_match_threshold: float = 0.5,
@@ -212,7 +217,7 @@ def get_sliced_prediction(
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
     progress_callback: Callable | None = None,
-    batch_size: int = 1,
+    batch_size: int | None = None,
     force_postprocess_type: bool = False,
     confidence_threshold: float | None = None,
     standard_pred_image_size: int | None = None,
@@ -223,6 +228,7 @@ def get_sliced_prediction(
         image: str or np.ndarray
             Location of image or numpy image matrix to slice
         detection_model: model.DetectionModel
+            Arguments that are not given come from the ``preset`` the model was loaded with, if any.
         slice_height: int
             Height of each slice.  Defaults to ``None``.
         slice_width: int
@@ -311,10 +317,16 @@ def get_sliced_prediction(
             object_prediction_list: a list of sahi.prediction.ObjectPrediction
             durations_in_seconds: a dict containing elapsed times for profiling
     """
-    if batch_size < 1:
-        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
     if detection_model is None:
         raise ValueError("detection_model must be provided for sliced prediction")
+    preset = detection_model.preset
+    slice_height = _first_given(slice_height, preset.get("slice_height"))
+    slice_width = _first_given(slice_width, preset.get("slice_width"))
+    batch_size = _first_given(batch_size, preset.get("batch_size"), 1)
+    if batch_size < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+    perform_standard_pred = _first_given(perform_standard_pred, preset.get("perform_standard_pred"), True)
+    standard_pred_image_size = _first_given(standard_pred_image_size, preset.get("standard_pred_image_size"))
     # check the given type before slicing, and before the low confidence and OBB switches replace it
     if postprocess_type not in POSTPROCESS_NAME_TO_CLASS.keys():
         raise ValueError(
@@ -491,7 +503,7 @@ def get_slice_predictions(
     auto_slice_resolution: bool = True,
     exclude_classes_by_name: list[str] | None = None,
     exclude_classes_by_id: list[int] | None = None,
-    batch_size: int = 1,
+    batch_size: int | None = None,
     confidence_threshold: float | None = None,
 ) -> list[SlicePrediction]:
     """Predict every slice of an image and return each slice's predictions, without merging them.
@@ -538,10 +550,14 @@ def get_slice_predictions(
         >>> merge = GreedyNMMPostprocess(match_threshold=0.3, match_metric="IOU")
         >>> merged = merge([p for s in slices for p in s.object_prediction_list])
     """
-    if batch_size < 1:
-        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
     if detection_model is None:
         raise ValueError("detection_model must be provided for sliced prediction")
+    preset = detection_model.preset
+    slice_height = _first_given(slice_height, preset.get("slice_height"))
+    slice_width = _first_given(slice_width, preset.get("slice_width"))
+    batch_size = _first_given(batch_size, preset.get("batch_size"), 1)
+    if batch_size < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
 
     original_confidence_threshold = detection_model.confidence_threshold
     if confidence_threshold is not None:
@@ -665,8 +681,8 @@ def predict(
     no_standard_prediction: bool = False,
     no_sliced_prediction: bool = False,
     image_size: int | None = None,
-    slice_height: int = 512,
-    slice_width: int = 512,
+    slice_height: int | None = None,
+    slice_width: int | None = None,
     overlap_height_ratio: float = 0.2,
     overlap_width_ratio: float = 0.2,
     postprocess_type: str = "GREEDYNMM",
@@ -693,7 +709,9 @@ def predict(
     exclude_classes_by_name: list[str] | None = None,
     exclude_classes_by_id: list[int] | None = None,
     progress_bar: bool = False,
-    batch_size: int = 1,
+    batch_size: int | None = None,
+    standard_pred_image_size: int | None = None,
+    preset: str | None = None,
     **kwargs: Any,
 ) -> dict | None:
     """Performs prediction for all present images in given folder.
@@ -801,11 +819,18 @@ def predict(
             Whether to show a progress bar. Default is False.
         batch_size: int
             Batch size for processing images. Default is 1.
+        standard_pred_image_size: int
+            Input size of the standard prediction that is added to the sliced one. Default is image_size.
+        preset: str
+            Settings for one goal: "balanced", "fast", "precise" or a YAML file. None (default) changes nothing.
+            Arguments you pass yourself win.
         **kwargs: Additional keyword arguments passed to the prediction pipeline.
     """
     # assert prediction type
     if no_standard_prediction and no_sliced_prediction:
         raise ValueError("'no_standard_prediction' and 'no_sliced_prediction' cannot be True at the same time.")
+    if preset is not None and detection_model is not None:
+        raise ValueError("pass 'preset' to AutoDetectionModel.from_pretrained when you load the model yourself")
 
     # for profiling
     durations_in_seconds = dict()
@@ -860,9 +885,12 @@ def predict(
             category_remapping=model_category_remapping,
             load_at_init=False,
             image_size=image_size,
+            preset=preset,
             **kwargs,
         )
         detection_model.load_model()
+    slice_height = _first_given(slice_height, detection_model.preset.get("slice_height"), 512)
+    slice_width = _first_given(slice_width, detection_model.preset.get("slice_width"), 512)
     time_end = time.time() - time_start
     durations_in_seconds["model_load"] = time_end
 
@@ -926,7 +954,7 @@ def predict(
                 slice_width=slice_width,
                 overlap_height_ratio=overlap_height_ratio,
                 overlap_width_ratio=overlap_width_ratio,
-                perform_standard_pred=not no_standard_prediction,
+                perform_standard_pred=False if no_standard_prediction else None,
                 postprocess_type=postprocess_type,
                 postprocess_match_metric=postprocess_match_metric,
                 postprocess_match_threshold=postprocess_match_threshold,
@@ -936,6 +964,7 @@ def predict(
                 exclude_classes_by_id=exclude_classes_by_id,
                 progress_bar=progress_bar,
                 batch_size=batch_size,
+                standard_pred_image_size=standard_pred_image_size,
                 force_postprocess_type=force_postprocess_type,
             )
             object_prediction_list = prediction_result.object_prediction_list
