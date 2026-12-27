@@ -222,7 +222,7 @@ sahi coco slice --image_dir dir/to/images \
 
 **输出：**
 
-- `--out_dir output/folder` - 指定输出目录
+- `--output_dir output/folder` - 指定输出目录
 
 ---
 
@@ -245,7 +245,7 @@ sahi coco yolo --image_dir dir/to/images \
 ### 参数
 
 - `--train_split 0.9` - 设置训练集划分比例（默认：0.9）
-- `--out_dir output/folder` - 指定输出目录
+- `--project output/folder` - 指定输出目录
 
 ---
 
@@ -318,11 +318,11 @@ sahi coco analyse --dataset_json_path dataset.json \
 
 **附加图表：**
 
-- `--extraplots` - 生成额外的 mAP 柱状图和标注面积统计
+- `--no_extraplots` - 不生成额外的 mAP 柱状图和标注面积统计
 
 **面积区间：**
 
-- `--areas "[1024 9216 10000000000]"` - 定义分析的面积区间（默认：COCO 的小/中/大面积）
+- `--areas "[1024, 9216, 10000000000]"` - 定义分析的面积区间（默认：COCO 的小/中/大面积）
 
 ---
 
