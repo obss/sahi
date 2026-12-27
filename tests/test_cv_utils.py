@@ -34,7 +34,7 @@ from sahi.utils.cv import (
     visualize_prediction,
     yolo_bbox_to_voc_bbox,
 )
-from sahi.utils.shapely import ShapelyAnnotation
+from sahi.utils.polygon import polygon_areas
 
 LOCAL_IMAGES = [
     "tests/data/coco_utils/terrain1.jpg",
@@ -143,7 +143,7 @@ def test_get_coco_segmentation_from_bool_mask_follows_pixel_edges() -> None:
     mask[2:6, 1:5] = True  # 4x4 pixels, x 1..4 and y 2..5
     segmentation = get_coco_segmentation_from_bool_mask(mask)
     assert get_bbox_from_coco_segmentation(segmentation) == [1, 2, 5, 6]
-    assert ShapelyAnnotation.from_coco_segmentation(segmentation).area == 16
+    assert polygon_areas([segmentation]) == [16]
 
     # thin parts and single pixels are kept instead of collapsing to a line or a point
     mask = np.zeros((4, 4), dtype=bool)

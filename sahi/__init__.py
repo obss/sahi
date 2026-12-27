@@ -20,7 +20,7 @@ try:
 except importlib_metadata.PackageNotFoundError:
     __version__ = "development"
 
-# Lazy imports -- heavy modules (cv2, shapely) are only
+# Lazy imports -- heavy modules (cv2) are only
 # loaded when the user actually accesses one of these names.
 _LAZY_IMPORTS = {
     "BoundingBox": "sahi.annotation",

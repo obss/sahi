@@ -12,7 +12,6 @@ import pytest
 import sahi
 from sahi.annotation import BoundingBox, Category, Mask, ObjectAnnotation
 from sahi.prediction import ObjectPrediction
-from sahi.utils.shapely import ShapelyAnnotation
 
 # a 4 by 3 rectangle at (2, 1) in a 10 by 12 image
 SEGMENTATION = [[2.0, 1.0, 6.0, 1.0, 6.0, 4.0, 2.0, 4.0]]
@@ -159,7 +158,6 @@ def test_object_annotation_constructors_agree(cls: type[ObjectAnnotation]) -> No
         cls(segmentation=np.array(SEGMENTATION), **kwargs),
         cls.from_coco_segmentation(segmentation=SEGMENTATION, **kwargs),
         cls.from_coco_annotation_dict({"segmentation": SEGMENTATION, "category_id": 1}, FULL_SHAPE, "box"),
-        cls.from_shapely_annotation(ShapelyAnnotation.from_coco_segmentation(SEGMENTATION), **kwargs),
         cls.from_bool_mask(bool_mask, **kwargs),
         cls.from_imantics_annotation(
             SimpleNamespace(category=SimpleNamespace(id=1, name="box"), mask=SimpleNamespace(array=bool_mask)),
@@ -208,7 +206,7 @@ def test_object_annotation_clamps_boxes_outside_image(bbox: list[int], expected:
 @pytest.mark.parametrize("with_mask", [False, True], ids=["bbox", "mask"])
 @pytest.mark.parametrize("cls", [ObjectAnnotation, ObjectPrediction])
 def test_object_annotation_conversions(cls: type[ObjectAnnotation], with_mask: bool) -> None:
-    """Export to COCO and shapely, copy and shift, with and without a mask."""
+    """Export to COCO, copy and shift, with and without a mask."""
     geometry: dict[str, Any] = {"segmentation": SEGMENTATION} if with_mask else {"bbox": [2, 1, 6, 4]}
     annotation = cls(**geometry, category_id=1, category_name="box", shift_amount=[3, 5], full_shape=FULL_SHAPE)
 
@@ -221,8 +219,6 @@ def test_object_annotation_conversions(cls: type[ObjectAnnotation], with_mask: b
     coco_prediction = annotation.to_coco_prediction()
     assert coco_prediction.bbox == [2, 1, 4, 3]
     assert coco_prediction.score == (0.0 if cls is ObjectPrediction else 1)
-
-    assert annotation.to_shapely_annotation().to_xyxy() == [2, 1, 6, 4]
 
     copy = annotation.deepcopy()
     assert copy is not annotation
