@@ -6,7 +6,8 @@ import json
 import re
 import sys
 from collections.abc import Callable, Mapping
-from typing import Any, NoReturn
+from types import UnionType
+from typing import Any, NoReturn, Union, get_args, get_origin
 
 _FLAG = re.compile(r"^--?[a-zA-Z]")
 
@@ -43,6 +44,18 @@ def _usage(name: str, target: Any) -> str:
             params.append(f"--{param.name}" if required else f"[--{param.name}={param.default!r}]")
     summary = (inspect.getdoc(target) or "").split("\n\n")[0]
     return f"Usage: {name} {' '.join(params)}\n\n{summary}".rstrip()
+
+
+def _as_list(value: Any, annotation: Any) -> Any:
+    """Make a list of the value of a list parameter, as one item is read as a number or text."""
+    options = get_args(annotation) if get_origin(annotation) in (Union, UnionType) else (annotation,)
+    if type(value) in options or not any(option is list or get_origin(option) is list for option in options):
+        return value
+    if isinstance(value, str):  # also a list that is no Python literal, like ``person,traffic light``
+        return [item.strip() for item in value.strip("[]").split(",")]
+    if isinstance(value, (tuple, set)):
+        return list(value)
+    return [value] if type(value) in (int, float) else value
 
 
 def _call(name: str, func: Callable, args: list[str]) -> Any:
@@ -86,10 +99,12 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
         elif param.kind is param.POSITIONAL_OR_KEYWORD:
             break
     try:
-        signature.bind(*ordered, *positional, **keywords)
+        bound = signature.bind(*ordered, *positional, **keywords)
     except TypeError as error:
         _fail(str(error), _usage(name, func))
-    return func(*ordered, *positional, **keywords)
+    for key, value in bound.arguments.items():
+        bound.arguments[key] = _as_list(value, signature.parameters[key].annotation)
+    return func(*bound.args, **bound.kwargs)
 
 
 def _one_line(value: Any) -> str:

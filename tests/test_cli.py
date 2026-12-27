@@ -176,6 +176,19 @@ COMMANDS = {
             "count: 1\nname:  two\nrest:  [3, 4]\nflag:  true\nitems: null",
             id="rest",
         ),
+        pytest.param(
+            ["command", "1", "--items", "traffic light"],
+            'count: 1\nname:  x\nrest:  []\nflag:  true\nitems: ["traffic light"]',
+            id="one-item",
+        ),
+        pytest.param(
+            ["command", "1", "--items=0"], "count: 1\nname:  x\nrest:  []\nflag:  true\nitems: [0]", id="one-number"
+        ),
+        pytest.param(
+            ["command", "1", "--items", "person,traffic light"],
+            'count: 1\nname:  x\nrest:  []\nflag:  true\nitems: ["person", "traffic light"]',
+            id="comma-items",
+        ),
         pytest.param(["kwargs", "--anything", "a b", "--nothing"], "anything: a b\nthing:    false", id="kwargs"),
         pytest.param(["kwargs", "--value", "(1, 'a\\nb')"], '[1, "a\\nb"]', id="tuple"),
         pytest.param(["kwargs", "--value", "{}"], "{}", id="empty-dict"),
