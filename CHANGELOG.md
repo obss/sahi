@@ -1,5 +1,49 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.19.0 Release Notes
+
+A release that drops shapely, adds presets for sliced prediction, makes COCO loading and slicing faster and fixes COCO categories, polygons, 16-bit images and folder runs.
+
+### ✨ New
+
+- **SAHI no longer needs `shapely`** ([#1642](https://github.com/obss/sahi/pull/1642)). A small built-in polygon module cuts, measures and merges the outlines. SAHI now lists 3 dependencies instead of 4: `opencv-python`, `pillow` and `numpy`.
+- **Presets set up sliced prediction with one argument** ([#1612](https://github.com/obss/sahi/pull/1612)). Pass `preset="balanced"`, `"fast"`, `"precise"` or your own YAML file to `AutoDetectionModel.from_pretrained`, or `--preset` to `sahi predict`. Values you pass yourself win. On drone images with YOLO26 models on a GPU, `balanced` is 1.7x to 3.4x faster than the defaults.
+- **`get_slice_predictions` returns the predictions of each slice before they are merged** ([#1629](https://github.com/obss/sahi/pull/1629)), so you can see which slice found an object or merge them your own way.
+- **The Atto, Femto, Pico, XLarge and 2XLarge RF-DETR models load by name** ([#1636](https://github.com/obss/sahi/pull/1636)). They need `rfdetr[plus]`.
+
+### ⚡ Performance
+
+- **COCO datasets with polygons load and slice faster** ([#1642](https://github.com/obss/sahi/pull/1642)). In our test, loading takes 87 ms instead of 398 ms and slicing 2.2 s instead of 3.7 s. NMS on 100,000 boxes takes 89 ms instead of 168 ms.
+- **`update_categories` copies only the annotations it changes** ([#1638](https://github.com/obss/sahi/pull/1638)), 10 ms instead of 104 ms in our test.
+
+### 👀 Worth knowing
+
+- **The shapely helpers are gone** ([#1642](https://github.com/obss/sahi/pull/1642)): `ShapelyAnnotation`, `from_shapely_annotation`, `to_shapely_annotation` and the `sahi.utils.shapely` module. If your code imported `shapely` because SAHI installed it, install it yourself now.
+- **A few sliced annotations get a slightly different box** ([#1642](https://github.com/obss/sahi/pull/1642)), only where the outline crosses itself. In our test it was 14 of 42,616.
+- **`predict` raises an error when it gets both a loaded model and a preset** ([#1612](https://github.com/obss/sahi/pull/1612)). Give the preset to `from_pretrained` in that case.
+
+### 🐛 Fixes
+
+- **COCO polygons with fewer than 3 points are skipped** ([#1642](https://github.com/obss/sahi/pull/1642)) instead of stopping the run.
+- **16-bit grayscale PNG images are turned by their EXIF orientation again** ([#1641](https://github.com/obss/sahi/pull/1641)).
+- **`update_categories` gives the right labels after upsampling** ([#1638](https://github.com/obss/sahi/pull/1638)). Images that appear more than once were remapped more than once.
+- **Annotations that miss the slice are left out with `min_area_ratio=0`** ([#1639](https://github.com/obss/sahi/pull/1639)). They were exported with an empty box that SAHI could not load again.
+- **`remapping_dict` can list only some of the categories** ([#1630](https://github.com/obss/sahi/pull/1630)). The others keep their id.
+- **`Coco.stats` is calculated again after adding an image or a category** ([#1631](https://github.com/obss/sahi/pull/1631)).
+- **`Coco.merge` leaves the dataset you pass in unchanged** ([#1634](https://github.com/obss/sahi/pull/1634)).
+- **YAML comments after quoted and empty values are read correctly** ([#1632](https://github.com/obss/sahi/pull/1632)).
+- **`sahi predict` on a folder skips files that only have an image extension inside their name** ([#1633](https://github.com/obss/sahi/pull/1633)), such as `a.tif.aux.xml`.
+- **`crop_object_predictions` skips empty crops** ([#1635](https://github.com/obss/sahi/pull/1635)).
+
+### 📚 Documentation
+
+- **The sliced inference guide explains the presets** ([#1612](https://github.com/obss/sahi/pull/1612)) and which one fits which images, in English, Turkish and Chinese.
+- **The `slice_coco` examples show the output arguments** ([#1637](https://github.com/obss/sahi/pull/1637)).
+
+### 🙏 Thanks
+
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@Ishaan3H](https://github.com/Ishaan3H), [@M-Colley](https://github.com/M-Colley), [@alierguney1](https://github.com/alierguney1), [@RajChaudhary01](https://github.com/RajChaudhary01), [@prabaljainn](https://github.com/prabaljainn), [@UmerMustafa00](https://github.com/UmerMustafa00), [@sinanonur](https://github.com/sinanonur) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+
 ## 🚀 SAHI v0.18.0 Release Notes
 
 A release that drops three dependencies, picks devices more reliably, runs box merging on the device of the model, closes exported videos as soon as `predict` returns and fixes 16-bit images, FiftyOne, error analysis, COCO exports, export names and YOLOv5 thresholds.
