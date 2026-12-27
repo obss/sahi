@@ -222,7 +222,7 @@ Görselleri ve COCO annotation'larını dilimler, çıktı klasörüne dışa ak
 
 **Çıktı:**
 
-- `--out_dir output/folder` - Çıktı dizinini belirtir
+- `--output_dir output/folder` - Çıktı dizinini belirtir
 
 ---
 
@@ -245,7 +245,7 @@ COCO veri kümesini YOLO formatına dönüştürür ve `runs/coco2yolo/exp` klas
 ### Parametreler
 
 - `--train_split 0.9` - Eğitim bölme oranını belirler (varsayılan: 0.9)
-- `--out_dir output/folder` - Çıktı dizinini belirtir
+- `--project output/folder` - Çıktı dizinini belirtir
 
 ---
 
@@ -318,11 +318,11 @@ Kapsamlı hata analizi grafikleri oluşturur ve bunları belirtilen klasöre akt
 
 **Ek Grafikler:**
 
-- `--extraplots` - Ek mAP çubuk grafikleri ve annotation alanı istatistikleri oluşturur
+- `--no_extraplots` - Ek mAP çubuk grafikleri ve annotation alanı istatistikleri oluşturmaz
 
 **Alan Bölgeleri:**
 
-- `--areas "[1024 9216 10000000000]"` - Analiz için alan bölgelerini tanımlar (varsayılan: küçük/orta/büyük COCO alanları)
+- `--areas "[1024, 9216, 10000000000]"` - Analiz için alan bölgelerini tanımlar (varsayılan: küçük/orta/büyük COCO alanları)
 
 ---
 

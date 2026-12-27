@@ -236,7 +236,7 @@ Slices images and COCO annotations, exporting them to the output folder.
 
 **Output:**
 
-- `--out_dir output/folder` - Specify output directory
+- `--output_dir output/folder` - Specify output directory
 
 ---
 
@@ -261,7 +261,7 @@ folder.
 ### Parameters
 
 - `--train_split 0.9` - Set training split ratio (default: 0.9)
-- `--out_dir output/folder` - Specify output directory
+- `--project output/folder` - Specify output directory
 
 ---
 
@@ -340,11 +340,11 @@ folder.
 
 **Additional Plots:**
 
-- `--extraplots` - Generate extra mAP bar plots and annotation area statistics
+- `--no_extraplots` - Do not generate the extra mAP bar plots and annotation area statistics
 
 **Area Regions:**
 
-- `--areas "[1024 9216 10000000000]"` - Define area regions for analysis
+- `--areas "[1024, 9216, 10000000000]"` - Define area regions for analysis
   (default: small/medium/large COCO areas)
 
 ---
