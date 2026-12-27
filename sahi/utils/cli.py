@@ -6,8 +6,7 @@ import json
 import re
 import sys
 from collections.abc import Callable, Mapping
-from types import UnionType
-from typing import Any, NoReturn, Union, get_args, get_origin
+from typing import Any, NoReturn
 
 _FLAG = re.compile(r"^--?[a-zA-Z]")
 
@@ -49,18 +48,18 @@ def _usage(name: str, target: Any) -> str:
 def _read(text: str, param: inspect.Parameter | None) -> Any:
     """Read the value of a parameter: text as typed, a list also from a single item, the rest as a literal."""
     value = parse_value(text)
-    annotation = param.annotation if param else None
-    if annotation in (str, str | None):  # a name can be 2024 or exp#2, only None and quotes change it
-        return value if value is None or (isinstance(value, str) and text[:1] in ("'", '"')) else text
-    options = get_args(annotation) if get_origin(annotation) in (Union, UnionType) else (annotation,)
-    lists = [option for option in options if option is list or get_origin(option) is list]
-    if not lists or value is None or type(value) in (bool, *options):
+    if value is None or not param:
+        return value
+    if param.annotation in (str, str | None):  # a name can be 2024 or exp#2, only quotes change it
+        return value if text[:1] in ("'", '"') else text
+    kind = str(param.annotation)
+    if "list" not in kind:
         return value
     if isinstance(value, str):  # also a list that is no Python literal, like ``person,traffic light``
         value = [item.strip() for item in value.strip("[]").split(",")]
-    items = list(value) if isinstance(value, (list, tuple, set)) else [value]
+    items = value if isinstance(value, (list, tuple, set)) else [value]
     # a class can have a number as its name
-    return [str(item) for item in items] if str in get_args(lists[0]) else items
+    return [str(item) if "list[str]" in kind else item for item in items]
 
 
 def _call(name: str, func: Callable, args: list[str]) -> Any:
