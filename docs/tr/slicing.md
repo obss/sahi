@@ -48,6 +48,8 @@ coco_dict, coco_path = slice_coco(
 )
 ```
 
+Bir dilimde alanının %10'undan azı kalan annotation'lar çıkarılır. Bunu `min_area_ratio` ile değiştirebilirsiniz, örneğin `min_area_ratio=0.3`.
+
 ### Etkileşimli İnceleme
 
 Farklı dilimleme parametreleriyle denemeler yapıp etkilerini görmek ister misiniz? Uygulamalı örnekler için [etkileşimli notebook'larımıza](notebooks.md) göz atın.
