@@ -4,6 +4,10 @@
 
 A release that drops shapely, adds presets for sliced prediction, makes COCO loading and slicing faster and fixes COCO categories, polygons, 16-bit images and folder runs.
 
+🎆 **Happy New Year!** Thank you to everyone who used SAHI, reported a problem or sent a fix this year. We wish you a healthy and happy new year, with every small object found. ✨
+
+![SAHI 0.19.0 speedups, and dependencies going from 7 in 0.17.0 to 4 in 0.18.0 and 3 in 0.19.0](https://github.com/obss/sahi/releases/download/0.19.0/sahi-0.19.0.png)
+
 ### ✨ New
 
 - **SAHI no longer needs `shapely`** ([#1642](https://github.com/obss/sahi/pull/1642)). A small built-in polygon module cuts, measures and merges the outlines. SAHI now lists 3 dependencies instead of 4: `opencv-python`, `pillow` and `numpy`.

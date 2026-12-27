@@ -12,6 +12,10 @@ tags:
 
 此版本去掉了 shapely，新增切片预测的预设，加快了 COCO 加载和切片，并修复了 COCO 类别、多边形、16 位图像和文件夹预测的问题。
 
+🎆 **新年快乐！** 感谢这一年里使用 SAHI、反馈问题或提交修复的每一个人。祝大家新的一年健康快乐，每个小目标都能被找到。✨
+
+![SAHI 0.19.0 的加速效果，以及依赖数量从 0.17.0 的 7 个减少到 0.18.0 的 4 个和 0.19.0 的 3 个](https://github.com/obss/sahi/releases/download/0.19.0/sahi-0.19.0.png)
+
 ### ✨ 新功能
 
 - **SAHI 不再需要 `shapely`** ([#1642](https://github.com/obss/sahi/pull/1642))。内置的小型多边形模块负责裁剪、计算面积和合并轮廓。SAHI 的依赖从 4 个减少到 3 个：`opencv-python`、`pillow` 和 `numpy`。
