@@ -147,13 +147,13 @@ pip install torch==2.1.2 torchvision==0.16.2 --index-url https://download.pytorc
 - Ultralytics:
 
 ```console
-pip install ultralytics>=8.3.161
+pip install "ultralytics>=8.3.161"
 ```
 
 - HuggingFace:
 
 ```console
-pip install transformers>=4.49.0 timm
+pip install "transformers>=4.49.0" timm
 ```
 
 - YOLOv5:
