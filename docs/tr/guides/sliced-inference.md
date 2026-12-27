@@ -90,6 +90,46 @@ Sliced Inference en çok şu durumlarda fayda sağlar:
 
 **Postprocessing eşiği**: `postprocess_match_threshold` tekrarlanan (duplicate) tespitlerin ne kadar agresif birleştirileceğini kontrol eder. Düşük değerler daha fazla birleştirir; yüksek değerler ayrı kutuları korur. Varsayılan 0.5 değeri çoğu durum için uygundur.
 
+## Ön ayarlar (Presets) { #presets }
+
+Ön ayar (preset), tek bir amaç için hazır bir ayar kümesidir. Her ayarı tek tek denemeden iyi bir başlangıç noktası verir:
+
+```python
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+
+detection_model = AutoDetectionModel.from_pretrained("ultralytics", "yolo26n.pt", preset="balanced")
+result = get_sliced_prediction("image.jpg", detection_model)
+
+# kendi verdiğiniz değerler önceliklidir, diğerleri ön ayardan gelir
+result = get_sliced_prediction("image.jpg", detection_model, batch_size=4)
+```
+
+| Ön ayar | Ne yapar | En uygun olduğu durum | Hız\* |
+| --- | --- | --- | --- |
+| `None` (varsayılan) | Dilim boyutu görsele göre seçilir, dilimler tek tek işlenir, ayrıca tüm görsel, FP32 ile | Mevcut kodlar, hiçbir şey değişmez | 1x |
+| `balanced` | 8'li batch'lerle 640'lık dilimler ve 640'a boyutlandırılmış tam görsel | Genel kullanım. Varsayılan ayarlar kadar büyük nesne bulur | 1,7x ile 3,4x arası |
+| `fast` | 8'li batch'lerle 640'lık dilimler, tam görsel yok | Video ve uç cihazlar, büyük nesneler daha az önemliyse | 2x ile 7x arası |
+| `precise` | Yalnızca 1920'ye boyutlandırılmış tam görsel. 1920'den büyük görsellerde ayrıca 8'li batch'lerle 1920'lik dilimler | Drone, uydu veya kalite kontrol görsellerindeki küçük nesneler, az yanlış tespitle | 1,9x ile 4,5x arası |
+
+Tüm ön ayarlar, NVIDIA GPU'da Ultralytics modellerini FP16 ile çalıştırır. `sahi predict` komutu aynı ön ayarları `--preset` ile alır ve yazdığınız seçenekler önceliklidir. Ön ayarlar, SAHI'nin Ultralytics ile çalıştırdığı YOLO ve RT-DETR gibi modeller için ayarlanmıştır. Diğer modeller yalnızca dilim ve batch ayarlarını alır.
+
+\* Dilimleri tek tek işleyen ön ayarsız `get_sliced_prediction` ile karşılaştırma. Drone görsellerinde, YOLO26 modelleriyle ve NVIDIA GPU'larda ölçülmüştür. Kazanç GPU'ya ve modele göre değişir.
+
+Ön ayarlar 640x640 boyutunda eğitilmiş bir model varsayar. Modeliniz başka bir boyutta eğitildiyse `image_size` değerini de verin. RT-DETR modelleri ve `dynamic=True` olmadan dışa aktarılan modeller `precise` ile birçok nesneyi kaçırabilir. `precise` görseli 1920'ye büyütür. Bu küçük nesnelerde yardımcı olur ama büyük nesneleri bulmayı zorlaştırır, bu yüzden önemsediğiniz nesneler küçükse kullanın.
+
+Kendi ayarlarınızı kullanmak için bir YAML dosyasına yazın ve yolunu verin, `preset="my_preset.yaml"` veya `--preset my_preset.yaml`. Her satır isteğe bağlıdır. Örneğin bu dosya 640'lık dilimler kullanır ve tam görseli ayrıca 1920'de çalıştırır:
+
+```yaml
+image_size: 640                # her dilim için model girdi boyutu
+half: true                     # FP16, yalnızca Ultralytics modelleri kullanır
+slice_height: 640
+slice_width: 640
+batch_size: 8                  # tek seferde işlenen dilim sayısı
+perform_standard_pred: true    # tam görseli de çalıştır
+standard_pred_image_size: 1920 # tam görsel için model girdi boyutu
+```
+
 ## Sonraki Adımlar
 
 - [Hızlı Başlangıç](../quick-start.md): SAHI'yi kullanmaya başlayın
