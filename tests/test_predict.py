@@ -9,6 +9,7 @@ from collections import Counter
 from os import path
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import cv2
 import numpy as np
@@ -297,13 +298,22 @@ def test_predict_video(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, file_nam
     capture.release()
 
 
+def test_predict_reports_failed_visual(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An error while saving the last visual in the background still reaches the caller."""
+    monkeypatch.setattr("sahi.predict.visualize_object_predictions", MagicMock(side_effect=OSError("disk full")))
+    source = tmp_path / "a.png"
+    Image.new("RGB", (20, 20)).save(source)
+    with pytest.raises(OSError, match="disk full"):
+        predict(detection_model=_TwoCategoryModel(), source=str(source), project=str(tmp_path / "runs"))
+
+
 def test_predict_folder_exports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
     """Exports keep the folder layout and image names, and images that share a stem get their own name."""
     monkeypatch.chdir(tmp_path)
     # a relative source folder whose name is also part of a file name
     source = Path("frames")
     source.mkdir()
-    for file_name in ["frames_01.jpg", "left_frames_01.jpg", "a.jpg", "a.png"]:
+    for file_name in ["frames_01.jpg", "left_frames_01.jpg", "a.jpg", "a.png", "b.jpg", "c.jpg"]:
         Image.fromarray(np.full((20, 20, 3), 128, dtype=np.uint8)).save(source / file_name)
 
     for run in range(2):
@@ -324,7 +334,7 @@ def test_predict_folder_exports(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
         assert result["export_dir"] == Path("runs") / ("exp" if run == 0 else "exp2")
 
     export_dir = result["export_dir"]
-    names = {"frames_01", "left_frames_01", "a", "a_2"}
+    names = {"frames_01", "left_frames_01", "a", "a_2", "b", "c"}
     assert {
         str(p.relative_to(export_dir / "pickles").with_suffix("")) for p in export_dir.glob("pickles/**/*.*")
     } == names
