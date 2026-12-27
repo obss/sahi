@@ -411,6 +411,9 @@ def _analyse_results(
                     for k, catId in enumerate(present_cat_ids)
                 ]
                 analyze_results = pool.starmap(_analyze_individual_category, args)
+                # let the workers finish, leaving the block stops them before they save their coverage
+                pool.close()
+                pool.join()
 
             classname_to_export_path_list = {}
             for k, catId in enumerate(present_cat_ids):
