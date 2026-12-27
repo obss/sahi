@@ -46,8 +46,12 @@ def _usage(name: str, target: Any) -> str:
     return f"Usage: {name} {' '.join(params)}\n\n{summary}".rstrip()
 
 
-def _as_list(value: Any, annotation: Any) -> Any:
-    """Make a list of the value of a list parameter, as one item is read as a number or text."""
+def _read(text: str, param: inspect.Parameter | None) -> Any:
+    """Read the value of a parameter: text as typed, a list also from a single item, the rest as a literal."""
+    value = parse_value(text)
+    annotation = param.annotation if param else None
+    if annotation in (str, str | None):  # a name can be 2024 or exp#2, only None and quotes change it
+        return value if value is None or (isinstance(value, str) and text[:1] in ("'", '"')) else text
     options = get_args(annotation) if get_origin(annotation) in (Union, UnionType) else (annotation,)
     lists = [option for option in options if option is list or get_origin(option) is list]
     if not lists or value is None or type(value) in (bool, *options):
@@ -59,22 +63,11 @@ def _as_list(value: Any, annotation: Any) -> Any:
     return [str(item) for item in items] if str in get_args(lists[0]) else items
 
 
-def _read(value: Any, annotation: Any) -> Any:
-    """Read the value of a parameter, keeping the text of a text parameter as typed."""
-    if not isinstance(value, str):  # a bare flag
-        return value
-    parsed = parse_value(value)
-    if annotation not in (str, str | None):
-        return _as_list(parsed, annotation)
-    # a name can be 2024 or exp#2, only None and quotes change it
-    return parsed if parsed is None or (value.startswith(("'", '"')) and isinstance(parsed, str)) else value
-
-
 def _call(name: str, func: Callable, args: list[str]) -> Any:
     signature = inspect.signature(func)
     names = {p.name for p in signature.parameters.values() if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)}
     takes_any = any(p.kind is p.VAR_KEYWORD for p in signature.parameters.values())
-    positional: list[Any] = []
+    positional: list[str] = []
     keywords: dict[str, Any] = {}
     index = 0
     while index < len(args):
@@ -97,32 +90,24 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
         if not has_value:
             value = args[index]
             index += 1
-        keywords[key] = value
+        keywords[key] = _read(value, signature.parameters.get(key))
     # flags set their parameters, words fill the others in order and the rest go to *args
     ordered = []
     for param in signature.parameters.values():
         if param.kind is param.VAR_POSITIONAL:
-            ordered += positional
+            ordered += [_read(text, param) for text in positional]
             positional = []
         elif param.kind is param.POSITIONAL_OR_KEYWORD and param.name in keywords:
             ordered.append(keywords.pop(param.name))
         elif param.kind is param.POSITIONAL_OR_KEYWORD and positional:
-            ordered.append(positional.pop(0))
+            ordered.append(_read(positional.pop(0), param))
         elif param.kind is param.POSITIONAL_OR_KEYWORD:
             break
     try:
-        bound = signature.bind(*ordered, *positional, **keywords)
+        signature.bind(*ordered, *positional, **keywords)
     except TypeError as error:
         _fail(str(error), _usage(name, func))
-    for key, value in bound.arguments.items():
-        param = signature.parameters[key]
-        if param.kind is param.VAR_POSITIONAL:
-            bound.arguments[key] = tuple(_read(item, param.annotation) for item in value)
-        elif param.kind is param.VAR_KEYWORD:
-            bound.arguments[key] = {flag: _read(item, param.annotation) for flag, item in value.items()}
-        else:
-            bound.arguments[key] = _read(value, param.annotation)
-    return func(*bound.args, **bound.kwargs)
+    return func(*ordered, *positional, **keywords)
 
 
 def _one_line(value: Any) -> str:
