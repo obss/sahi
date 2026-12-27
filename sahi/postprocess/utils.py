@@ -207,8 +207,7 @@ def calculate_area(box: list[int] | list[float] | np.ndarray) -> float:
     Returns:
         The area of the box (width * height).
     """
-    # Do the arithmetic with Python numbers so the area need not fit the coordinate dtype.
-    x1, y1, x2, y2 = np.asarray(box).tolist()
+    x1, y1, x2, y2 = np.asarray(box).tolist()  # Python numbers can not overflow like uint8 or uint16
     return (x2 - x1) * (y2 - y1)
 
 
@@ -223,7 +222,6 @@ def calculate_intersection_area(box1: np.ndarray, box2: np.ndarray) -> float:
         The area of the intersection region, or 0 if the boxes do not
         overlap.
     """
-    # Convert before subtracting: unsigned coordinates wrap for disjoint boxes.
     left, top = np.maximum(box1[:2], box2[:2]).tolist()
     right, bottom = np.minimum(box1[2:], box2[2:]).tolist()
     return max(right - left, 0) * max(bottom - top, 0)
