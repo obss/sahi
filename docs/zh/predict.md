@@ -40,6 +40,12 @@ result = get_sliced_prediction(
 
 ```
 
+### 低内存与低置信度
+
+- `merge_buffer_length=1000` 会在累计超过 1000 个预测时先行合并，处理超大图像时占用更少内存。结果可能略有不同。
+- 置信度阈值低于 0.1 时，SAHI 会使用基于 IOU 的 NMS，因为合并大量低分框会让正确的框变得过大。如需保留所选类型，请传入 `force_postprocess_type=True`。
+- 同时传入 `slice_dir="slices/"` 和 `slice_export_prefix="image"` 会保存切片，方便查看模型的实际输入。
+
 ## 全图推理
 
 ```python
@@ -56,6 +62,25 @@ result = get_prediction(
 )
 
 ```
+
+## 逐切片预测结果
+
+`get_slice_predictions` 的切片和预测方式与 `get_sliced_prediction` 相同，但会在合并之前分别返回每个切片的预测结果。每一项包含切片在图像中覆盖的区域，以及以完整图像坐标表示的预测结果。可用于以其他方式合并切片、查看目标由哪个切片检测到，或在导出时保留每个预测所属的切片。
+
+```python
+from sahi.postprocess.combine import GreedyNMMPostprocess
+from sahi.predict import get_slice_predictions
+
+slices = get_slice_predictions(image, detection_model, slice_height=256, slice_width=256)
+for slice_prediction in slices:
+    print(slice_prediction.bbox, len(slice_prediction.object_prediction_list))  # [0, 0, 256, 256] 3
+
+# 以其他方式合并切片
+merge = GreedyNMMPostprocess(match_threshold=0.3, match_metric="IOU")
+merged = merge([p for s in slices for p in s.object_prediction_list])
+```
+
+它不会添加全图的标准预测，如有需要请调用 `get_prediction`。
 
 ## 批量推理
 

@@ -40,6 +40,14 @@ result = get_sliced_prediction(
 
 ```
 
+### Low memory and low confidence
+
+- `merge_buffer_length=1000` merges the predictions each time more than 1000 are collected, which needs less memory on
+  very large images. The results can differ a little.
+- Below a confidence threshold of 0.1, SAHI merges with NMS and IOU, because joining many weak boxes makes the good ones
+  too large. Pass `force_postprocess_type=True` to keep the type you chose.
+- `slice_dir="slices/"` together with `slice_export_prefix="image"` saves the slices, to see what the model gets.
+
 ## Standard inference
 
 ```python

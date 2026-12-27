@@ -40,6 +40,12 @@ result = get_sliced_prediction(
 
 ```
 
+### Düşük bellek ve düşük güven eşiği
+
+- `merge_buffer_length=1000`, 1000'den fazla tahmin biriktiğinde bunları birleştirir ve çok büyük görsellerde daha az bellek kullanır. Sonuçlar biraz farklı olabilir.
+- Güven eşiği 0.1'in altındayken SAHI, IOU ile NMS kullanır, çünkü çok sayıda zayıf kutuyu birleştirmek iyi kutuları fazla büyütür. Seçtiğiniz türü korumak için `force_postprocess_type=True` verin.
+- `slice_dir="slices/"` ile `slice_export_prefix="image"` birlikte verildiğinde dilimler kaydedilir, böylece modelin ne gördüğüne bakabilirsiniz.
+
 ## Standart Inference
 
 ```python
@@ -56,6 +62,25 @@ result = get_prediction(
 )
 
 ```
+
+## Dilim Bazında Tahminler
+
+`get_slice_predictions`, görseli `get_sliced_prediction` ile aynı şekilde dilimler ve tahmin eder, ancak her dilimin tahminlerini birleştirmeden ayrı ayrı döndürür. Her öğe, dilimin görselde kapladığı bölgeyi ve tam görsel koordinatlarındaki tahminlerini içerir. Dilimleri başka bir yöntemle birleştirmek, bir nesneyi hangi dilimin bulduğunu görmek veya dışa aktarırken her tahminin dilimini saklamak için kullanın.
+
+```python
+from sahi.postprocess.combine import GreedyNMMPostprocess
+from sahi.predict import get_slice_predictions
+
+slices = get_slice_predictions(image, detection_model, slice_height=256, slice_width=256)
+for slice_prediction in slices:
+    print(slice_prediction.bbox, len(slice_prediction.object_prediction_list))  # [0, 0, 256, 256] 3
+
+# merge the slices another way
+merge = GreedyNMMPostprocess(match_threshold=0.3, match_metric="IOU")
+merged = merge([p for s in slices for p in s.object_prediction_list])
+```
+
+Tam görsel üzerinde standart tahmin eklenmez, gerekirse bunun için `get_prediction` çağırın.
 
 ## Batch Inference
 

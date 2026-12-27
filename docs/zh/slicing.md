@@ -48,6 +48,8 @@ coco_dict, coco_path = slice_coco(
 )
 ```
 
+在切片中保留面积不足 10% 的标注会被去掉。可以通过 `min_area_ratio` 调整，例如 `min_area_ratio=0.3`。
+
 ### 交互式示例
 
 想要体验不同的切片参数并查看其效果？请查阅我们的[交互式 notebooks](notebooks.md)，其中展示了这些切片操作的实际应用。
