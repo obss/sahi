@@ -860,7 +860,7 @@ def visualize_object_predictions(
     return {"image": image, "elapsed_time": elapsed_time}
 
 
-def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[float]]:
+def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray, origin: tuple[int, int] = (0, 0)) -> list[list[float]]:
     """Convert boolean mask to COCO segmentation format.
 
     Converts a 2D boolean mask to COCO polygon format:
@@ -872,6 +872,10 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
 
     The polygons follow the outer edges of the mask pixels, the way COCO reads them, so a mask
     covering columns 0 to 9 gives a polygon from x=0 to x=10 with the same area and bbox as the mask.
+
+    Args:
+        bool_mask: Mask to convert.
+        origin: (x, y) of the top left mask pixel, for a mask cut out of a larger one.
     """
     # Generate polygons from mask
     # drop batch or channel axes only, so a mask that is one row or one column tall stays 2D
@@ -893,7 +897,7 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray) -> list[list[flo
     # Convert polygon to coco segmentation
     coco_segmentation = []
     for polygon in polygons:
-        points = (polygon.reshape(-1, 2) + 1) // 2
+        points = (polygon.reshape(-1, 2) + 1) // 2 + origin
         # corners and diagonal steps map onto the same edge point twice, keep it once
         points = points[np.any(points != np.roll(points, 1, axis=0), axis=1)]
         segmentation = points.flatten().tolist()
