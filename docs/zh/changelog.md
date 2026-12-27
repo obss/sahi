@@ -8,6 +8,52 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.19.0 发布说明
+
+此版本去掉了 shapely，新增切片预测的预设，加快了 COCO 加载和切片，并修复了 COCO 类别、多边形、16 位图像和文件夹预测的问题。
+
+🎆 **新年快乐！** 感谢这一年里使用 SAHI、反馈问题或提交修复的每一个人。祝大家新的一年健康快乐，每个小目标都能被找到。✨
+
+### ✨ 新功能
+
+- **SAHI 不再需要 `shapely`** ([#1642](https://github.com/obss/sahi/pull/1642))。内置的小型多边形模块负责裁剪、计算面积和合并轮廓。SAHI 的依赖从 4 个减少到 3 个：`opencv-python`、`pillow` 和 `numpy`。
+- **用一个参数即可通过预设配置切片预测** ([#1612](https://github.com/obss/sahi/pull/1612))。将 `preset="balanced"`、`"fast"`、`"precise"` 或自己的 YAML 文件传给 `AutoDetectionModel.from_pretrained`，或在 `sahi predict` 中使用 `--preset`。自己传入的值优先。在 GPU 上用 YOLO26 模型处理无人机图像时，`balanced` 比默认设置快 1.7 至 3.4 倍。
+- **`get_slice_predictions` 返回合并前每个切片的预测结果** ([#1629](https://github.com/obss/sahi/pull/1629))，可以查看目标由哪个切片检测到，或用自己的方式合并。
+- **RF-DETR 的 Atto、Femto、Pico、XLarge 和 2XLarge 模型可以按名称加载** ([#1636](https://github.com/obss/sahi/pull/1636))，需要安装 `rfdetr[plus]`。
+
+### ⚡ 性能
+
+- **带多边形的 COCO 数据集加载和切片更快** ([#1642](https://github.com/obss/sahi/pull/1642))。在我们的测试中，加载从 398 毫秒降到 87 毫秒，切片从 3.7 秒降到 2.2 秒。对 100,000 个框执行 NMS 从 168 毫秒降到 89 毫秒。
+- **`update_categories` 只复制需要修改的标注** ([#1638](https://github.com/obss/sahi/pull/1638))，在我们的测试中从 104 毫秒降到 10 毫秒。
+
+### 👀 值得注意
+
+- **shapely 相关的辅助功能已移除** ([#1642](https://github.com/obss/sahi/pull/1642))：`ShapelyAnnotation`、`from_shapely_annotation`、`to_shapely_annotation` 和 `sahi.utils.shapely` 模块。如果你的代码因为 SAHI 安装了 `shapely` 而导入它，现在需要自行安装。
+- **少数切片后的标注框会略有不同** ([#1642](https://github.com/obss/sahi/pull/1642))，仅出现在轮廓自相交时。在我们的测试中，42,616 个标注里有 14 个。
+- **同时传入已加载的模型和预设时，`predict` 会报错** ([#1612](https://github.com/obss/sahi/pull/1612))。这种情况下请将预设传给 `from_pretrained`。
+
+### 🐛 修复
+
+- **跳过少于 3 个点的 COCO 多边形** ([#1642](https://github.com/obss/sahi/pull/1642))，不再中断运行。
+- **16 位灰度 PNG 图像重新按 EXIF 方向旋转** ([#1641](https://github.com/obss/sahi/pull/1641))。
+- **上采样后 `update_categories` 给出正确的标签** ([#1638](https://github.com/obss/sahi/pull/1638))。此前重复出现的图像会被多次重新映射。
+- **`min_area_ratio=0` 时会去掉不在切片内的标注** ([#1639](https://github.com/obss/sahi/pull/1639))。此前它们会以空框导出，SAHI 无法再次加载。
+- **`remapping_dict` 可以只列出部分类别** ([#1630](https://github.com/obss/sahi/pull/1630))，其余类别保留原来的 id。
+- **添加图像或类别后会重新计算 `Coco.stats`** ([#1631](https://github.com/obss/sahi/pull/1631))。
+- **`Coco.merge` 不再修改传入的数据集** ([#1634](https://github.com/obss/sahi/pull/1634))。
+- **正确读取带引号的值和空值后面的 YAML 注释** ([#1632](https://github.com/obss/sahi/pull/1632))。
+- **`sahi predict` 处理文件夹时会跳过仅在名称中间含有图像扩展名的文件** ([#1633](https://github.com/obss/sahi/pull/1633))，例如 `a.tif.aux.xml`。
+- **`crop_object_predictions` 会跳过空的裁剪区域** ([#1635](https://github.com/obss/sahi/pull/1635))。
+
+### 📚 文档
+
+- **切片推理指南介绍了预设** ([#1612](https://github.com/obss/sahi/pull/1612))以及各自适合的图像，包括英文、土耳其文和中文版本。
+- **`slice_coco` 示例展示了输出参数** ([#1637](https://github.com/obss/sahi/pull/1637))。
+
+### 🙏 致谢
+
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@Ishaan3H](https://github.com/Ishaan3H)、[@M-Colley](https://github.com/M-Colley)、[@alierguney1](https://github.com/alierguney1)、[@RajChaudhary01](https://github.com/RajChaudhary01)、[@prabaljainn](https://github.com/prabaljainn)、[@UmerMustafa00](https://github.com/UmerMustafa00)、[@sinanonur](https://github.com/sinanonur) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的贡献。
+
 ## 🚀 SAHI v0.18.0 发布说明
 
 此版本去掉了三个依赖，更可靠地选择设备，在模型所在的设备上合并检测框，在 `predict` 返回时即完成导出的视频，并修复了 16 位图像、FiftyOne、错误分析、COCO 导出、导出文件名以及 YOLOv5 阈值的问题。
