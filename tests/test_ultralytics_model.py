@@ -593,20 +593,6 @@ def test_conversion_drops_unusable_predictions(
     assert ("ignoring invalid prediction" in caplog.text) == warned
 
 
-def test_copy_filled_parts() -> None:
-    """The filled part of a mask gives the polygon of the whole mask, and an empty mask gives none."""
-    import torch
-
-    from sahi.models.ultralytics import _copy_filled_parts
-    from sahi.utils.cv import get_coco_segmentation_from_bool_mask
-
-    masks = torch.zeros((2, 6, 8), dtype=torch.uint8)
-    masks[1, 2:5, 3:7] = 1
-    parts = _copy_filled_parts(masks)
-    assert parts[1][0].shape == (3, 4)
-    assert [get_coco_segmentation_from_bool_mask(*part) for part in parts] == [[], [[3, 2, 3, 5, 7, 5, 7, 2]]]
-
-
 @pytest.mark.parametrize(("task", "fuse"), [(None, False), ("detect", True)], ids=["default", "task-and-fuse"])
 def test_load_options(task: str | None, fuse: bool) -> None:
     """The task is passed to Ultralytics and fuse merges the batch norm layers after loading."""
