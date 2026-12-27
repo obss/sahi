@@ -64,7 +64,7 @@ jobs:
             skip-huggingface: true
           - python-version: "3.12"
             skip-huggingface: true
-          # The Roboflow tests only install on Python 3.12 and 3.13, so 3.12 runs them.
+          # The Roboflow tests only install on Python 3.12 to 3.14, so 3.12 and 3.14 run them.
           - python-version: "3.13"
             skip-huggingface: true
             skip-roboflow: true
@@ -144,7 +144,7 @@ jobs:
           # instead of failing the whole run. Single line so it works on both bash and Windows PowerShell.
           # --no-sync runs in the environment installed above as is.
           # loadgroup keeps tests that share a loaded model (xdist_group) on one worker.
-          # Coverage runs on the 3.12 job with the roboflow tests and the 3.14 job with the huggingface tests.
+          # Coverage runs on the 3.12 job with the roboflow tests and the 3.14 job with the huggingface tests too.
           uv run --no-sync pytest ${{ matrix.skip-roboflow && '-m "not huggingface and not roboflow"' || matrix.skip-huggingface && '-m "not huggingface"' || '' }} ${{ matrix.os == 'ubuntu-latest' && (matrix.python-version == '3.12' || matrix.python-version == '3.14') && '--cov=sahi --cov-report=' || '' }} --capture=no -n auto --dist loadgroup --durations=15 --reruns 3 --reruns-delay 10 --only-rerun "(?i)(connect|connection|timed? *out|timeout|HTTPError|couldn't connect|We couldn't connect|max retries|temporarily unavailable|ConnectionError|ReadTimeout)"
       - name: Test the sahi command
         # The other CLI commands run as tests in tests/test_cli.py.

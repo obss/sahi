@@ -84,9 +84,8 @@ yolov5 = ["yolov5>=6.0.0,<8.0.0"]
 ultralytics = ["ultralytics>=8.0.0"]
 transformers = ["transformers>=4.49.0"]
 roboflow = [
-  # inference pins onnxruntime<1.22, which has no cp314 wheel
-  "inference>=0.51.5;python_version>='3.12' and python_version<'3.14'",
-  "rfdetr>=1.6.2;python_version>='3.12' and python_version<'3.14'",
+  "inference>=1.12.0;python_version>='3.12' and python_version<'3.15'",
+  "rfdetr>=1.6.2;python_version>='3.12' and python_version<'3.15'",
 ]
 onnx = [
   "onnx",

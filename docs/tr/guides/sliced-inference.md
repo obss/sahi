@@ -56,10 +56,10 @@ Her dilim bağımsız olarak object detection modeline iletilir. Dilimler küç�
 
 Dilim (slice) seviyesindeki prediction'lar tam görsel koordinatlarına geri haritalanır. Dilimler birbiriyle örtüştüğü (overlap ettiği) için aynı nesne genellikle birden fazla dilimde tespit edilir. SAHI, bu tekrarlanan (duplicate) tespitleri birleştirmek veya bastırmak için bir postprocessing adımı uygular:
 
-- **GreedyNMM** (varsayılan): Örtüşen (overlapping) kutuları (bounding box) koordinatlarını ve skorlarını ortalayarak greedy bir şekilde birleştirir. Çoğu kullanım senaryosu için en iyisidir.
-- **NMM**: Non-Maximum Merging. GreedyNMM'e benzer ancak tüm örtüşmeleri eşzamanlı olarak işler.
+- **GreedyNMM** (varsayılan): Her kutuyu (bounding box) onunla örtüşen (overlapping) kutularla birleştirir. Birleşen kutu hepsini kapsar ve en yüksek skoru alır. Çoğu kullanım senaryosu için en iyisidir.
+- **NMM**: Non-Maximum Merging. GreedyNMM'e benzer ancak zincirleri de takip eder: A ile B, B ile C örtüşüyorsa üçü tek kutu olur.
 - **NMS**: Non-Maximum Suppression. En yüksek skorlu kutuyu tutar ve örtüşen diğer kutuları eler. Kesin, birleştirilmemiş tespitler istediğinizde kullanın.
-- **LSNMS**: Location-Sensitive NMS. Uzamsal konumu da hesaba katan bir varyant.
+- **LSNMS**: Locality-Sensitive NMS. Deneyseldir, `lsnms` paketini gerektirir ve yalnızca IOU ile çalışır.
 
 Birleştirme adımı farklı örtüşme metrikleri kullanabilir:
 

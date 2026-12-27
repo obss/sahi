@@ -68,13 +68,14 @@ Tile-level predictions are mapped back to full-image coordinates. Because tiles
 overlap, the same object will often be detected in multiple tiles. SAHI applies a
 postprocessing step to merge or suppress these duplicates:
 
-- **GreedyNMM** (default): Greedily merges overlapping boxes by averaging their
-  coordinates and scores. Best for most use cases.
-- **NMM**: Non-Maximum Merging. Similar to GreedyNMM but processes all overlaps
-  simultaneously.
+- **GreedyNMM** (default): Merges each box with the boxes that overlap it. The merged box
+  covers all of them and keeps the highest score. Best for most use cases.
+- **NMM**: Non-Maximum Merging. Similar to GreedyNMM, but also follows chains: if A
+  overlaps B and B overlaps C, all three become one box.
 - **NMS**: Non-Maximum Suppression. Keeps the highest-scoring box and discards
   overlapping ones. Use when you want strict, non-merged detections.
-- **LSNMS**: Location-Sensitive NMS. A variant that factors in spatial location.
+- **LSNMS**: Locality-Sensitive NMS. Experimental, needs the `lsnms` package and
+  only works with IOU.
 
 The merge step can use different overlap metrics:
 
