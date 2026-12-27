@@ -172,7 +172,7 @@ mim install mmdet==3.3.0
 - Roboflow:
 
 ```console
-pip install inference>=0.51.5 rfdetr>=1.6.2
+pip install "inference>=1.12.0" "rfdetr>=1.6.2"
 ```
 
 </details>
