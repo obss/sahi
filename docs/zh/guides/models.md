@@ -468,6 +468,12 @@ result = get_sliced_prediction(
 pip install rfdetr
 ```
 
+Universe 模型还需要 `inference` 包：
+
+```bash
+pip install "inference>=1.12.0"
+```
+
 通过 `model` 参数传入模型。普通字符串会被视为 Roboflow Universe 模型 ID，并且需要 API 密钥；RF-DETR 类名则会选择本地模型。
 
 === "Roboflow Universe（需要 API 密钥）"

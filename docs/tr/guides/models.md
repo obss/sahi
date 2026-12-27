@@ -474,6 +474,12 @@ Detection ve segmentation için Roboflow'un RF-DETR modellerini kullanın.
 pip install rfdetr
 ```
 
+Universe modelleri için `inference` paketi de gerekir:
+
+```bash
+pip install "inference>=1.12.0"
+```
+
 Modeli `model` argümanı ile geçin. Düz metin bir dize Roboflow Universe model id'si olarak değerlendirilir ve bir API anahtarı gerektirir; bir RF-DETR sınıf adı ise yerel bir model seçer.
 
 === "Roboflow Universe (API key)"

@@ -63,6 +63,15 @@ sahi predict --slice_width 512 --slice_height 512 \
   --model_config_path path/to/config
 ```
 
+#### Sınıfları Hariç Tutma
+
+İhtiyacınız olmayan sınıfları adlarıyla veya id'leriyle hariç tutun:
+
+```bash
+sahi predict --exclude_classes_by_name "[car,truck]" --source image/file/or/folder --model_path path/to/model
+sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --model_path path/to/model
+```
+
 #### Model Konfigürasyonu
 
 **Tespit Framework'ü:**

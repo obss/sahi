@@ -63,6 +63,15 @@ sahi predict --slice_width 512 --slice_height 512 \
   --model_config_path path/to/config
 ```
 
+#### 排除类别
+
+按名称或 id 排除不需要的类别：
+
+```bash
+sahi predict --exclude_classes_by_name "[car,truck]" --source image/file/or/folder --model_path path/to/model
+sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --model_path path/to/model
+```
+
 #### 模型配置
 
 **检测框架：**

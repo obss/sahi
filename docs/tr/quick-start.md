@@ -10,7 +10,7 @@ tags:
 
 # Hızlı Başlangıç
 
-SAHI büyük bir görseli örtüşen dilimlere ayırır, dedektörünüzü her dilimde çalıştırır ve tespitleri tam görsel üzerinde yeniden birleştirir. Küçük nesneler tespit edilebilecek kadar büyük kalır ve yeniden eğitim gerekmez.
+SAHI büyük bir görseli örtüşen dilimlere ayırır, dedektörünüzü her dilimde çalıştırır ve tespitleri tam görsel üzerinde yeniden birleştirir. Küçük nesneler tespit edilebilecek kadar büyük kalır ve yeniden eğitim gerekmez. İlk sonucunuz yalnızca birkaç dakika uzakta. 🚀
 
 ## 1. Kurulum
 
@@ -54,6 +54,8 @@ result = get_sliced_prediction(
 Başka bir framework için `model_type` ve `model_path` değerlerini değiştirin. Tam liste için [Model Entegrasyonları](guides/models.md) sayfasına bakın.
 
 ## 3. Sonucu okuyun
+
+Hepsi bu, nesneleriniz bulundu! 🎉 Şimdi onlara bakalım.
 
 `result` bir `PredictionResult` nesnesidir. Her tespit `result.object_prediction_list` içinde bulunur.
 
