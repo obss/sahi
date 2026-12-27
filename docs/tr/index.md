@@ -45,9 +45,24 @@ tags:
 
 ## SAHI Nedir?
 
-SAHI (Slicing Aided Hyper Inference), küçük nesne tespiti (small object detection) için jenerik bir slicing destekli inference ve fine-tuning hattı sağlayan açık kaynaklı bir kütüphanedir. Küçük nesneleri ve kameraya uzak nesneleri tespit etmek, güvenlik ve gözetleme uygulamalarında büyük bir zorluktur; çünkü bu nesneler az sayıda piksel ile temsil edilir ve geleneksel dedektörler için yeterli detay barındırmaz.
+Bir drone fotoğrafına yakınlaştırıp dedektörünüzün kaçırdığı bir araba gördüğünüz oldu mu? Dedektörler büyük görselleri birkaç yüz piksele küçültür. Küçük nesneler de onlarla birlikte küçülür ve sonunda bulunacak bir şey kalmaz.
 
-SAHI, ekstra bir fine-tuning gerektirmeden herhangi bir object detector ile kullanılabilen özgün bir metodoloji uygulayarak bu sorunu çözer. Visdrone ve xView havadan nesne tespiti veri kümeleri üzerindeki deneysel değerlendirmeler, SAHI'nin object detection AP değerini FCOS için %6.8'e, VFNet için %5.1'e ve TOOD dedektörleri için %5.3'e kadar artırabildiğini göstermektedir. Slicing destekli fine-tuning ile doğruluk daha da geliştirilerek sırasıyla %12.7, %13.4 ve %14.5 AP kümülatif artış sağlanabilir. Bu teknik; [Ultralytics YOLOv8](https://docs.ultralytics.com/models/yolov8), [Ultralytics YOLO11](https://docs.ultralytics.com/models/yolo11), [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26), HuggingFace Transformers (detection, segmentation), RT-DETR, TorchVision, MMDetection, Detectron2, YOLOv5, YOLOE, YOLO-World ve Roboflow RF-DETR modelleri ile başarıyla entegre edilmiştir.
+SAHI (Slicing Aided Hyper Inference) onları geri getirir. Görseli örtüşen dilimlere ayırır, **kendi modelinizi** her dilimde çalıştırır ve sonuçları tam görsel üzerinde birleştirir. Yeniden eğitim gerekmez, birkaç satır kod yeter:
+
+```python
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+
+model = AutoDetectionModel.from_pretrained("ultralytics", "yolo26n.pt", preset="balanced")
+result = get_sliced_prediction("image.jpg", model)
+result.export_visuals(export_dir="results/")
+```
+
+Rakamlar da güzel. VisDrone ve xView hava görüntüsü veri kümelerinde SAHI, tespit AP değerini FCOS için %6.8'e, VFNet için %5.1'e ve TOOD için %5.3'e kadar artırır. Slicing destekli fine-tuning ile toplam kazanç sırasıyla %12.7, %13.4 ve %14.5 olur.
+
+SAHI'yi [Ultralytics YOLOv8](https://docs.ultralytics.com/models/yolov8), [Ultralytics YOLO11](https://docs.ultralytics.com/models/yolo11), [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26), HuggingFace Transformers (detection, segmentation), RT-DETR, TorchVision, MMDetection, Detectron2, YOLOv5, YOLOE, YOLO-World ve Roboflow RF-DETR modelleriyle kullanabilirsiniz.
+
+Aşağıdan bir kart seçin ve küçük şeyleri bulmanın keyfini çıkarın! 🔍
 
 <div class="grid cards" markdown>
 
