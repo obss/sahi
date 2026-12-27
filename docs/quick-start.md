@@ -10,7 +10,7 @@ tags:
 
 # Quick Start
 
-SAHI cuts a large image into overlapping slices, runs your detector on each slice, and merges the detections back onto the full image. Small objects stay big enough to detect, and no retraining is needed.
+SAHI cuts a large image into overlapping slices, runs your detector on each slice, and merges the detections back onto the full image. Small objects stay big enough to detect, and no retraining is needed. Your first result is only a few minutes away. 🚀
 
 ## 1. Install
 
@@ -54,6 +54,8 @@ result = get_sliced_prediction(
 Swap `model_type` and `model_path` for any other framework. See [Model Integrations](guides/models.md) for the full list.
 
 ## 3. Read the result
+
+That's it, your objects are found! 🎉 Now let's look at them.
 
 `result` is a `PredictionResult`. Every detection lives in `result.object_prediction_list`.
 

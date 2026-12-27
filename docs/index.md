@@ -45,21 +45,28 @@ tags:
 
 ## What is SAHI?
 
-SAHI (Slicing Aided Hyper Inference) is an open-source framework that provides a
-generic slicing-aided inference and fine-tuning pipeline for small object
-detection. Detecting small objects and those far from the camera is a major
-challenge in surveillance applications, as they are represented by a small
-number of pixels and lack sufficient detail for conventional detectors.
+Ever zoomed into a drone photo and spotted a car your detector missed? Detectors shrink big images to a few
+hundred pixels, and small objects shrink with them until there is nothing left to find.
 
-SAHI addresses this by applying a unique methodology that can be used with any
-object detector without requiring additional fine-tuning. Experimental
-evaluations on the Visdrone and xView aerial object detection datasets show that
-SAHI can increase object detection AP by up to 6.8% for FCOS, 5.1% for VFNet,
-and 5.3% for TOOD detectors. With slicing-aided fine-tuning, the accuracy can be
-further improved, resulting in a cumulative increase of 12.7%, 13.4%, and 14.5%
-AP, respectively. The technique has been successfully integrated with
-[Ultralytics YOLOv8](https://docs.ultralytics.com/models/yolov8), [Ultralytics YOLO11](https://docs.ultralytics.com/models/yolo11), [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26), HuggingFace Transformers (detection,segmentation), RT-DETR, TorchVision,
+SAHI (Slicing Aided Hyper Inference) brings them back. It cuts the image into overlapping slices, runs **your own
+model** on each one, and merges the results onto the full image. No retraining, just a few lines of code:
+
+```python
+from sahi import AutoDetectionModel
+from sahi.predict import get_sliced_prediction
+
+model = AutoDetectionModel.from_pretrained("ultralytics", "yolo26n.pt", preset="balanced")
+result = get_sliced_prediction("image.jpg", model)
+result.export_visuals(export_dir="results/")
+```
+
+The numbers are nice too. On the VisDrone and xView aerial datasets, SAHI raises detection AP by up to 6.8% for
+FCOS, 5.1% for VFNet and 5.3% for TOOD. With slicing-aided fine-tuning the total gain reaches 12.7%, 13.4% and 14.5%.
+
+Use it with [Ultralytics YOLOv8](https://docs.ultralytics.com/models/yolov8), [Ultralytics YOLO11](https://docs.ultralytics.com/models/yolo11), [Ultralytics YOLO26](https://docs.ultralytics.com/models/yolo26), HuggingFace Transformers (detection, segmentation), RT-DETR, TorchVision,
 MMDetection, Detectron2, YOLOv5, YOLOE, YOLO-World, and Roboflow RF-DETR models.
+
+Pick a card below and have fun finding the small things! 🔍
 
 <div class="grid cards" markdown>
 
