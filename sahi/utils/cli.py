@@ -59,6 +59,17 @@ def _as_list(value: Any, annotation: Any) -> Any:
     return [str(item) for item in items] if str in get_args(lists[0]) else items
 
 
+def _read(value: Any, annotation: Any) -> Any:
+    """Read the value of a parameter, keeping the text of a text parameter as typed."""
+    if not isinstance(value, str):  # a bare flag
+        return value
+    parsed = parse_value(value)
+    if annotation not in (str, str | None):
+        return _as_list(parsed, annotation)
+    # a name can be 2024 or exp#2, only None and quotes change it
+    return parsed if parsed is None or (value.startswith(("'", '"')) and isinstance(parsed, str)) else value
+
+
 def _call(name: str, func: Callable, args: list[str]) -> Any:
     signature = inspect.signature(func)
     names = {p.name for p in signature.parameters.values() if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)}
@@ -70,7 +81,7 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
         arg = args[index]
         index += 1
         if not _FLAG.match(arg):
-            positional.append(parse_value(arg))
+            positional.append(arg)
             continue
         key, has_value, value = arg.lstrip("-").partition("=")
         key = key.replace("-", "_")
@@ -86,7 +97,7 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
         if not has_value:
             value = args[index]
             index += 1
-        keywords[key] = parse_value(value)
+        keywords[key] = value
     # flags set their parameters, words fill the others in order and the rest go to *args
     ordered = []
     for param in signature.parameters.values():
@@ -104,7 +115,13 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
     except TypeError as error:
         _fail(str(error), _usage(name, func))
     for key, value in bound.arguments.items():
-        bound.arguments[key] = _as_list(value, signature.parameters[key].annotation)
+        param = signature.parameters[key]
+        if param.kind is param.VAR_POSITIONAL:
+            bound.arguments[key] = tuple(_read(item, param.annotation) for item in value)
+        elif param.kind is param.VAR_KEYWORD:
+            bound.arguments[key] = {flag: _read(item, param.annotation) for flag, item in value.items()}
+        else:
+            bound.arguments[key] = _read(value, param.annotation)
     return func(*bound.args, **bound.kwargs)
 
 
