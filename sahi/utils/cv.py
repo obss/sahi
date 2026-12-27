@@ -806,14 +806,16 @@ def visualize_object_predictions(
                         thickness=text_th,
                     )
             else:
-                # draw mask, blending only the rows and columns it covers since the rest stays the same
-                bool_mask = object_prediction.mask.bool_mask
-                rows = np.flatnonzero(bool_mask.any(axis=1))
-                cols = np.flatnonzero(bool_mask.any(axis=0))
-                if rows.size:
-                    y1, y2, x1, x2 = rows[0], rows[-1] + 1, cols[0], cols[-1] + 1
-                    rgb_mask = apply_color_mask(bool_mask[y1:y2, x1:x2], color or (0, 0, 0))
-                    image[y1:y2, x1:x2] = cv2.addWeighted(image[y1:y2, x1:x2], 1, rgb_mask, 0.6, 0)
+                # draw mask, filling and blending only the area it covers since the rest stays the same
+                full_height, full_width = object_prediction.mask.full_shape
+                bounds = get_bbox_from_coco_segmentation(segmentation) or [0, 0, 0, 0]
+                x1, y1, x2, y2 = np.clip(bounds, 0, [full_width, full_height, full_width, full_height])
+                region = image[int(y1) : int(np.ceil(y2)), int(x1) : int(np.ceil(x2))]
+                height, width = region.shape[:2]
+                bool_mask = get_bool_mask_from_coco_segmentation(segmentation, width, height, origin=(int(x1), int(y1)))
+                if bool_mask.any():
+                    rgb_mask = apply_color_mask(bool_mask, color or (0, 0, 0))
+                    region[:] = cv2.addWeighted(region, 1, rgb_mask, 0.6, 0)
 
         # add bboxes to image if is_obb_pred=False
         if not is_obb_pred:
@@ -907,7 +909,9 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray, origin: tuple[in
     return coco_segmentation
 
 
-def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], width: int, height: int) -> np.ndarray:
+def get_bool_mask_from_coco_segmentation(
+    coco_segmentation: list[list[float]], width: int, height: int, origin: tuple[int, int] = (0, 0)
+) -> np.ndarray:
     """Convert COCO segmentation to a 2D boolean mask.
 
     A pixel is set when its center lies inside the polygons (even-odd rule, so holes stay empty),
@@ -917,6 +921,7 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
         coco_segmentation: List of polygons representing the COCO segmentation.
         width: Width of the boolean mask.
         height: Height of the boolean mask.
+        origin: (x, y) of the top left mask pixel, for a mask cut out of a larger one.
 
     Returns:
         2D boolean mask of size (height, width).
@@ -928,10 +933,11 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
     starts = np.concatenate(polygons)
     ends = np.concatenate([np.roll(polygon, -1, axis=0) for polygon in polygons])
     # only the pixels whose centers lie within the bounds of the polygons can be inside
-    first_row = max(int(np.ceil(starts[:, 1].min() - 0.5)), 0)
-    last_row = min(int(np.floor(starts[:, 1].max() - 0.5)), height - 1)
-    first_col = max(int(np.ceil(starts[:, 0].min() - 0.5)), 0)
-    last_col = min(int(np.floor(starts[:, 0].max() - 0.5)), width - 1)
+    left, top = origin
+    first_row = max(int(np.ceil(starts[:, 1].min() - 0.5)), top)
+    last_row = min(int(np.floor(starts[:, 1].max() - 0.5)), top + height - 1)
+    first_col = max(int(np.ceil(starts[:, 0].min() - 0.5)), left)
+    last_col = min(int(np.floor(starts[:, 0].max() - 0.5)), left + width - 1)
     if first_row > last_row or first_col > last_col:
         return mask
     row_centers = np.arange(first_row, last_row + 1) + 0.5
@@ -949,7 +955,7 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
     # a pixel is inside when an odd number of crossings lie left of its center
     first_inside_col = np.clip(np.ceil(xs - 0.5), first_col, last_col + 1).astype(int) - first_col
     # Only the parity matters. Toggle in the output itself, once per crossing even at repeated indices.
-    region = mask[first_row : last_row + 1, first_col : last_col + 1]
+    region = mask[first_row - top : last_row + 1 - top, first_col - left : last_col + 1 - left]
     visible = first_inside_col < region.shape[1]
     np.bitwise_xor.at(region, (row_ind[visible], first_inside_col[visible]), True)
     np.bitwise_xor.accumulate(region, axis=1, out=region)
