@@ -4,7 +4,7 @@ Provides integration with Ultralytics YOLO models for object detection,
 instance segmentation, and oriented bounding box detection.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import nullcontext
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -24,18 +24,13 @@ if TYPE_CHECKING:
     from sahi.slicing import SlicedImage
 
 
-def _copy_filled_parts(masks: "torch.Tensor") -> list[tuple[np.ndarray, tuple[int, int]]]:
-    """Copy only the filled part of each mask to the CPU. Returns each part and its (x, y) in the mask."""
-    import torch
-
-    height, width = masks.shape[1:]
-    filled = torch.cat([masks.any(dim=1), masks.any(dim=2)], dim=1).cpu().numpy()
-    cols, rows = filled[:, :width], filled[:, width:]
-    lefts, tops = cols.argmax(axis=1), rows.argmax(axis=1)
-    rights, bottoms = width - cols[:, ::-1].argmax(axis=1), height - rows[:, ::-1].argmax(axis=1)
-    parts = [mask[y1:y2, x1:x2] for mask, x1, x2, y1, y2 in zip(masks, lefts, rights, tops, bottoms)]
-    pixels = torch.cat([part.flatten() for part in parts]).cpu().split([part.numel() for part in parts])
-    return [(flat.view(part.shape).numpy(), (x, y)) for flat, part, x, y in zip(pixels, parts, lefts, tops)]
+def _filled_parts(masks: "torch.Tensor") -> Iterator[tuple[np.ndarray, tuple[int, int]]]:
+    """Copy only the filled part of each GPU mask, with its (x, y) in the mask. Most of a mask is empty."""
+    for mask, columns, rows in zip(masks, masks.any(dim=1).cpu().numpy(), masks.any(dim=2).cpu().numpy()):
+        # argmax finds the first filled one, and counted from the end the last one
+        x, y = int(columns.argmax()), int(rows.argmax())
+        right, bottom = len(columns) - columns[::-1].argmax(), len(rows) - rows[::-1].argmax()
+        yield mask[y:bottom, x:right].cpu().numpy(), (x, y)
 
 
 class UltralyticsDetectionModel(DetectionModel):
@@ -450,18 +445,19 @@ class UltralyticsDetectionModel(DetectionModel):
                 continue
 
             boxes = box_tensor.cpu().detach().numpy()
-            masks_or_points = image_predictions[1].detach() if (has_mask or is_obb) else None
+            masks_or_points = filled_parts = None
+            if has_mask or is_obb:
+                masks_or_points = image_predictions[1].detach()
+                on_gpu = masks_or_points.device.type != "cpu"
+                if has_mask and on_gpu and masks_or_points.shape[1:] == self._original_shapes[image_ind][:2]:
+                    filled_parts = list(_filled_parts(masks_or_points))
+                else:
+                    masks_or_points = masks_or_points.cpu().numpy()
             shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
             full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
             max_h, max_w = full_shape if full_shape is not None else (None, None)
             image_shape = self._original_shapes[image_ind]
             object_prediction_list: list[ObjectPrediction] = []
-            filled_parts = None
-            if masks_or_points is not None:
-                if has_mask and masks_or_points.device.type != "cpu" and masks_or_points.shape[1:] == image_shape[:2]:
-                    filled_parts = _copy_filled_parts(masks_or_points)
-                else:
-                    masks_or_points = masks_or_points.cpu().numpy()
 
             # Process each prediction
             for pred_ind, prediction in enumerate(boxes.tolist()):
