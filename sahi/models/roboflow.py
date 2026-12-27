@@ -11,7 +11,7 @@ import numpy as np
 
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.cv import get_coco_segmentation_from_bool_mask
+from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
 
 RFDETR_MODEL_NAMES = (
     "RFDETRBase",
@@ -190,7 +190,8 @@ class RoboflowDetectionModel(DetectionModel):
                 A numpy array that contains the image to be predicted.
         """
         if self._use_universe:
-            self._original_predictions = self.model.infer(image, confidence=self.confidence_threshold)
+            # inference reads a numpy image as BGR
+            self._original_predictions = self.model.infer(rgb_to_bgr(image), confidence=self.confidence_threshold)
         else:
             changed = self.image_size is not None and self.image_size != self._loaded_image_size
             shape = (int(self.image_size), int(self.image_size)) if changed else None
