@@ -4,7 +4,6 @@ import os
 import time
 from collections.abc import Callable, Collection, Generator, Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import contextmanager
 from functools import cmp_to_key
 from typing import Any
 
@@ -48,6 +47,7 @@ POSTPROCESS_NAME_TO_CLASS: dict[str, Callable[..., PostprocessPredictions]] = {
 
 LOW_MODEL_CONFIDENCE = 0.1
 
+# images that are drawn and saved at the same time, fewer when they are large
 MAX_PENDING_VISUALS = 4
 MAX_PENDING_IMAGE_BYTES = 200_000_000
 
@@ -670,31 +670,12 @@ def _prefetch_images(image_paths: Iterable[str | Image.Image]) -> Generator[np.n
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-@contextmanager
-def _background_visuals(video_writer: cv2.VideoWriter | None) -> Generator[Callable[..., Future]]:
-    """Yield a function that draws and saves an image in the background, and wait for all of them on exit.
-
-    A video writer gets the drawings as frames from a single worker, which keeps them in order.
-    """
-    pending: list[Future] = []
-
-    def draw_and_save(image: np.ndarray, **options: Any) -> np.ndarray:
-        visual = visualize_object_predictions(image, **options)["image"]
-        if video_writer is not None:
-            video_writer.write(cv2.cvtColor(visual, cv2.COLOR_RGB2BGR))
-        return visual
-
-    def submit(image: np.ndarray, **options: Any) -> Future:
-        limit = max(1, min(MAX_PENDING_VISUALS, MAX_PENDING_IMAGE_BYTES // image.nbytes))
-        while len(pending) >= limit:
-            pending.pop(0).result()
-        pending.append(pool.submit(draw_and_save, image, **options))
-        return pending[-1]
-
-    with ThreadPoolExecutor(max_workers=MAX_PENDING_VISUALS if video_writer is None else 1) as pool:
-        yield submit
-        for visual in pending:
-            visual.result()
+def _save_visual(image: np.ndarray, video_writer: cv2.VideoWriter | None, **options: Any) -> np.ndarray:
+    """Draw the predictions on a copy of the image and save it, or add it to the video."""
+    visual = visualize_object_predictions(image, **options)["image"]
+    if video_writer is not None:
+        video_writer.write(cv2.cvtColor(visual, cv2.COLOR_RGB2BGR))
+    return visual
 
 
 def predict(
@@ -934,193 +915,202 @@ def predict(
     prefetched_images = None
     if isinstance(image_iterator, list) and len(image_iterator) > 1:
         prefetched_images = _prefetch_images(image_iterator)
-
-    with _background_visuals(output_video_writer if source_is_video else None) as export_visual:
-        for ind, image_path in enumerate(
-            progress(image_iterator, f"Performing inference on {input_type_str}", total=num_frames)
-        ):
-            # Source is an image: Iterating over Image objects
-            if source and source_is_video:
-                video_name = Path(source).stem
-                relative_filepath = video_name + "_frame_" + str(ind)
-            elif isinstance(image_path, Image.Image):
-                raise RuntimeError("Source is not a video, but image is still an Image object ")
-            # preserve source folder structure in export
-            elif source and os.path.isdir(source):
-                # strip the source prefix as path parts, the folder name can also occur in a file name
-                try:
-                    relative_filepath = str(Path(image_path).relative_to(source))
-                except ValueError:  # the image is not inside source, e.g. an absolute file_name in the dataset json
-                    relative_filepath = Path(image_path).name
-            else:  # no process if source is single file
+    # visuals are saved while the next image is predicted, a video uses one worker to keep its frames in order
+    visual_pool = ThreadPoolExecutor(1 if source_is_video else MAX_PENDING_VISUALS)
+    pending_visuals: list[Future] = []
+    for ind, image_path in enumerate(
+        progress(image_iterator, f"Performing inference on {input_type_str}", total=num_frames)
+    ):
+        # Source is an image: Iterating over Image objects
+        if source and source_is_video:
+            video_name = Path(source).stem
+            relative_filepath = video_name + "_frame_" + str(ind)
+        elif isinstance(image_path, Image.Image):
+            raise RuntimeError("Source is not a video, but image is still an Image object ")
+        # preserve source folder structure in export
+        elif source and os.path.isdir(source):
+            # strip the source prefix as path parts, the folder name can also occur in a file name
+            try:
+                relative_filepath = str(Path(image_path).relative_to(source))
+            except ValueError:  # the image is not inside source, e.g. an absolute file_name in the dataset json
                 relative_filepath = Path(image_path).name
+        else:  # no process if source is single file
+            relative_filepath = Path(image_path).name
 
-            # images that differ only in their suffix would overwrite each other's exports
-            export_dir = Path(relative_filepath).parent
-            image_stem = Path(relative_filepath).name if source_is_video else Path(relative_filepath).stem
-            filename_without_extension = image_stem
-            name_increment = 2
-            while (export_dir, filename_without_extension) in export_names:
-                filename_without_extension = f"{image_stem}_{name_increment}"
-                name_increment += 1
-            export_names.add((export_dir, filename_without_extension))
-            if filename_without_extension != image_stem:
-                logger.warning(
-                    f"'{image_stem}' is taken, exporting '{relative_filepath}' as '{filename_without_extension}'"
-                )
+        # images that differ only in their suffix would overwrite each other's exports
+        export_dir = Path(relative_filepath).parent
+        image_stem = Path(relative_filepath).name if source_is_video else Path(relative_filepath).stem
+        filename_without_extension = image_stem
+        name_increment = 2
+        while (export_dir, filename_without_extension) in export_names:
+            filename_without_extension = f"{image_stem}_{name_increment}"
+            name_increment += 1
+        export_names.add((export_dir, filename_without_extension))
+        if filename_without_extension != image_stem:
+            logger.warning(
+                f"'{image_stem}' is taken, exporting '{relative_filepath}' as '{filename_without_extension}'"
+            )
 
-            # load image as an array once, slicing and the exports below all use it
-            if prefetched_images is not None:
-                image_as_arr = next(prefetched_images)
-            else:
-                image_as_arr = read_image_as_pil(image_path, return_arr=True)
+        # load image as an array once, slicing and the exports below all use it
+        if prefetched_images is not None:
+            image_as_arr = next(prefetched_images)
+        else:
+            image_as_arr = read_image_as_pil(image_path, return_arr=True)
 
-            # perform prediction
-            if not no_sliced_prediction:
-                # get sliced prediction
-                prediction_result = get_sliced_prediction(
-                    image=image_as_arr,
-                    detection_model=detection_model,
-                    slice_height=slice_height,
-                    slice_width=slice_width,
-                    overlap_height_ratio=overlap_height_ratio,
-                    overlap_width_ratio=overlap_width_ratio,
-                    perform_standard_pred=False if no_standard_prediction else None,
-                    postprocess_type=postprocess_type,
-                    postprocess_match_metric=postprocess_match_metric,
-                    postprocess_match_threshold=postprocess_match_threshold,
-                    postprocess_class_agnostic=postprocess_class_agnostic,
-                    verbose=1 if verbose else 0,
-                    exclude_classes_by_name=exclude_classes_by_name,
-                    exclude_classes_by_id=exclude_classes_by_id,
-                    progress_bar=progress_bar,
-                    batch_size=batch_size,
-                    standard_pred_image_size=standard_pred_image_size,
-                    force_postprocess_type=force_postprocess_type,
-                )
-                object_prediction_list = prediction_result.object_prediction_list
-                if prediction_result.durations_in_seconds:
-                    durations_in_seconds["slice"] += prediction_result.durations_in_seconds["slice"]
-            else:
-                # get standard prediction
-                prediction_result = get_prediction(
-                    image=image_as_arr,
-                    detection_model=detection_model,
-                    shift_amount=[0, 0],
-                    full_shape=None,
-                    postprocess=None,
-                    verbose=0,
-                    exclude_classes_by_name=exclude_classes_by_name,
-                    exclude_classes_by_id=exclude_classes_by_id,
-                )
-                object_prediction_list = prediction_result.object_prediction_list
+        # perform prediction
+        if not no_sliced_prediction:
+            # get sliced prediction
+            prediction_result = get_sliced_prediction(
+                image=image_as_arr,
+                detection_model=detection_model,
+                slice_height=slice_height,
+                slice_width=slice_width,
+                overlap_height_ratio=overlap_height_ratio,
+                overlap_width_ratio=overlap_width_ratio,
+                perform_standard_pred=False if no_standard_prediction else None,
+                postprocess_type=postprocess_type,
+                postprocess_match_metric=postprocess_match_metric,
+                postprocess_match_threshold=postprocess_match_threshold,
+                postprocess_class_agnostic=postprocess_class_agnostic,
+                verbose=1 if verbose else 0,
+                exclude_classes_by_name=exclude_classes_by_name,
+                exclude_classes_by_id=exclude_classes_by_id,
+                progress_bar=progress_bar,
+                batch_size=batch_size,
+                standard_pred_image_size=standard_pred_image_size,
+                force_postprocess_type=force_postprocess_type,
+            )
+            object_prediction_list = prediction_result.object_prediction_list
+            if prediction_result.durations_in_seconds:
+                durations_in_seconds["slice"] += prediction_result.durations_in_seconds["slice"]
+        else:
+            # get standard prediction
+            prediction_result = get_prediction(
+                image=image_as_arr,
+                detection_model=detection_model,
+                shift_amount=[0, 0],
+                full_shape=None,
+                postprocess=None,
+                verbose=0,
+                exclude_classes_by_name=exclude_classes_by_name,
+                exclude_classes_by_id=exclude_classes_by_id,
+            )
+            object_prediction_list = prediction_result.object_prediction_list
 
-            durations_in_seconds["prediction"] += prediction_result.durations_in_seconds["prediction"]
-            # Show prediction time
-            if verbose:
-                write(
-                    "Prediction time is: {:.2f} ms".format(prediction_result.durations_in_seconds["prediction"] * 1000)
-                )
+        durations_in_seconds["prediction"] += prediction_result.durations_in_seconds["prediction"]
+        # Show prediction time
+        if verbose:
+            write("Prediction time is: {:.2f} ms".format(prediction_result.durations_in_seconds["prediction"] * 1000))
 
-            if dataset_json_path:
-                if source_is_video is True:
-                    raise NotImplementedError("Video input type not supported with coco formatted dataset json")
+        if dataset_json_path:
+            if source_is_video is True:
+                raise NotImplementedError("Video input type not supported with coco formatted dataset json")
 
-                # append predictions in coco format
-                for object_prediction in object_prediction_list:
-                    coco_prediction = object_prediction.to_coco_prediction()
-                    image_id = coco.images[ind].id
-                    if image_id is not None:
-                        coco_prediction.image_id = image_id
-                    coco_prediction_json = coco_prediction.json
-                    if coco_prediction_json["bbox"]:
-                        coco_json.append(coco_prediction_json)
-                if not novisual:
-                    # convert ground truth annotations to object_prediction_list
-                    coco_image: CocoImage = coco.images[ind]
-                    object_prediction_gt_list: list[ObjectAnnotation] = []
-                    for coco_annotation in coco_image.annotations:
-                        coco_annotation_dict = coco_annotation.json
-                        if not coco_annotation_dict["bbox"]:
-                            continue
-                        category_name = coco_annotation.category_name
-                        full_shape = [coco_image.height, coco_image.width]
-                        object_prediction_gt = ObjectPrediction.from_coco_annotation_dict(
-                            annotation_dict=coco_annotation_dict, category_name=category_name, full_shape=full_shape
-                        )
-                        object_prediction_gt_list.append(object_prediction_gt)
-                    # export visualizations with ground truths
-                    output_dir = str(visual_with_gt_dir / Path(relative_filepath).parent)
-                    color = (0, 255, 0)  # original annotations in green
-                    result = visualize_object_predictions(
-                        image_as_arr,
-                        object_prediction_list=object_prediction_gt_list,
-                        rect_th=visual_bbox_thickness,
-                        text_size=visual_text_size,
-                        text_th=visual_text_thickness,
-                        color=color,
-                        hide_labels=visual_hide_labels,
-                        hide_conf=visual_hide_conf,
-                        output_dir=None,
-                        file_name=None,
-                        export_format=None,
+            # append predictions in coco format
+            for object_prediction in object_prediction_list:
+                coco_prediction = object_prediction.to_coco_prediction()
+                image_id = coco.images[ind].id
+                if image_id is not None:
+                    coco_prediction.image_id = image_id
+                coco_prediction_json = coco_prediction.json
+                if coco_prediction_json["bbox"]:
+                    coco_json.append(coco_prediction_json)
+            if not novisual:
+                # convert ground truth annotations to object_prediction_list
+                coco_image: CocoImage = coco.images[ind]
+                object_prediction_gt_list: list[ObjectAnnotation] = []
+                for coco_annotation in coco_image.annotations:
+                    coco_annotation_dict = coco_annotation.json
+                    if not coco_annotation_dict["bbox"]:
+                        continue
+                    category_name = coco_annotation.category_name
+                    full_shape = [coco_image.height, coco_image.width]
+                    object_prediction_gt = ObjectPrediction.from_coco_annotation_dict(
+                        annotation_dict=coco_annotation_dict, category_name=category_name, full_shape=full_shape
                     )
-                    color = (255, 0, 0)  # model predictions in red
-                    _ = visualize_object_predictions(
-                        result["image"],
-                        object_prediction_list=object_prediction_list,
-                        rect_th=visual_bbox_thickness,
-                        text_size=visual_text_size,
-                        text_th=visual_text_thickness,
-                        color=color,
-                        hide_labels=visual_hide_labels,
-                        hide_conf=visual_hide_conf,
-                        output_dir=output_dir,
-                        file_name=filename_without_extension,
-                        export_format=visual_export_format,
-                    )
-
-            time_start = time.time()
-            # export prediction boxes
-            if export_crop:
-                output_dir = str(crop_dir / Path(relative_filepath).parent)
-                crop_object_predictions(
-                    image=image_as_arr,
-                    object_prediction_list=object_prediction_list,
-                    output_dir=output_dir,
-                    file_name=filename_without_extension,
-                    export_format=visual_export_format,
-                )
-            # export prediction list as pickle
-            if export_pickle:
-                save_path = str(pickle_dir / Path(relative_filepath).parent / (filename_without_extension + ".pickle"))
-                save_pickle(data=object_prediction_list, save_path=save_path)
-
-            # export visualization
-            if not novisual or view_video:
-                output_dir = str(visual_dir / Path(relative_filepath).parent)
-                visual = export_visual(
+                    object_prediction_gt_list.append(object_prediction_gt)
+                # export visualizations with ground truths
+                output_dir = str(visual_with_gt_dir / Path(relative_filepath).parent)
+                color = (0, 255, 0)  # original annotations in green
+                result = visualize_object_predictions(
                     image_as_arr,
+                    object_prediction_list=object_prediction_gt_list,
+                    rect_th=visual_bbox_thickness,
+                    text_size=visual_text_size,
+                    text_th=visual_text_thickness,
+                    color=color,
+                    hide_labels=visual_hide_labels,
+                    hide_conf=visual_hide_conf,
+                    output_dir=None,
+                    file_name=None,
+                    export_format=None,
+                )
+                color = (255, 0, 0)  # model predictions in red
+                _ = visualize_object_predictions(
+                    result["image"],
                     object_prediction_list=object_prediction_list,
                     rect_th=visual_bbox_thickness,
                     text_size=visual_text_size,
                     text_th=visual_text_thickness,
+                    color=color,
                     hide_labels=visual_hide_labels,
                     hide_conf=visual_hide_conf,
-                    output_dir=output_dir if not source_is_video else None,
+                    output_dir=output_dir,
                     file_name=filename_without_extension,
                     export_format=visual_export_format,
                 )
 
-            # render video inference
-            if view_video:
-                cv2.imshow(f"Prediction of {video_file_name!s}", visual.result())
-                cv2.waitKey(1)
+        time_start = time.time()
+        # export prediction boxes
+        if export_crop:
+            output_dir = str(crop_dir / Path(relative_filepath).parent)
+            crop_object_predictions(
+                image=image_as_arr,
+                object_prediction_list=object_prediction_list,
+                output_dir=output_dir,
+                file_name=filename_without_extension,
+                export_format=visual_export_format,
+            )
+        # export prediction list as pickle
+        if export_pickle:
+            save_path = str(pickle_dir / Path(relative_filepath).parent / (filename_without_extension + ".pickle"))
+            save_pickle(data=object_prediction_list, save_path=save_path)
 
-            durations_in_seconds["export_files"] += time.time() - time_start
+        # export visualization
+        if not novisual or view_video:
+            output_dir = str(visual_dir / Path(relative_filepath).parent)
+            while len(pending_visuals) >= max(
+                1, min(MAX_PENDING_VISUALS, MAX_PENDING_IMAGE_BYTES // image_as_arr.nbytes)
+            ):
+                pending_visuals.pop(0).result()
+            visual = visual_pool.submit(
+                _save_visual,
+                image_as_arr,
+                output_video_writer if source_is_video else None,
+                object_prediction_list=object_prediction_list,
+                rect_th=visual_bbox_thickness,
+                text_size=visual_text_size,
+                text_th=visual_text_thickness,
+                hide_labels=visual_hide_labels,
+                hide_conf=visual_hide_conf,
+                output_dir=output_dir if not source_is_video else None,
+                file_name=filename_without_extension,
+                export_format=visual_export_format,
+            )
+            pending_visuals.append(visual)
 
-        wait_start = time.time()
-    durations_in_seconds["export_files"] += time.time() - wait_start
+        # render video inference
+        if view_video:
+            cv2.imshow(f"Prediction of {video_file_name!s}", visual.result())
+            cv2.waitKey(1)
+
+        durations_in_seconds["export_files"] += time.time() - time_start
+
+    time_start = time.time()
+    for visual in pending_visuals:
+        visual.result()
+    visual_pool.shutdown()
+    durations_in_seconds["export_files"] += time.time() - time_start
 
     # the exported video is only complete once its writer is closed
     if source_is_video and output_video_writer is not None:
