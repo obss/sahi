@@ -2,7 +2,7 @@
 
 import os
 import time
-from collections.abc import Callable, Collection, Generator, Iterable
+from collections.abc import Callable, Collection, Generator, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from functools import cmp_to_key
 from typing import Any
@@ -21,6 +21,7 @@ from sahi.postprocess.combine import (
     NMMPostprocess,
     NMSPostprocess,
     PostprocessPredictions,
+    StitchPostprocess,
 )
 from sahi.prediction import ObjectPrediction, PredictionResult, SlicePrediction
 from sahi.slicing import SliceImageResult, slice_image
@@ -43,6 +44,7 @@ POSTPROCESS_NAME_TO_CLASS: dict[str, Callable[..., PostprocessPredictions]] = {
     "NMM": NMMPostprocess,
     "NMS": NMSPostprocess,
     "LSNMS": LSNMSPostprocess,
+    "STITCH": StitchPostprocess,
 }
 
 LOW_MODEL_CONFIDENCE = 0.1
@@ -255,7 +257,7 @@ def get_sliced_prediction(
             detection accuracy. Default: True.
         postprocess_type: str
             Type of the postprocess to be used after sliced inference while merging/eliminating predictions.
-            Options are 'NMM', 'GREEDYNMM' or 'NMS'. Default is 'GREEDYNMM'.
+            Options are 'NMM', 'GREEDYNMM', 'NMS' or 'STITCH'. Default is 'GREEDYNMM'.
         postprocess_match_metric: str
             Metric to be used during object prediction matching after sliced prediction.
             'IOU' for intersection over union, 'IOS' for intersection over smaller area.
@@ -368,7 +370,7 @@ def get_sliced_prediction(
         if (
             not force_postprocess_type
             and detection_model.confidence_threshold < LOW_MODEL_CONFIDENCE
-            and postprocess_type != "NMS"
+            and postprocess_type not in ("NMS", "STITCH")
         ):
             logger.warning(
                 f"Switching postprocess type/metric to NMS/IOU since model confidence "
@@ -462,6 +464,18 @@ def get_sliced_prediction(
     )
 
 
+def _is_cut(box: Sequence[float], region: Sequence[int], full_shape: Sequence[int | float], margin: int = 2) -> bool:
+    """Return whether a box ends at a border of its slice that is not a border of the image."""
+    left, top, right, bottom = region
+    height, width = full_shape
+    return (
+        0 < left >= box[0] - margin
+        or 0 < top >= box[1] - margin
+        or width > right <= box[2] + margin
+        or height > bottom <= box[3] + margin
+    )
+
+
 def _iter_slice_predictions(
     detection_model: DetectionModel,
     slice_image_result: SliceImageResult,
@@ -492,7 +506,10 @@ def _iter_slice_predictions(
                 for object_prediction in filter_predictions(image_preds, excluded_names, excluded_ids)
                 if object_prediction
             ]
-            batch.append(SlicePrediction([x_min, y_min, x_min + width, y_min + height], predictions))
+            region = [x_min, y_min, x_min + width, y_min + height]
+            for prediction in predictions:
+                prediction.is_cut = _is_cut(prediction.bbox.box, region, full_shape)
+            batch.append(SlicePrediction(region, predictions))
         yield batch
 
 
@@ -756,7 +773,7 @@ def predict(
             Default to ``0.2``.
         postprocess_type: str
             Type of the postprocess to be used after sliced inference while merging/eliminating predictions.
-            Options are 'NMM', 'GREEDYNMM', 'LSNMS' or 'NMS'. Default is 'GREEDYNMM'.
+            Options are 'NMM', 'GREEDYNMM', 'LSNMS', 'NMS' or 'STITCH'. Default is 'GREEDYNMM'.
         postprocess_match_metric: str
             Metric to be used during object prediction matching after sliced prediction.
             'IOU' for intersection over union, 'IOS' for intersection over smaller area.
@@ -1198,7 +1215,7 @@ def predict_fiftyone(  # pragma: no cover, needs a local FiftyOne app and MongoD
             Default to ``0.2``.
         postprocess_type: str
             Type of the postprocess to be used after sliced inference while merging/eliminating predictions.
-            Options are 'NMM', 'GREEDYNMM' or 'NMS'. Default is 'GREEDYNMM'.
+            Options are 'NMM', 'GREEDYNMM', 'NMS' or 'STITCH'. Default is 'GREEDYNMM'.
         postprocess_match_metric: str
             Metric to be used during object prediction matching after sliced prediction.
             'IOU' for intersection over union, 'IOS' for intersection over smaller area.

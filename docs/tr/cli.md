@@ -91,6 +91,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--postprocess_type GREEDYNMM` - Greedy non-maximum merging (varsayılan)
 - `--postprocess_type NMS` - Standart non-maximum suppression
+- `--postprocess_type STITCH` - Bütün kutuları tutar, dilim kenarında kesilenleri eler veya birleştirir
 
 **Eşleşme Metrikleri:**
 

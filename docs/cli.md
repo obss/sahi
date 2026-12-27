@@ -95,6 +95,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--postprocess_type GREEDYNMM` - Greedy non-maximum merging (default)
 - `--postprocess_type NMS` - Standard non-maximum suppression
+- `--postprocess_type STITCH` - Keep whole boxes and drop or join the ones cut by a slice border
 
 **Match Metrics:**
 
