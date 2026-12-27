@@ -593,26 +593,34 @@ def test_conversion_drops_unusable_predictions(
     assert ("ignoring invalid prediction" in caplog.text) == warned
 
 
-def test_masks_on_a_device_give_the_same_polygons() -> None:
-    """Only the filled part of a mask is copied from a device, which does not move its polygon."""
+@pytest.mark.parametrize("scale", [1, 2], ids=["image-size", "other-size"])
+def test_masks_on_a_gpu(scale: int) -> None:
+    """Masks on a GPU give the right polygons, and at the size of the image only their filled part is copied."""
     import torch
 
     from sahi.models.ultralytics import UltralyticsDetectionModel
 
-    class DeviceTensor(torch.Tensor):
-        device = property(lambda self: torch.device("cuda"))
+    copied = []
 
-    masks = torch.zeros((2, 6, 8), dtype=torch.uint8)
-    masks[0, 2:5, 3:7] = 1
-    boxes = torch.tensor([[0, 0, 8, 6, 0.9, 0]] * 2)
+    class GpuTensor(torch.Tensor):
+        device = torch.device("cuda")
+
+        def cpu(self, *args: Any, **kwargs: Any) -> torch.Tensor:
+            copied.append(self.shape)
+            return self.as_subclass(torch.Tensor)
+
+    masks = torch.zeros((2, 6 * scale, 8 * scale), dtype=torch.uint8)
+    masks[0, 2 * scale : 5 * scale, 3 * scale : 7 * scale] = 1
     detection_model = UltralyticsDetectionModel(device="cpu", load_at_init=False)
     detection_model.set_model(_fake_model(names={0: "car"}, task="segment"))
+    boxes = torch.tensor([[0, 0, 8, 6, 0.9, 0]] * 2)
+    detection_model._original_predictions = [(boxes, masks.as_subclass(GpuTensor))]
     detection_model._original_shapes = [(6, 8, 3)]
-    for tensor in (masks, masks.as_subclass(DeviceTensor)):
-        detection_model._original_predictions = [(boxes, tensor)]
-        detection_model.convert_original_predictions()
-        polygons = [p.mask.segmentation for p in detection_model.object_prediction_list if p.mask]
-        assert polygons == [[[3, 2, 3, 5, 7, 5, 7, 2]]]
+    detection_model.convert_original_predictions()
+    assert [p.mask and p.mask.segmentation for p in detection_model.object_prediction_list] == [
+        [[3, 2, 3, 5, 7, 5, 7, 2]]
+    ]
+    assert copied == ([(2, 8), (2, 6), (3 * 4 + 1,)] if scale == 1 else [masks.shape])
 
 
 @pytest.mark.parametrize(("task", "fuse"), [(None, False), ("detect", True)], ids=["default", "task-and-fuse"])

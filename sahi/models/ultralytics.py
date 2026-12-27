@@ -19,7 +19,23 @@ from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
 
 if TYPE_CHECKING:
+    import torch
+
     from sahi.slicing import SlicedImage
+
+
+def _copy_filled_parts(masks: "torch.Tensor") -> list[tuple[np.ndarray, tuple[int, int]]]:
+    """Copy only the filled part of each mask to the CPU, all in one transfer, with its (x, y) in the mask."""
+    import torch
+
+    cols, rows = (masks.any(dim=dim).cpu().numpy() for dim in (1, 2))
+    parts, offsets = [], []
+    for mask, col, row in zip(masks, cols, rows):
+        xs, ys = np.flatnonzero(col).tolist() or [0], np.flatnonzero(row).tolist() or [0]
+        parts.append(mask[ys[0] : ys[-1] + 1, xs[0] : xs[-1] + 1])
+        offsets.append((xs[0], ys[0]))
+    pixels = torch.cat([part.flatten() for part in parts]).cpu().split([part.numel() for part in parts])
+    return [(flat.view(part.shape).numpy(), offset) for flat, part, offset in zip(pixels, parts, offsets)]
 
 
 class UltralyticsDetectionModel(DetectionModel):
@@ -440,10 +456,10 @@ class UltralyticsDetectionModel(DetectionModel):
             max_h, max_w = full_shape if full_shape is not None else (None, None)
             image_shape = self._original_shapes[image_ind]
             object_prediction_list: list[ObjectPrediction] = []
-            filled = None
+            mask_parts = None
             if masks_or_points is not None:
                 if has_mask and masks_or_points.device.type != "cpu" and masks_or_points.shape[1:] == image_shape[:2]:
-                    filled = [masks_or_points.any(dim=dim).cpu().numpy() for dim in (1, 2)]
+                    mask_parts = _copy_filled_parts(masks_or_points)
                 else:
                     masks_or_points = masks_or_points.cpu().numpy()
 
@@ -476,12 +492,8 @@ class UltralyticsDetectionModel(DetectionModel):
                     if has_mask:
                         bool_mask = masks_or_points[pred_ind]
                         offset = (0, 0)
-                        if filled is not None:
-                            cols, rows = (np.flatnonzero(side[pred_ind]) for side in filled)
-                            if len(rows) == 0:
-                                continue
-                            offset = (int(cols[0]), int(rows[0]))
-                            bool_mask = bool_mask[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1].cpu().numpy()
+                        if mask_parts is not None:
+                            bool_mask, offset = mask_parts[pred_ind]
                         elif bool_mask.shape != image_shape[:2]:
                             # The mask is in the letterboxed model input frame, cut the padding off first
                             mask_height, mask_width = bool_mask.shape[:2]
