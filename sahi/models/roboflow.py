@@ -16,10 +16,15 @@ from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bo
 
 RFDETR_MODEL_NAMES = (
     "RFDETRBase",
+    "RFDETRAtto",
+    "RFDETRFemto",
+    "RFDETRPico",
     "RFDETRNano",
     "RFDETRSmall",
     "RFDETRMedium",
     "RFDETRLarge",
+    "RFDETRXLarge",
+    "RFDETR2XLarge",
     "RFDETRSegNano",
     "RFDETRSegSmall",
     "RFDETRSegMedium",
@@ -143,15 +148,16 @@ class RoboflowDetectionModel(DetectionModel):
             )
 
         else:
-            import rfdetr.detr
+            import rfdetr
+            from rfdetr.detr import RFDETR
 
             model, model_path = self._model, self.model_path
             model_names = RFDETR_MODEL_NAMES
-            model_types = tuple(getattr(rfdetr.detr, name) for name in RFDETR_MODEL_NAMES)
 
             # Accept the class name as a string so local models work without importing rfdetr.
             if isinstance(model, str) and model in model_names:
-                model = getattr(rfdetr.detr, model)
+                # rfdetr raises an error with the install command when a plus model is missing
+                model = getattr(rfdetr, model)
 
             # deprecated rfdetr classes are wrapped, so match by name rather than isinstance(model, type)
             if callable(model) and getattr(model, "__name__", None) in model_names:
@@ -164,9 +170,7 @@ class RoboflowDetectionModel(DetectionModel):
                         model_params["resolution"] = int(self.image_size)
 
                 model = model(**model_params)
-            elif isinstance(model, model_types):
-                model = model
-            else:
+            elif not isinstance(model, RFDETR):
                 raise ValueError(
                     f"Could not resolve a local RF-DETR model from {self._model!r}. Pass `model` as one of "
                     f"{model_names} (the class, an instance, or its name as a string) together with "
