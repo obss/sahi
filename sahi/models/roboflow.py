@@ -11,8 +11,7 @@ import numpy as np
 
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
-from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bool_mask, rgb_to_bgr
+from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
 
 RFDETR_MODEL_NAMES = (
     "RFDETRBase",
@@ -224,32 +223,14 @@ class RoboflowDetectionModel(DetectionModel):
                 Size of the full image after shifting, should be in the form of
                 List[[height, width],[height, width],...]
         """
-        # compatibility for sahi v0.8.15
-        shift_amount_list_typed: list[list[int | float]] = fix_shift_amount_list(shift_amount_list)
-        full_shape_list_typed: list[list[int | float]] | None = fix_full_shape_list(full_shape_list)
-
-        object_prediction_list: list[ObjectPrediction] = []
+        self._object_prediction_list_per_image = []
 
         if self._use_universe:
-            try:
-                from pycocotools import mask as mask_utils
-
-                can_decode_rle = True
-            except ImportError:
-                can_decode_rle = False
-
-            original_reponses = self._original_predictions
-
-            assert len(original_reponses) == len(shift_amount_list_typed) == len(full_shape_list_typed or []), (
-                "Length mismatch between original responses, shift amounts, and full shapes."
-            )
-
-            for original_reponse, shift_amount, full_shape in zip(
-                original_reponses,
-                shift_amount_list_typed,
-                full_shape_list_typed or [],
-            ):
-                for prediction in original_reponse.predictions:
+            for image_ind, original_response in enumerate(self._original_predictions):
+                shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
+                object_prediction_list: list[ObjectPrediction] = []
+                self._object_prediction_list_per_image.append(object_prediction_list)
+                for prediction in original_response.predictions:
                     bbox = [
                         prediction.x - prediction.width / 2,
                         prediction.y - prediction.height / 2,
@@ -262,16 +243,9 @@ class RoboflowDetectionModel(DetectionModel):
                         if hasattr(prediction, "points"):
                             segmentation = [list(chain(*[[pt.x, pt.y] for pt in prediction.points]))]
                         elif hasattr(prediction, "rle"):
-                            if can_decode_rle:
-                                bool_mask = mask_utils.decode(prediction.rle)
-                            else:
-                                raise ValueError(
-                                    "Can not decode rle mask. Please install pycocotools. ex: 'pip install pycocotools'"
-                                )
-                            # check if mask is valid
-                            if get_bbox_from_bool_mask(bool_mask) is None:
+                            segmentation = get_coco_segmentation_from_bool_mask(self._decode_rle(prediction.rle))
+                            if not segmentation:
                                 continue
-                            segmentation = get_coco_segmentation_from_bool_mask(bool_mask)
 
                     object_prediction = ObjectPrediction(
                         bbox=bbox,
@@ -291,16 +265,10 @@ class RoboflowDetectionModel(DetectionModel):
             category_names = {str(key): name for key, name in (self.category_mapping or {}).items()}
 
             original_detections: list[Detections] = self._original_predictions
-
-            assert len(original_detections) == len(shift_amount_list_typed) == len(full_shape_list_typed or []), (
-                "Length mismatch between original responses, shift amounts, and full shapes."
-            )
-
-            for original_detection, shift_amount, full_shape in zip(
-                original_detections,
-                shift_amount_list_typed,
-                full_shape_list_typed or [],
-            ):
+            for image_ind, original_detection in enumerate(original_detections):
+                shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
+                object_prediction_list = []
+                self._object_prediction_list_per_image.append(object_prediction_list)
                 # rfdetr >= 1.7 names each detection, for pretrained COCO and fine-tuned models alike
                 class_names = original_detection.data.get("class_name")
                 for xyxy, mask, confidence, class_id, class_name in zip_longest(
@@ -311,6 +279,9 @@ class RoboflowDetectionModel(DetectionModel):
                     class_names if class_names is not None else [],
                 ):
                     segmentation = get_coco_segmentation_from_bool_mask(mask) if mask is not None else None
+                    # an empty list is a mask without any pixels
+                    if segmentation == []:
+                        continue
 
                     object_prediction = ObjectPrediction(
                         bbox=xyxy,
@@ -322,6 +293,3 @@ class RoboflowDetectionModel(DetectionModel):
                         full_shape=full_shape,
                     )
                     object_prediction_list.append(object_prediction)
-
-        object_prediction_list_per_image = [object_prediction_list]
-        self._object_prediction_list_per_image = object_prediction_list_per_image

@@ -14,7 +14,6 @@ from PIL import Image
 
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.import_utils import ensure_package_minimum_version
 
 
@@ -235,17 +234,6 @@ class HuggingfaceDetectionModel(DetectionModel):
         x1, y1, x2, y2 = bbox
         return [max(0, x1), max(0, y1), min(x2, image_width), min(y2, image_height)]
 
-    @staticmethod
-    def _shift_and_full_shape(
-        shift_amount_list: list[list[int | float]],
-        full_shape_list: list[list[int | float]] | None,
-        image_ind: int,
-    ) -> tuple[list[int], list[int] | None]:
-        """Return the int-cast shift amount and full shape for a single image."""
-        shift_amount = [int(x) for x in shift_amount_list[image_ind]]
-        full_shape = None if full_shape_list is None else [int(x) for x in full_shape_list[image_ind]]
-        return shift_amount, full_shape
-
     def _get_zero_shot_category_id(self, category_name: str) -> int:
         """Return a stable category id for a zero-shot label, assigning a new one for unseen phrases."""
         if category_name not in self._category_name_to_id:
@@ -300,15 +288,11 @@ class HuggingfaceDetectionModel(DetectionModel):
         assert self._original_predictions is not None
         original_predictions: Any = self._original_predictions
 
-        # compatibility for sahi v0.8.15
-        shift_amount_list_typed: list[list[int | float]] = fix_shift_amount_list(shift_amount_list)
-        full_shape_list_typed: list[list[int | float]] | None = fix_full_shape_list(full_shape_list)
-
         if self._is_zero_shot_model:
             self._create_object_prediction_list_from_zero_shot_predictions(
                 original_predictions=original_predictions,
-                shift_amount_list=shift_amount_list_typed,
-                full_shape_list=full_shape_list_typed,
+                shift_amount_list=shift_amount_list,
+                full_shape_list=full_shape_list,
             )
             return
 
@@ -325,9 +309,7 @@ class HuggingfaceDetectionModel(DetectionModel):
             # create object_prediction_list
             object_prediction_list = []
 
-            shift_amount, full_shape = self._shift_and_full_shape(
-                shift_amount_list_typed, full_shape_list_typed, image_ind
-            )
+            shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
 
             for box, category_id, score in zip(boxes.tolist(), cat_ids.tolist(), scores.tolist()):
                 bbox = yolo_bbox_to_voc_bbox(box, image_width=image_width, image_height=image_height)
@@ -350,7 +332,7 @@ class HuggingfaceDetectionModel(DetectionModel):
     def _create_object_prediction_list_from_zero_shot_predictions(
         self,
         original_predictions: Any,
-        shift_amount_list: list[list[int | float]],
+        shift_amount_list: list[list[int | float]] | None,
         full_shape_list: list[list[int | float]] | None = None,
     ) -> None:
         """Convert HuggingFace zero-shot detection output to ObjectPrediction objects."""

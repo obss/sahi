@@ -212,6 +212,38 @@ class DetectionModel:
         """
         raise NotImplementedError()
 
+    @staticmethod
+    def _shift_and_full_shape(
+        shift_amount_list: Sequence | None, full_shape_list: Sequence | None, image_ind: int = 0
+    ) -> tuple[list[int], list[int] | None]:
+        """Return the shift amount and the full shape of one image as integers."""
+        shifts, shapes = fix_shift_amount_list(shift_amount_list), fix_full_shape_list(full_shape_list)
+        shift_amount = [int(x) for x in shifts[image_ind]] if shifts else [0, 0]
+        return shift_amount, [int(x) for x in shapes[image_ind]] if shapes else None
+
+    @staticmethod
+    def _clip_bbox(bbox: Sequence[float], full_shape: Sequence[int] | None) -> list[float] | None:
+        """Return the part of a [x1, y1, x2, y2] box inside the image, or None with a warning when it is empty."""
+        x1, y1, x2, y2 = (max(0, value) for value in bbox)
+        if full_shape is not None:
+            height, width = full_shape
+            x1, y1, x2, y2 = min(width, x1), min(height, y1), min(width, x2), min(height, y2)
+        if x1 < x2 and y1 < y2:
+            return [x1, y1, x2, y2]
+        logger.warning(f"ignoring invalid prediction with bbox: {[x1, y1, x2, y2]}")
+        return None
+
+    @staticmethod
+    def _decode_rle(rle: Any) -> np.ndarray:
+        """Return the mask of a COCO run-length encoding."""
+        try:
+            from pycocotools import mask as mask_utils
+        except ImportError as e:
+            raise ValueError(
+                "Can not decode rle mask. Please install pycocotools. ex: 'pip install pycocotools'"
+            ) from e
+        return mask_utils.decode(rle)
+
     def _apply_category_remapping(self) -> None:
         """Applies category remapping based on mapping given in self.category_remapping."""
         # confirm self.category_remapping is not None

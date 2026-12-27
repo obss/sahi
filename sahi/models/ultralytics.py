@@ -15,7 +15,6 @@ import numpy as np
 from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
 
 if TYPE_CHECKING:
@@ -427,10 +426,6 @@ class UltralyticsDetectionModel(DetectionModel):
         if getattr(self, "_category_mapping_from_model", False):
             self.category_mapping = self._category_mapping_from_model_names()
 
-        # compatibility for sahi v0.8.15
-        shift_amount_list_typed: list[list[int | float]] = fix_shift_amount_list(shift_amount_list)
-        full_shape_list_typed: list[list[int | float]] | None = fix_full_shape_list(full_shape_list)
-
         # handle all predictions
         has_mask = self.has_mask
         is_obb = self.is_obb
@@ -453,33 +448,18 @@ class UltralyticsDetectionModel(DetectionModel):
                     filled_parts = list(_filled_parts(masks_or_points))
                 else:
                     masks_or_points = masks_or_points.cpu().numpy()
-            shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
-            full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
-            max_h, max_w = full_shape if full_shape is not None else (None, None)
+            shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
             image_shape = self._original_shapes[image_ind]
             object_prediction_list: list[ObjectPrediction] = []
 
             # Process each prediction
             for pred_ind, prediction in enumerate(boxes.tolist()):
-                x1, y1, x2, y2 = prediction[:4]
                 score = prediction[4]
                 category_id = int(prediction[5])
                 category_name = category_mapping[str(category_id)]
 
-                # Fix box coordinates
-                if max_w is not None and max_h is not None:
-                    bbox = [
-                        min(max_w, max(0, x1)),
-                        min(max_h, max(0, y1)),
-                        min(max_w, max(0, x2)),
-                        min(max_h, max(0, y2)),
-                    ]
-                else:
-                    bbox = [max(0, x1), max(0, y1), max(0, x2), max(0, y2)]
-
-                # Ignore invalid predictions
-                if not (bbox[0] < bbox[2]) or not (bbox[1] < bbox[3]):
-                    logger.warning(f"ignoring invalid prediction with bbox: {bbox}")
+                bbox = self._clip_bbox(prediction[:4], full_shape)
+                if bbox is None:
                     continue
 
                 # Get segmentation or OBB points
