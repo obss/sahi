@@ -166,6 +166,17 @@ PERSONS = [
             False,
             id="merge-everything",
         ),
+        pytest.param(
+            {
+                "postprocess_type": "STITCH",
+                "postprocess_match_threshold": 0.0,
+                "postprocess_class_agnostic": True,
+            },
+            [("car", [1, 1, 5, 5]), ("car", [1, 1, 19, 19])],
+            True,
+            False,
+            id="stitch",
+        ),
         # a low confidence switches to NMS, which keeps one box instead of merging
         pytest.param(
             {"confidence_threshold": 0.05, "postprocess_match_threshold": 0.0, "postprocess_class_agnostic": True},

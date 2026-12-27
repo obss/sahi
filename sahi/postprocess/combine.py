@@ -508,7 +508,10 @@ class StitchPostprocess(PostprocessPredictions):
         if kept and cut:
             whole = object_prediction_list_to_numpy(kept)
             cut = [p for p, box in zip(cut, object_prediction_list_to_numpy(cut)) if not self._covered(box, whole)]
-        return kept + GreedyNMMPostprocess(self.match_threshold, "IOS", self.class_agnostic)(cut)
+        joined = GreedyNMMPostprocess(self.match_threshold, "IOS", self.class_agnostic)(cut)
+        for prediction in joined:
+            prediction.is_cut = True
+        return kept + joined
 
     def _covered(self, box: np.ndarray, whole: np.ndarray) -> bool:
         """Return whether one of the whole boxes covers enough of the box."""
