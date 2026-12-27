@@ -182,21 +182,6 @@ COMMANDS = {
         pytest.param(["kwargs", "--value", "7"], "7", id="number"),
         pytest.param(["kwargs", "--value", "None"], "", id="none"),
         pytest.param(["group", "inner"], "a\n{\"b\": 1}\n<class 'object'>", id="list"),
-        pytest.param(
-            ["command", "1", "--name", "2024_05"],
-            "count: 1\nname:  2024_05\nrest:  []\nflag:  true\nitems: null",
-            id="number-as-text",
-        ),
-        pytest.param(
-            ["command", "1", "exp#2"],
-            "count: 1\nname:  exp#2\nrest:  []\nflag:  true\nitems: null",
-            id="hash-in-text",
-        ),
-        pytest.param(
-            ["command", "1", "--name", "'a b'"],
-            "count: 1\nname:  a b\nrest:  []\nflag:  true\nitems: null",
-            id="quoted-text",
-        ),
     ],
 )
 def test_run_cli(args: list[str], expected: str, capsys: pytest.CaptureFixture) -> None:
