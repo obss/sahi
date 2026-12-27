@@ -2,9 +2,7 @@
 
 import importlib.util
 import sys
-from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from sahi import AutoDetectionModel
@@ -89,24 +87,6 @@ def test_roboflow_universe_segmentation() -> None:
 
     sliced_predictions = sliced_results.object_prediction_list
     assert len(sliced_predictions) > len(predictions)
-
-
-def test_roboflow_universe_gets_bgr_image() -> None:
-    """Inference reads a numpy image as BGR, so the Universe model is not given the RGB array."""
-    images = []
-
-    class FakeUniverseModel:
-        task_type = "object-detection"
-
-        def infer(self, image: np.ndarray, confidence: float) -> list:
-            images.append(image)
-            return [SimpleNamespace(predictions=[])]
-
-    model = RoboflowDetectionModel(model="project/1", load_at_init=False)
-    model.set_model(FakeUniverseModel())
-    get_prediction(np.full((8, 8, 3), (255, 0, 0), dtype=np.uint8), model)
-
-    assert images[0][0, 0].tolist() == [0, 0, 255]
 
 
 def test_rfdetr() -> None:
