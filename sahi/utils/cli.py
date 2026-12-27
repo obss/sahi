@@ -6,7 +6,8 @@ import json
 import re
 import sys
 from collections.abc import Callable, Mapping
-from typing import Any, NoReturn
+from types import UnionType
+from typing import Any, NoReturn, Union, get_args, get_origin
 
 _FLAG = re.compile(r"^--?[a-zA-Z]")
 
@@ -43,6 +44,19 @@ def _usage(name: str, target: Any) -> str:
             params.append(f"--{param.name}" if required else f"[--{param.name}={param.default!r}]")
     summary = (inspect.getdoc(target) or "").split("\n\n")[0]
     return f"Usage: {name} {' '.join(params)}\n\n{summary}".rstrip()
+
+
+def _as_list(value: Any, annotation: Any) -> Any:
+    """Make a list of the value of a list parameter, as one item is read as a number or text."""
+    options = get_args(annotation) if get_origin(annotation) in (Union, UnionType) else (annotation,)
+    lists = [option for option in options if option is list or get_origin(option) is list]
+    if not lists or value is None or type(value) in (bool, *options):
+        return value
+    if isinstance(value, str):  # also a list that is no Python literal, like ``person,traffic light``
+        value = [item.strip() for item in value.strip("[]").split(",")]
+    items = list(value) if isinstance(value, (list, tuple, set)) else [value]
+    # a class can have a number as its name
+    return [str(item) for item in items] if str in get_args(lists[0]) else items
 
 
 def _call(name: str, func: Callable, args: list[str]) -> Any:
@@ -86,10 +100,12 @@ def _call(name: str, func: Callable, args: list[str]) -> Any:
         elif param.kind is param.POSITIONAL_OR_KEYWORD:
             break
     try:
-        signature.bind(*ordered, *positional, **keywords)
+        bound = signature.bind(*ordered, *positional, **keywords)
     except TypeError as error:
         _fail(str(error), _usage(name, func))
-    return func(*ordered, *positional, **keywords)
+    for key, value in bound.arguments.items():
+        bound.arguments[key] = _as_list(value, signature.parameters[key].annotation)
+    return func(*bound.args, **bound.kwargs)
 
 
 def _one_line(value: Any) -> str:

@@ -193,6 +193,18 @@ def _first_given(*values: Any) -> Any:
     return next((value for value in values if value is not None), None)
 
 
+def _slice_settings(
+    detection_model: DetectionModel, slice_height: int | None, slice_width: int | None, batch_size: int | None
+) -> tuple[int | None, int | None, int]:
+    """Return the slice height, slice width and batch size, taking the ones not given from the preset."""
+    preset = detection_model.preset
+    batch_size = _first_given(batch_size, preset.get("batch_size"), 1)
+    if batch_size < 1:
+        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+    slice_height = _first_given(slice_height, preset.get("slice_height"))
+    return slice_height, _first_given(slice_width, preset.get("slice_width")), batch_size
+
+
 def get_sliced_prediction(
     image: str | np.ndarray | Image.Image,
     detection_model: DetectionModel | None = None,
@@ -316,12 +328,8 @@ def get_sliced_prediction(
     """
     if detection_model is None:
         raise ValueError("detection_model must be provided for sliced prediction")
+    slice_height, slice_width, batch_size = _slice_settings(detection_model, slice_height, slice_width, batch_size)
     preset = detection_model.preset
-    slice_height = _first_given(slice_height, preset.get("slice_height"))
-    slice_width = _first_given(slice_width, preset.get("slice_width"))
-    batch_size = _first_given(batch_size, preset.get("batch_size"), 1)
-    if batch_size < 1:
-        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
     perform_standard_pred = _first_given(perform_standard_pred, preset.get("perform_standard_pred"), True)
     standard_pred_image_size = _first_given(standard_pred_image_size, preset.get("standard_pred_image_size"))
     # check the given type before slicing, and before the low confidence and OBB switches replace it
@@ -547,12 +555,7 @@ def get_slice_predictions(
     """
     if detection_model is None:
         raise ValueError("detection_model must be provided for sliced prediction")
-    preset = detection_model.preset
-    slice_height = _first_given(slice_height, preset.get("slice_height"))
-    slice_width = _first_given(slice_width, preset.get("slice_width"))
-    batch_size = _first_given(batch_size, preset.get("batch_size"), 1)
-    if batch_size < 1:
-        raise ValueError(f"batch_size must be >= 1, got {batch_size}")
+    slice_height, slice_width, batch_size = _slice_settings(detection_model, slice_height, slice_width, batch_size)
 
     original_confidence_threshold = detection_model.confidence_threshold
     if confidence_threshold is not None:

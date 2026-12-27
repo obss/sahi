@@ -7,10 +7,8 @@ from typing import Any
 
 import numpy as np
 
-from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.import_utils import check_package_minimum_version
 
 
@@ -116,46 +114,20 @@ class Yolov5DetectionModel(DetectionModel):
         assert self._original_predictions is not None
         original_predictions = self._original_predictions
 
-        # compatilibty for sahi v0.8.15
-        shift_amount_list_typed: list[list[int | float]] = fix_shift_amount_list(shift_amount_list)
-        full_shape_list_typed: list[list[int | float]] | None = fix_full_shape_list(full_shape_list)
-
         # handle all predictions
         object_prediction_list_per_image = []
         for image_ind, image_predictions_in_xyxy_format in enumerate(original_predictions.xyxy):
-            shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
-            full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
+            shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
             object_prediction_list = []
 
             # process predictions
-            for prediction in image_predictions_in_xyxy_format.cpu().detach().numpy():
-                x1 = prediction[0]
-                y1 = prediction[1]
-                x2 = prediction[2]
-                y2 = prediction[3]
-                bbox = [x1, y1, x2, y2]
-                score = prediction[4]
-                category_id = int(prediction[5])
+            for *box, score, category_id in image_predictions_in_xyxy_format.cpu().detach().numpy().tolist():
+                bbox = self._clip_bbox(box, full_shape)
+                if bbox is None:
+                    continue
+                category_id = int(category_id)
                 assert self.category_mapping is not None
                 category_name = self.category_mapping[str(category_id)]
-
-                # fix negative box coords
-                bbox[0] = max(0, bbox[0])
-                bbox[1] = max(0, bbox[1])
-                bbox[2] = max(0, bbox[2])
-                bbox[3] = max(0, bbox[3])
-
-                # fix out of image box coords
-                if full_shape is not None:
-                    bbox[0] = min(full_shape[1], bbox[0])
-                    bbox[1] = min(full_shape[0], bbox[1])
-                    bbox[2] = min(full_shape[1], bbox[2])
-                    bbox[3] = min(full_shape[0], bbox[3])
-
-                # ignore invalid predictions
-                if not (bbox[0] < bbox[2]) or not (bbox[1] < bbox[3]):
-                    logger.warning(f"ignoring invalid prediction with bbox: {bbox}")
-                    continue
 
                 object_prediction = ObjectPrediction(
                     bbox=bbox,

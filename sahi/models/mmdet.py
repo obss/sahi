@@ -8,11 +8,9 @@ from typing import Any
 
 import numpy as np
 
-from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
-from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bool_mask, rgb_to_bgr
+from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
 from sahi.utils.import_utils import check_requirements
 
 check_requirements(["torch", "mmdet", "mmcv", "mmengine"])
@@ -234,86 +232,43 @@ class MmdetDetectionModel(DetectionModel):
                 Size of the full image after shifting, should be in the form of
                 List[[height, width],[height, width],...]
         """
-        try:
-            from pycocotools import mask as mask_utils
-
-            can_decode_rle = True
-        except ImportError:
-            can_decode_rle = False
         assert self._original_predictions is not None
         original_predictions: list = self._original_predictions
         assert self.category_mapping is not None
         category_mapping = self.category_mapping
 
-        # compatilibty for sahi v0.8.15
-        shift_amount_list_typed: list[list[int | float]] = fix_shift_amount_list(shift_amount_list)
-        full_shape_list_typed: list[list[int | float]] | None = fix_full_shape_list(full_shape_list)
-
         # parse boxes and masks from predictions
         object_prediction_list_per_image = []
         for image_ind, original_prediction in enumerate(original_predictions):
-            shift_amount = [int(x) for x in shift_amount_list_typed[image_ind]]
-            full_shape = None if full_shape_list_typed is None else [int(x) for x in full_shape_list_typed[image_ind]]
+            shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
 
             boxes = original_prediction["bboxes"]
             scores = original_prediction["scores"]
             labels = original_prediction["labels"]
-            if self.has_mask:
-                masks = original_prediction["masks"]
+            masks = original_prediction["masks"] if self.has_mask else [None] * len(labels)
 
             object_prediction_list = []
 
-            n_detects = len(labels)
             # process predictions
-            for i in range(n_detects):
-                if self.has_mask:
-                    mask = masks[i]
-
-                bbox = boxes[i]
-                score = scores[i]
-                category_id = labels[i]
+            for box, score, category_id, mask in zip(boxes, scores, labels, masks):
                 category_name = category_mapping[str(category_id)]
 
                 # ignore low scored predictions
                 if score < self.confidence_threshold:
                     continue
 
-                # parse prediction mask
-                if self.has_mask:
-                    if "counts" in mask:
-                        if can_decode_rle:
-                            bool_mask = mask_utils.decode(mask)
-                        else:
-                            raise ValueError(
-                                "Can not decode rle mask. Please install pycocotools. ex: 'pip install pycocotools'"
-                            )
-                    else:
-                        bool_mask = mask
-                    # check if mask is valid
-                    # https://github.com/obss/sahi/discussions/696
-                    if get_bbox_from_bool_mask(bool_mask) is None:
-                        continue
-                    segmentation = get_coco_segmentation_from_bool_mask(bool_mask)
-                else:
-                    segmentation = None
-
-                # fix negative box coords
-                bbox[0] = max(0, bbox[0])
-                bbox[1] = max(0, bbox[1])
-                bbox[2] = max(0, bbox[2])
-                bbox[3] = max(0, bbox[3])
-
-                # fix out of image box coords
-                if full_shape is not None:
-                    bbox[0] = min(full_shape[1], bbox[0])
-                    bbox[1] = min(full_shape[0], bbox[1])
-                    bbox[2] = min(full_shape[1], bbox[2])
-                    bbox[3] = min(full_shape[0], bbox[3])
-
-                # ignore invalid predictions
-                if not (bbox[0] < bbox[2]) or not (bbox[1] < bbox[3]):
-                    logger.warning(f"ignoring invalid prediction with bbox: {bbox}")
+                bbox = self._clip_bbox(box, full_shape)
+                if bbox is None:
                     continue
+
+                segmentation = None
+                if mask is not None:
+                    segmentation = get_coco_segmentation_from_bool_mask(
+                        self._decode_rle(mask) if "counts" in mask else mask
+                    )
+                    # skip empty masks, https://github.com/obss/sahi/discussions/696
+                    if not segmentation:
+                        continue
 
                 object_prediction = ObjectPrediction(
                     bbox=bbox,
