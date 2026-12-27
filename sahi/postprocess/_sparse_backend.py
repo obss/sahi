@@ -2,24 +2,23 @@
 
 The greedy loops only need ``metric >= threshold``, never the metric itself, so
 this module skips the dense ``N x N`` matrix and builds the thresholded
-adjacency directly from the box pairs a shapely STRtree reports as
-intersecting. The adjacency is CSR: row ``i`` is
+adjacency directly from the pairs of boxes that intersect. The adjacency is CSR: row ``i`` is
 ``indices[indptr[i]:indptr[i + 1]]``, sorted ascending.
 
 Storing every pair is only a saving while boxes are spread out. Boxes piled on
 top of each other intersect nearly everything, so the pair count approaches
 ``N ^ 2`` and the CSR gets as expensive as the matrix it replaced. The loops
-read one row at a time, so ``MatchQuery`` answers rows from the tree on demand
+read one row at a time, so ``MatchQuery`` answers rows from sorted boxes on demand
 instead, which holds peak memory at ``O(N + max_degree)`` whatever the layout.
 Each loop also hands boxes back to the query as it finishes with them, so a
-crowded input shrinks the tree it is querying as it goes.
+crowded input shrinks the list it is searching as it goes.
 """
 
-import numpy as np
-from shapely import STRtree
-from shapely import box as shapely_box
+from collections.abc import Iterator
 
-# Below this many boxes the dense path wins: the STRtree build costs more than
+import numpy as np
+
+# Below this many boxes the dense path wins: finding the pairs costs more than
 # the N x N matrix it saves.
 SPARSE_MIN_BOXES = 2000
 
@@ -36,10 +35,9 @@ NMM_MAX_DEGREE = 40.0
 # list bounded on the crowded inputs streaming exists to protect.
 SURVIVOR_MAX_DEGREE = 150.0
 
-# Probing the tree in one call would return sample x degree pairs at once, which
-# on crowded boxes dwarfs everything the path being chosen goes on to allocate.
-# Only the count is wanted, so the probe is spent a chunk at a time.
-DEGREE_PROBE_CHUNK = 32
+# Pairs are read in parts of about this many candidates, which bounds the memory
+# on crowded boxes.
+PAIR_CHUNK = 1_000_000
 
 
 def _safe_ratio(numerator: np.ndarray, denominator: np.ndarray) -> np.ndarray:
@@ -104,7 +102,7 @@ def _dominates(left: int | np.ndarray, right: np.ndarray, scores: np.ndarray, bo
 
 
 def should_stream(boxes: np.ndarray, max_degree: float) -> bool:
-    """Return whether to answer rows from the tree instead of storing pairs.
+    """Return whether to answer rows on demand instead of storing pairs.
 
     Args:
         boxes: Array of shape (N, 4) with columns [x1, y1, x2, y2].
@@ -112,18 +110,18 @@ def should_stream(boxes: np.ndarray, max_degree: float) -> bool:
 
     Returns:
         True when the boxes intersect each other often enough that reading rows
-        from the tree beats storing them.
+        on demand beats storing them.
     """
     return estimate_mean_degree(boxes) > max_degree
 
 
 def should_stream_nmm(boxes: np.ndarray) -> bool:
-    """Return whether NMM should answer rows from the tree instead of storing pairs."""
+    """Return whether NMM should answer rows on demand instead of storing pairs."""
     return should_stream(boxes, NMM_MAX_DEGREE)
 
 
 def should_stream_survivor(boxes: np.ndarray) -> bool:
-    """Return whether NMS and greedy NMM should read rows from the tree.
+    """Return whether NMS and greedy NMM should read rows on demand.
 
     Both settle a row only for a box that survived, so they share a crossover.
     """
@@ -148,14 +146,14 @@ def should_use_sparse(n: int, match_threshold: float) -> bool:
 
 
 class MatchQuery:
-    """Answers 'which boxes match box i' from an STRtree, without storing pairs.
+    """Answers 'which boxes match box i' from sorted boxes, without storing pairs.
 
     Every loop below settles each box exactly once, as a keeper or into a group,
     and never revisits that decision, so a settled box is dropped from later
-    rows. It stays available as a query geometry for when its own turn arrives;
-    it just cannot be returned as a candidate again. STRtree is immutable, so
-    settled boxes are masked out and the tree is rebuilt once the live
-    population has halved, which is O(N log N) of rebuilding over a whole run.
+    rows. It can still be asked for its own row when its turn arrives. The boxes
+    are sorted by their left side, so only those that start close enough to reach
+    box ``i`` are compared. Settled boxes are masked out and leave the sorted
+    arrays once the live population has halved.
 
     Args:
         boxes: Array of shape (N, 4) with columns [x1, y1, x2, y2].
@@ -169,14 +167,15 @@ class MatchQuery:
         self.areas = areas
         self.match_metric = match_metric
         self.match_threshold = match_threshold
-        self.geoms = shapely_box(boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3])
-        self.tree = STRtree(self.geoms)
         self.active = np.ones(len(boxes), dtype=bool)
         self.active_count = len(boxes)
-        self.tree_indices = np.arange(len(boxes), dtype=np.intp)
-        # Until the first rebuild the tree holds every box, so its own indices
-        # are the box indices and the remap in ``_candidate_indices`` is a no-op.
-        self.tree_is_whole = True
+        self.max_width = float((boxes[:, 2] - boxes[:, 0]).max(initial=0))
+        self._keep(np.argsort(boxes[:, 0]))
+
+    def _keep(self, order: np.ndarray) -> None:
+        """Search only these boxes from now on. They have to be sorted by their left side."""
+        self.order = order
+        self.x1, self.y1, self.x2, self.y2 = self.boxes[order].T
 
     def deactivate(self, index: int) -> None:
         """Drop one settled box from every later row."""
@@ -205,23 +204,53 @@ class MatchQuery:
         return np.sort(candidates[metric >= self.match_threshold]).astype(np.intp)
 
     def _candidate_indices(self, i: int) -> np.ndarray:
-        """Return the active box indices whose envelopes intersect box ``i``."""
-        if self.active_count == 0:
-            return np.empty(0, dtype=np.intp)
+        """Return the active box indices that intersect or touch box ``i``."""
+        if self.active_count * 2 <= len(self.order):
+            self._keep(self.order[self.active[self.order]])
 
-        if self.active_count * 2 <= len(self.tree_indices):
-            self.tree_indices = np.flatnonzero(self.active)
-            self.tree = STRtree(self.geoms[self.tree_indices])
-            self.tree_is_whole = False
-
-        # Every indexed geometry is an axis-aligned rectangle, so it is its own
-        # envelope and the tree's envelope query is already exact. Asking GEOS
-        # for "intersects" as well would repeat that test for every pair, and
-        # the metric above is the real filter regardless.
-        candidates = self.tree.query(self.geoms[i])
-        if not self.tree_is_whole:
-            candidates = self.tree_indices[candidates]
+        x1, y1, x2, y2 = self.boxes[i]
+        start, end = np.searchsorted(self.x1, x1 - self.max_width), np.searchsorted(self.x1, x2, side="right")
+        near = slice(start, end)
+        candidates = self.order[near][(self.x2[near] >= x1) & (self.y1[near] <= y2) & (self.y2[near] >= y1)]
         return candidates[self.active[candidates]]
+
+
+def _overlapping_pairs(boxes: np.ndarray) -> Iterator[tuple[np.ndarray, np.ndarray]]:
+    """Yield every pair of boxes that intersect or touch once, a part at a time.
+
+    The image is cut into horizontal strips. Inside a strip the boxes are sorted by
+    their left side, so the boxes that can reach a box are the ones right after it.
+    """
+    n = len(boxes)
+    boxes = boxes.astype(np.float64)
+    boxes[:, [0, 2]] -= boxes[:, 0].min()
+    boxes[:, [1, 3]] -= boxes[:, 1].min()
+    strip_height = 2 * (boxes[:, 3] - boxes[:, 1]).mean() or 1.0
+    row_length = boxes[:, 2].max() + 1
+
+    # a box goes into every strip it covers
+    first = (boxes[:, 1] // strip_height).astype(np.intp)
+    count = (boxes[:, 3] // strip_height).astype(np.intp) - first + 1
+    box = np.repeat(np.arange(n), count)
+    strip = np.arange(len(box)) - np.repeat(np.cumsum(count) - count, count) + first[box]
+    position = strip * row_length + boxes[box, 0]
+    order = np.argsort(position)
+    position, box, strip = position[order], box[order], strip[order]
+
+    reach = np.searchsorted(position, strip * row_length + boxes[box, 2], side="right")
+    count = reach - np.arange(len(box)) - 1
+    total = np.concatenate([[0], np.cumsum(count)])
+    start = 0
+    while start < len(box):
+        end = max(start + 1, int(np.searchsorted(total, total[start] + PAIR_CHUNK, side="right")) - 1)
+        entry = np.repeat(np.arange(start, end), count[start:end])
+        other = np.arange(len(entry)) + total[start] - total[entry] + entry + 1
+        left, right = box[entry], box[other]
+        overlaps = (boxes[left, 1] <= boxes[right, 3]) & (boxes[right, 1] <= boxes[left, 3])
+        # two boxes can share several strips, the first shared one counts
+        overlaps &= strip[entry] == np.maximum(first[left], first[right])
+        yield left[overlaps], right[overlaps]
+        start = end
 
 
 def nms_streaming(
@@ -314,11 +343,11 @@ def greedy_nmm_streaming(
     return keep_to_merge_list
 
 
-def estimate_mean_degree(boxes: np.ndarray, sample: int = 512) -> float:
+def estimate_mean_degree(boxes: np.ndarray, sample: int = 128) -> float:
     """Estimate how many other boxes an average box intersects.
 
-    Queries the tree with an evenly spaced subset instead of every box, so the
-    cost is a small fraction of the full query the sparse path would run.
+    Compares an evenly spaced subset instead of every box, so the cost is a small
+    fraction of finding all the pairs.
 
     Args:
         boxes: Array of shape (N, 4) with columns [x1, y1, x2, y2].
@@ -328,18 +357,17 @@ def estimate_mean_degree(boxes: np.ndarray, sample: int = 512) -> float:
         Mean number of intersecting neighbours, self-pair excluded.
     """
     n = len(boxes)
-    geoms = shapely_box(boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3])
-    tree = STRtree(geoms)
-
     k = min(n, sample)
-    probe = geoms[np.linspace(0, n - 1, k).astype(np.intp)]
-    # The indexed geometries are axis-aligned rectangles, so their envelopes
-    # intersect exactly when the rectangles do. Avoid a duplicate GEOS predicate
-    # evaluation for every candidate pair.
+    probe = boxes[np.linspace(0, n - 1, k).astype(np.intp)]
+    # sorted by the left side, only the boxes in one range can reach a probe
+    x1, y1, x2, y2 = boxes[np.argsort(boxes[:, 0])].T
+    starts = np.searchsorted(x1, probe[:, 0] - (x2 - x1).max())
+    ends = np.searchsorted(x1, probe[:, 2], side="right")
     matches = sum(
-        len(tree.query(probe[start : start + DEGREE_PROBE_CHUNK])[0]) for start in range(0, k, DEGREE_PROBE_CHUNK)
+        np.count_nonzero((x2[start:end] >= left) & (y1[start:end] <= bottom) & (y2[start:end] >= top))
+        for start, end, (left, top, _, bottom) in zip(starts, ends, probe)
     )
-    return max(0.0, matches / k - 1.0)
+    return float(max(0.0, matches / k - 1.0))
 
 
 def build_sparse_matches(
@@ -361,20 +389,14 @@ def build_sparse_matches(
         within each row are sorted ascending and never include the row itself.
     """
     n = len(boxes)
-    geoms = shapely_box(boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3])
-    tree = STRtree(geoms)
-
-    # Only intersecting pairs can clear a positive threshold. Returns both
-    # (i, j) and (j, i), so the resulting adjacency is symmetric like the
-    # dense matrix. Both IOU and IOS are symmetric metrics.
-    rows, cols = tree.query(geoms)
-
-    self_pair = rows == cols
-    if self_pair.any():
-        rows, cols = rows[~self_pair], cols[~self_pair]
-
-    matched = _overlap_metric(boxes, areas, rows, cols, match_metric) >= match_threshold
-    rows, cols = rows[matched], cols[matched]
+    # Only intersecting pairs can clear a positive threshold
+    pairs = [np.empty((2, 0), dtype=np.intp)]
+    for left, right in _overlapping_pairs(boxes) if n else ():
+        matched = _overlap_metric(boxes, areas, left, right, match_metric) >= match_threshold
+        pairs.append(np.stack([left[matched], right[matched]]))
+    # IOU and IOS are symmetric, so every pair counts in both directions like in the dense matrix
+    left, right = np.concatenate(pairs, axis=1)
+    rows, cols = np.concatenate([left, right]), np.concatenate([right, left])
 
     order = np.lexsort((cols, rows))
     rows, cols = rows[order], cols[order]
@@ -408,7 +430,7 @@ def nms_sparse(indptr: np.ndarray, indices: np.ndarray, sorted_idxs: np.ndarray)
     """NMS over a CSR match adjacency. Mirrors ``nms_from_matrix``.
 
     Suppressing a whole row is one vectorized store, so while the pair list
-    stays bounded this beats querying the tree per survivor.
+    stays bounded this beats searching the boxes per survivor.
 
     Args:
         indptr: CSR row pointers of length N + 1.

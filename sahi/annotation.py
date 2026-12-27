@@ -17,7 +17,6 @@ from sahi.utils.cv import (
     get_bool_mask_from_coco_segmentation,
     get_coco_segmentation_from_bool_mask,
 )
-from sahi.utils.shapely import ShapelyAnnotation
 
 try:
     import imantics
@@ -593,37 +592,6 @@ class ObjectAnnotation:
             )
 
     @classmethod
-    def from_shapely_annotation(
-        cls,
-        annotation: ShapelyAnnotation,
-        full_shape: list[int],
-        category_id: int | None = None,
-        category_name: str | None = None,
-        shift_amount: list[int] | None = None,
-    ) -> "ObjectAnnotation":
-        """Create ObjectAnnotation from shapely_utils.ShapelyAnnotation.
-
-        Args:
-            annotation: shapely_utils.ShapelyAnnotation
-            category_id: int
-                ID of the object category
-            category_name: str
-                Name of the object category
-            full_shape: List
-                Size of the full image, should be in the form of [height, width]
-            shift_amount: List
-                To shift the box and mask predictions from sliced image to full
-                sized image, should be in the form of [shift_x, shift_y]
-        """
-        return cls(
-            category_id=category_id,
-            segmentation=annotation.to_coco_segmentation(),
-            category_name=category_name,
-            shift_amount=shift_amount,
-            full_shape=full_shape,
-        )
-
-    @classmethod
     def from_imantics_annotation(
         cls,
         annotation: Any,
@@ -683,18 +651,6 @@ class ObjectAnnotation:
                 score=1,
             )
         return coco_prediction
-
-    def to_shapely_annotation(self) -> ShapelyAnnotation:
-        """Convert to sahi.utils.shapely.ShapelyAnnotation representation."""
-        if self.mask:
-            shapely_annotation = ShapelyAnnotation.from_coco_segmentation(
-                segmentation=self.mask.segmentation,
-            )
-        else:
-            shapely_annotation = ShapelyAnnotation.from_coco_bbox(
-                bbox=self.bbox.to_xywh(),
-            )
-        return shapely_annotation
 
     def to_imantics_annotation(self) -> Any:
         """Convert to imantics.annotation.Annotation representation."""

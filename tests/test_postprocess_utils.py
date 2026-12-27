@@ -5,26 +5,19 @@ from typing import Any
 import numpy as np
 import pytest
 import torch
-from shapely.geometry import MultiPolygon, Polygon
 
 from sahi.postprocess import utils as postprocess_utils
 from sahi.postprocess.utils import (
     ObjectPredictionList,
     calculate_box_union,
-    coco_segmentation_to_shapely,
     get_merged_mask,
     has_match,
     merge_object_prediction_pair,
     object_prediction_list_to_numpy,
     object_prediction_list_to_torch,
-    repair_multipolygon,
-    repair_polygon,
 )
 from sahi.prediction import ObjectPrediction
-
-
-def square(x: float, y: float, size: float) -> Polygon:
-    return Polygon([(x, y), (x + size, y), (x + size, y + size), (x, y + size)])
+from sahi.utils.polygon import polygon_areas
 
 
 def prediction(bbox: list[int], score: float, category_id: int = 0, mask: bool = False) -> ObjectPrediction:
@@ -145,7 +138,7 @@ def test_merge_edge_cases() -> None:
     assert calculate_box_union([0, 0, 1, 1], np.array([2, 2, 3, 3])) == [0, 0, 3, 3]
     with pytest.raises(ValueError, match="must have masks"):
         get_merged_mask(prediction([0, 0, 10, 10], 0.4), prediction([5, 5, 20, 15], 0.8))
-    # a mask that is empty after buffer(0) is rebuilt from the raw polygons
+    # a mask that is only a line adds nothing
     high = prediction([5, 5, 20, 15], 0.8, 2, mask=True)
     line = ObjectPrediction(segmentation=[[0, 0, 5, 0, 5, 0, 0, 0]], score=0.1, category_id=1, full_shape=[99, 99])
     for pair in ((line, high), (high, line)):
@@ -158,38 +151,24 @@ def test_merge_edge_cases() -> None:
     assert len(merged.mask.segmentation) == 2
 
 
-def test_repair_polygons() -> None:
-    """Invalid polygons are repaired with buffer(0) and valid ones are returned as they are."""
-    valid = square(0, 0, 2)
-    assert repair_polygon(valid) is valid
-    assert repair_multipolygon(MultiPolygon([valid])).equals(MultiPolygon([valid]))
-
-    bowtie = Polygon([(0, 0), (4, 4), (4, 0), (0, 4)])
-    assert repair_polygon(bowtie).is_valid
-    # a ring touching itself splits in two, and the larger part is kept
-    figure_eight = Polygon([(0, 0), (3, 0), (3, 3), (6, 3), (6, 5), (3, 5), (3, 3), (0, 3)])
-    assert repair_polygon(figure_eight).area == 9
-
-    overlapping = MultiPolygon([square(0, 0, 2), square(1, 1, 2)])
-    assert len(repair_multipolygon(overlapping).geoms) == 1
-    two_groups = MultiPolygon([square(0, 0, 2), square(1, 1, 2), square(10, 10, 2), square(11, 11, 2)])
-    assert len(repair_multipolygon(two_groups).geoms) == 2
-
-
 @pytest.mark.parametrize(
-    ("segmentation", "area"),
+    ("segmentation1", "segmentation2", "area", "parts"),
     [
-        pytest.param([0, 0, 4, 0, 4, 4, 0, 4], 16, id="flat-list"),
-        pytest.param([[0, 0, 4, 0, 4, 4, 0, 4], [10, 10, 12, 10, 12, 12, 10, 12]], 20, id="nested-list"),
-        pytest.param([[0, 0, 4, 4, 4, 0, 0, 4]], 4, id="bowtie"),
+        pytest.param([[0, 0, 4, 0, 4, 4, 0, 4]], [[2, 2, 6, 2, 6, 6, 2, 6]], 28, 1, id="overlap"),
+        pytest.param([[0, 0, 4, 0, 4, 4, 0, 4]], [[4, 0, 8, 0, 8, 4, 4, 4]], 32, 1, id="shared-side"),
+        pytest.param(
+            [[0, 0, 9, 0, 9, 9, 0, 9], [3, 3, 6, 3, 6, 6, 3, 6]], [[8, 8, 10, 8, 10, 10, 8, 10]], 75, 2, id="hole"
+        ),
+        pytest.param([[0, 0, 0.2, 0, 0.2, 0.2]], [[0.1, 0, 0.3, 0, 0.3, 0.2]], 0, 2, id="thinner-than-a-pixel"),
     ],
 )
-def test_coco_segmentation_to_shapely(segmentation: list, area: float) -> None:
-    multipolygon = coco_segmentation_to_shapely(segmentation)
-    assert multipolygon.is_valid
-    assert multipolygon.area == area
-
-
-def test_coco_segmentation_to_shapely_rejects_mixed_lists() -> None:
-    with pytest.raises(ValueError, match="List or List"):
-        coco_segmentation_to_shapely([[0, 0, 1, 0, 1, 1], 5])
+def test_get_merged_mask(segmentation1: list, segmentation2: list, area: float, parts: int) -> None:
+    """The merged mask covers the pixels of both masks."""
+    masks = [
+        ObjectPrediction(segmentation=segmentation, score=0.5, category_id=1, full_shape=[50, 50])
+        for segmentation in (segmentation1, segmentation2)
+    ]
+    merged = get_merged_mask(*masks).segmentation
+    assert len(merged) == parts
+    if area:
+        assert polygon_areas([merged]) == pytest.approx([area])
