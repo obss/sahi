@@ -25,17 +25,17 @@ if TYPE_CHECKING:
 
 
 def _copy_filled_parts(masks: "torch.Tensor") -> list[tuple[np.ndarray, tuple[int, int]]]:
-    """Copy only the filled part of each mask to the CPU, all in one transfer, with its (x, y) in the mask."""
+    """Copy only the filled part of each mask to the CPU. Returns each part and its (x, y) in the mask."""
     import torch
 
-    cols, rows = (masks.any(dim=dim).cpu().numpy() for dim in (1, 2))
-    parts, offsets = [], []
-    for mask, col, row in zip(masks, cols, rows):
-        xs, ys = np.flatnonzero(col).tolist() or [0], np.flatnonzero(row).tolist() or [0]
-        parts.append(mask[ys[0] : ys[-1] + 1, xs[0] : xs[-1] + 1])
-        offsets.append((xs[0], ys[0]))
+    height, width = masks.shape[1:]
+    filled = torch.cat([masks.any(dim=1), masks.any(dim=2)], dim=1).cpu().numpy()
+    cols, rows = filled[:, :width], filled[:, width:]
+    lefts, tops = cols.argmax(axis=1), rows.argmax(axis=1)
+    rights, bottoms = width - cols[:, ::-1].argmax(axis=1), height - rows[:, ::-1].argmax(axis=1)
+    parts = [mask[y1:y2, x1:x2] for mask, x1, x2, y1, y2 in zip(masks, lefts, rights, tops, bottoms)]
     pixels = torch.cat([part.flatten() for part in parts]).cpu().split([part.numel() for part in parts])
-    return [(flat.view(part.shape).numpy(), offset) for flat, part, offset in zip(pixels, parts, offsets)]
+    return [(flat.view(part.shape).numpy(), (x, y)) for flat, part, x, y in zip(pixels, parts, lefts, tops)]
 
 
 class UltralyticsDetectionModel(DetectionModel):
@@ -456,10 +456,10 @@ class UltralyticsDetectionModel(DetectionModel):
             max_h, max_w = full_shape if full_shape is not None else (None, None)
             image_shape = self._original_shapes[image_ind]
             object_prediction_list: list[ObjectPrediction] = []
-            mask_parts = None
+            filled_parts = None
             if masks_or_points is not None:
                 if has_mask and masks_or_points.device.type != "cpu" and masks_or_points.shape[1:] == image_shape[:2]:
-                    mask_parts = _copy_filled_parts(masks_or_points)
+                    filled_parts = _copy_filled_parts(masks_or_points)
                 else:
                     masks_or_points = masks_or_points.cpu().numpy()
 
@@ -489,23 +489,22 @@ class UltralyticsDetectionModel(DetectionModel):
                 # Get segmentation or OBB points
                 segmentation = None
                 if masks_or_points is not None:
-                    if has_mask:
+                    if filled_parts is not None:
+                        segmentation = get_coco_segmentation_from_bool_mask(*filled_parts[pred_ind])
+                    elif has_mask:
                         bool_mask = masks_or_points[pred_ind]
-                        offset = (0, 0)
-                        if mask_parts is not None:
-                            bool_mask, offset = mask_parts[pred_ind]
-                        elif bool_mask.shape != image_shape[:2]:
-                            # The mask is in the letterboxed model input frame, cut the padding off first
-                            mask_height, mask_width = bool_mask.shape[:2]
-                            gain = min(mask_height / image_shape[0], mask_width / image_shape[1])
-                            content_height = max(round(image_shape[0] * gain), 1)
-                            content_width = max(round(image_shape[1] * gain), 1)
-                            top = round((mask_height - content_height) / 2 - 0.1)
-                            left = round((mask_width - content_width) / 2 - 0.1)
-                            bool_mask = bool_mask[top : top + content_height, left : left + content_width]
+                        # The mask is in the letterboxed model input frame, cut the padding off first
+                        mask_height, mask_width = bool_mask.shape[:2]
+                        gain = min(mask_height / image_shape[0], mask_width / image_shape[1])
+                        content_height = max(round(image_shape[0] * gain), 1)
+                        content_width = max(round(image_shape[1] * gain), 1)
+                        top = round((mask_height - content_height) / 2 - 0.1)
+                        left = round((mask_width - content_width) / 2 - 0.1)
+                        bool_mask = bool_mask[top : top + content_height, left : left + content_width]
+                        if bool_mask.shape != image_shape[:2]:
                             # Resize mask to original image size
                             bool_mask = cv2.resize(bool_mask.astype(np.uint8), (image_shape[1], image_shape[0]))
-                        segmentation = get_coco_segmentation_from_bool_mask(bool_mask, offset)
+                        segmentation = get_coco_segmentation_from_bool_mask(bool_mask)
                     else:  # is_obb
                         obb_points = masks_or_points[pred_ind]  # Get OBB points for this prediction
                         segmentation = [obb_points.reshape(-1).tolist()]
