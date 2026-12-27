@@ -49,13 +49,14 @@ def _usage(name: str, target: Any) -> str:
 def _as_list(value: Any, annotation: Any) -> Any:
     """Make a list of the value of a list parameter, as one item is read as a number or text."""
     options = get_args(annotation) if get_origin(annotation) in (Union, UnionType) else (annotation,)
-    if type(value) in options or not any(option is list or get_origin(option) is list for option in options):
+    item_type = next((get_args(option)[0] for option in options if get_origin(option) is list), None)
+    if item_type is None or value is None or type(value) in (bool, *options):
         return value
     if isinstance(value, str):  # also a list that is no Python literal, like ``person,traffic light``
-        return [item.strip() for item in value.strip("[]").split(",")]
-    if isinstance(value, (tuple, set)):
-        return list(value)
-    return [value] if type(value) in (int, float) else value
+        value = [item.strip() for item in value.strip("[]").split(",")]
+    items = list(value) if isinstance(value, (list, tuple, set)) else [value]
+    # a class can have a number as its name
+    return [str(item) for item in items] if item_type is str else items
 
 
 def _call(name: str, func: Callable, args: list[str]) -> Any:
