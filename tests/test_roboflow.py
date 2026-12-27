@@ -17,7 +17,7 @@ pytestmark = [
     ),
     pytest.mark.skipif(
         importlib.util.find_spec("rfdetr") is None,
-        reason="roboflow inference pins onnxruntime below the first version with cp314 wheels",
+        reason="Requires the roboflow extra",
     ),
     pytest.mark.flaky(reruns=3, reruns_delay=2),
     pytest.mark.roboflow,
