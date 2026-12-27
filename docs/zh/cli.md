@@ -111,6 +111,7 @@ sahi predict --slice_width 512 --slice_height 512 \
 
 - `--no_sliced_prediction` - 禁用切片推理（仅全图推理）
 - `--no_standard_prediction` - 禁用全图推理（仅切片推理）
+- `--preset balanced` - 使用[预设](guides/sliced-inference.md#presets)的参数：`balanced`、`fast`、`precise` 或 YAML 文件
 
 ### COCO 数据集评估
 

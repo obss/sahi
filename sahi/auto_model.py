@@ -1,6 +1,7 @@
 """Automatic model loading utilities."""
 
 from sahi.models.base import DetectionModel
+from sahi.presets import load_preset
 from sahi.utils.file import import_model_class
 
 MODEL_TYPE_TO_MODEL_CLASS_NAME = {
@@ -38,6 +39,7 @@ class AutoDetectionModel:
         category_remapping: dict | None = None,
         load_at_init: bool = True,
         image_size: int | None = None,
+        preset: str | None = None,
         **kwargs: object,
     ) -> DetectionModel:
         """Load a DetectionModel from given path.
@@ -66,6 +68,9 @@ class AutoDetectionModel:
                 If True, automatically loads the model at initialization
             image_size: int
                 Inference input size.
+            preset: str
+                Settings for one goal: "balanced", "fast", "precise" or a YAML file. None (default) changes nothing.
+                ``get_sliced_prediction`` uses them too, and arguments you pass yourself always win.
             **kwargs: object
                 Additional keyword arguments to pass to the model.
 
@@ -80,7 +85,17 @@ class AutoDetectionModel:
         model_class_name = MODEL_TYPE_TO_MODEL_CLASS_NAME[model_type]
         DetectionModel = import_model_class(model_type, model_class_name)
 
-        return DetectionModel(
+        settings = load_preset(preset) if preset is not None else {}
+        model_settings = {name: settings.pop(name) for name in ("image_size", "half") if name in settings}
+        # the input sizes are tuned for the models that run through Ultralytics, YOLO and RT-DETR
+        if any(cls.__name__ == "UltralyticsDetectionModel" for cls in DetectionModel.__mro__):
+            preset_image_size = model_settings.pop("image_size", None)
+            image_size = preset_image_size if image_size is None else image_size
+            kwargs = {**model_settings, **kwargs}
+        else:
+            settings.pop("standard_pred_image_size", None)
+
+        detection_model = DetectionModel(
             model_path=model_path,
             model=model,
             config_path=config_path,
@@ -93,3 +108,6 @@ class AutoDetectionModel:
             image_size=image_size,
             **kwargs,
         )
+        if settings:
+            detection_model.preset = settings
+        return detection_model
