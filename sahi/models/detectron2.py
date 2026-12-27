@@ -11,8 +11,7 @@ import numpy as np
 from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
-from sahi.utils.cv import get_bbox_from_bool_mask, get_coco_segmentation_from_bool_mask, rgb_to_bgr
+from sahi.utils.cv import get_coco_segmentation_from_bool_mask, rgb_to_bgr
 
 
 class Detectron2DetectionModel(DetectionModel):
@@ -137,13 +136,7 @@ class Detectron2DetectionModel(DetectionModel):
         """
         original_predictions = self._original_predictions
 
-        # compatilibty for sahi v0.8.15
-        shift_amount_list = fix_shift_amount_list(shift_amount_list)
-        full_shape_list = fix_full_shape_list(full_shape_list)
-
-        # detectron2 DefaultPredictor supports single image
-        shift_amount = shift_amount_list[0] if shift_amount_list else [0, 0]
-        full_shape = None if full_shape_list is None else full_shape_list[0]
+        shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list)
 
         # parse boxes, masks, scores, category_ids from predictions
         boxes = original_predictions["instances"].pred_boxes.tensor
@@ -161,46 +154,28 @@ class Detectron2DetectionModel(DetectionModel):
         boxes = boxes[high_confidence_mask]
         scores = scores[high_confidence_mask]
         category_ids = category_ids[high_confidence_mask]
+        category_ids = category_ids.tolist()
+        segmentations: list = [None] * len(category_ids)
         if masks is not None:
-            masks = masks[high_confidence_mask]
-        if masks is not None:
-            object_prediction_list = [
-                ObjectPrediction(
-                    bbox=box.tolist() if mask is None else None,
-                    segmentation=(
-                        get_coco_segmentation_from_bool_mask(mask.detach().cpu().numpy()) if mask is not None else None
-                    ),
-                    category_id=category_id.item(),
-                    category_name=self.category_mapping[str(category_id.item())] if self.category_mapping else "",
-                    shift_amount=shift_amount,
-                    score=score.item(),
-                    full_shape=full_shape,
-                )
-                for box, score, category_id, mask in zip(boxes, scores, category_ids, masks)
-                if mask is None
-                or (
-                    (
-                        (segmentation := get_coco_segmentation_from_bool_mask(mask.detach().cpu().numpy()))
-                        and len(segmentation) > 0
-                    )
-                    and get_bbox_from_bool_mask(mask.detach().cpu().numpy()) is not None
-                )
-            ]
-        else:
-            object_prediction_list = [
-                ObjectPrediction(
-                    bbox=box.tolist(),
-                    segmentation=None,
-                    category_id=category_id.item(),
-                    category_name=self.category_mapping[str(category_id.item())] if self.category_mapping else "",
-                    shift_amount=shift_amount,
-                    score=score.item(),
-                    full_shape=full_shape,
-                )
-                for box, score, category_id in zip(boxes, scores, category_ids)
-            ]
+            masks = masks[high_confidence_mask].detach().cpu().numpy()
+            segmentations = [get_coco_segmentation_from_bool_mask(mask) for mask in masks]
 
         # detectron2 DefaultPredictor supports single image
-        object_prediction_list_per_image = [object_prediction_list]
-
-        self._object_prediction_list_per_image = object_prediction_list_per_image
+        self._object_prediction_list_per_image = [
+            [
+                ObjectPrediction(
+                    bbox=box,
+                    segmentation=segmentation,
+                    category_id=category_id,
+                    category_name=self.category_mapping[str(category_id)] if self.category_mapping else "",
+                    shift_amount=shift_amount,
+                    score=score,
+                    full_shape=full_shape,
+                )
+                for box, score, category_id, segmentation in zip(
+                    boxes.tolist(), scores.tolist(), category_ids, segmentations
+                )
+                # an empty list is a mask without any pixels
+                if segmentation != []
+            ]
+        ]

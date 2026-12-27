@@ -13,7 +13,6 @@ from sahi.constants import COCO_CLASSES
 from sahi.logger import logger
 from sahi.models.base import DetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask
 from sahi.utils.file import load_yaml
 from sahi.utils.torchvision import MODEL_NAME_TO_CONSTRUCTOR
@@ -187,10 +186,6 @@ class TorchVisionDetectionModel(DetectionModel):
         """
         original_predictions = self._original_predictions
 
-        # compatilibty for sahi v0.8.15
-        shift_amount_list = fix_shift_amount_list(shift_amount_list)
-        full_shape_list = fix_full_shape_list(full_shape_list)
-
         object_prediction_list_per_image = []
         for image_ind, image_predictions in enumerate(original_predictions):
             # get indices of boxes with score > confidence_threshold
@@ -214,12 +209,13 @@ class TorchVisionDetectionModel(DetectionModel):
             # create object_prediction_list
             object_prediction_list = []
 
-            shift_amount = shift_amount_list[image_ind] if shift_amount_list else [0, 0]
-            full_shape = None if full_shape_list is None else full_shape_list[image_ind]
+            shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
 
             for ind in range(len(boxes)):
                 if masks is not None:
                     segmentation = get_coco_segmentation_from_bool_mask(masks[ind])
+                    if not segmentation:
+                        continue
                 else:
                     segmentation = None
 

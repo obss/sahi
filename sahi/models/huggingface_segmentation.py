@@ -12,7 +12,6 @@ import numpy as np
 
 from sahi.models.huggingface import HuggingfaceDetectionModel
 from sahi.prediction import ObjectPrediction
-from sahi.utils.compatibility import fix_full_shape_list, fix_shift_amount_list
 from sahi.utils.cv import get_coco_segmentation_from_bool_mask
 
 # {model_class_name: processor_class_name} -- strings to avoid eager transformers import
@@ -196,15 +195,11 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
         target_sizes = self._original_shapes or []
         post_processed_outputs = self._post_process(self._original_predictions, target_sizes)
 
-        shift_amount_list = fix_shift_amount_list(shift_amount_list)
-        full_shape_list = fix_full_shape_list(full_shape_list)
-
         assert self.category_mapping is not None
         object_prediction_list_per_image: list[list[ObjectPrediction]] = []
         for image_ind, output in enumerate(post_processed_outputs):
             scores, category_ids, segments = self._extract_segments(output)
-            shift_amount = shift_amount_list[image_ind]
-            full_shape = list(target_sizes[image_ind]) if full_shape_list is None else full_shape_list[image_ind]
+            shift_amount, full_shape = self._shift_and_full_shape(shift_amount_list, full_shape_list, image_ind)
 
             object_prediction_list = [
                 ObjectPrediction(
@@ -214,7 +209,7 @@ class HuggingfaceSegmentationModel(HuggingfaceDetectionModel):
                     category_name=self.category_mapping[category_id],
                     shift_amount=shift_amount,
                     score=score,
-                    full_shape=full_shape,
+                    full_shape=full_shape or list(target_sizes[image_ind]),
                 )
                 for category_id, segment, score in zip(category_ids, segments, scores)
             ]
