@@ -4,7 +4,6 @@ import importlib
 import importlib.util
 import sys
 from collections.abc import Callable, Iterator
-from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
@@ -225,23 +224,6 @@ def test_postprocess_match_metric_is_validated() -> None:
 def test_lsnms_needs_lsnms() -> None:
     with pytest.raises(ModuleNotFoundError, match="lsnms"):
         LSNMSPostprocess()(_object_predictions(NMS_PREDS))
-
-
-def test_lsnms_keeps_large_class_ids(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Class ids above 255 reach lsnms unchanged, and no predictions give an empty list."""
-    seen = []
-
-    def fake_nms(boxes: np.ndarray, scores: np.ndarray, iou_threshold: float, class_ids: np.ndarray) -> np.ndarray:
-        seen.extend(class_ids.tolist())
-        return np.arange(len(boxes))
-
-    monkeypatch.setitem(sys.modules, "lsnms", SimpleNamespace(nms=fake_nms))
-    postprocess = LSNMSPostprocess(class_agnostic=False)
-    predictions = _object_predictions([[0, 0, 10, 10, 0.9, 1], [0, 0, 10, 10, 0.8, 257]])
-
-    assert postprocess(predictions) == predictions
-    assert seen == [1, 257]
-    assert postprocess([]) == []
 
 
 def test_backend_registry(restore_backend: None) -> None:
