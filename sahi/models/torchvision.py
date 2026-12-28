@@ -67,7 +67,7 @@ class TorchVisionDetectionModel(DetectionModel):
         model = MODEL_NAME_TO_CONSTRUCTOR[model_name](num_classes=num_classes, weights=weights)
         if self.model_path:
             try:
-                model.load_state_dict(torch.load(self.model_path))
+                model.load_state_dict(torch.load(self.model_path, map_location=self.device))
             except Exception as e:
                 logger.error(f"Invalid {self.model_path=}")
                 raise TypeError("model_path is not a valid torchvision model path: ", e)
