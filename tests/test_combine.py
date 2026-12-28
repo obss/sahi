@@ -398,3 +398,4 @@ def test_stitch_prefers_whole_boxes_and_joins_the_remaining_pieces() -> None:
     assert result(class_agnostic=False) == [([0, 0, 60, 100], 0.8), ([0, 0, 100, 100], 0.5), joined]
     assert result(class_agnostic=True) == [([0, 0, 100, 100], 0.5), joined]
     assert StitchPostprocess()([]) == []
+    assert [p.is_cut for p in StitchPostprocess(class_agnostic=True)(predictions)] == [False, True]
