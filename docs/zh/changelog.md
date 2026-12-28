@@ -8,6 +8,20 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.20.1 发布说明
+
+这是一个小版本，修复了 TorchVision 检查点、HuggingFace 类别名称和 LSNMS 的三个问题。
+
+### 🐛 修复
+
+- **在 GPU 上保存的 TorchVision 检查点可以在没有 GPU 的机器上加载** ([#1666](https://github.com/obss/sahi/pull/1666))。权重现在会加载到模型运行的设备上。
+- **HuggingFace 模型会使用传入的 `category_mapping`** ([#1667](https://github.com/obss/sahi/pull/1667))。此前它会被忽略。未列出的类别保留模型中的名称。
+- **LSNMS 能区分大于 255 的类别 id** ([#1668](https://github.com/obss/sahi/pull/1668))，因此类别 257 的框不会再因类别 1 而被丢弃。它也接受空的预测列表。
+
+### 🙏 致谢
+
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的工作。
+
 ## 🚀 SAHI v0.20.0 发布说明
 
 此版本新增 STITCH 合并方式，用于处理被切片边缘截断的目标；`sahi predict` 保存图片时的速度约为原来的两倍；并修复了 Roboflow Universe 模型、命令行参数值和边界框面积的问题。
