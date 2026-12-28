@@ -48,6 +48,9 @@ coco_dict, coco_path = slice_coco(
 )
 ```
 
+Annotations that keep less than 10% of their area in a slice are left out. Change it with `min_area_ratio`, for example
+`min_area_ratio=0.3`.
+
 ### Interactive Demo
 
 Want to experiment with different slicing parameters and see their effects?

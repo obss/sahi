@@ -404,12 +404,10 @@ class ObjectAnnotation:
             else:
                 raise ValueError("Invalid segmentation mask.")
 
-        # if bbox is a numpy object, convert it to python List[float]
-        if isinstance(bbox, np.ndarray):
-            bbox = copy.deepcopy(bbox).tolist()
-
         # bbox must not be None at this point
         assert bbox is not None
+        # Python numbers can not overflow like uint8 or uint16
+        bbox = [value.item() if isinstance(value, np.generic) else value for value in bbox]
 
         # make sure bbox coords lie inside [0, image_size]
         xmin = max(bbox[0], 0)

@@ -90,6 +90,8 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 **Postprocess Tipi:**
 
 - `--postprocess_type GREEDYNMM` - Greedy non-maximum merging (varsayılan)
+- `--postprocess_type NMM` - Örtüşen kutu zincirlerini de takip eden birleştirme
+- `--postprocess_type LSNMS` - Deneyseldir, `lsnms` paketini ve `--postprocess_match_metric IOU` seçeneğini gerektirir
 - `--postprocess_type NMS` - Standart non-maximum suppression
 - `--postprocess_type STITCH` - Bütün kutuları tutar, dilim kenarında kesilenleri eler veya birleştirir
 
@@ -102,6 +104,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--postprocess_match_threshold 0.5` - Eşleşme eşiğini belirler
 - `--postprocess_class_agnostic` - Postprocessing sırasında kategori ID'lerini göz ardı eder
+- `--force_postprocess_type` - Düşük güven eşiğinde seçilen türü korur. Aksi halde SAHI 0.1'in altında IOU ile NMS'e geçer
 
 #### Dışa Aktarma Seçenekleri
 
@@ -109,11 +112,21 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--novisual` - Prediction görselleştirme dışa aktarımlarını devre dışı bırakır
 - `--visual_export_format JPG` - Dışa aktarma formatını belirler (JPG, PNG vb.)
+- `--visual_bbox_thickness 2` - Kutu çizgilerinin kalınlığı
+- `--visual_text_size 0.5` - Etiket yazısının boyutu
+- `--visual_text_thickness 1` - Etiket yazısının kalınlığı
+- `--visual_hide_labels` - Etiketleri gizler
+- `--visual_hide_conf` - Skorları gizler
 
 **Veri Dışa Aktarımları:**
 
 - `--export_pickle` - Prediction pickle dosyalarını dışa aktarır
 - `--export_crop` - Kırpılmış tespitleri dışa aktarır
+
+**Yazdırılan Bilgiler:**
+
+- `--verbose 0` - Dilim sayısını ve tahmin sürelerini yazdırmaz
+- `--verbose 2` - Her adımın ne kadar sürdüğünü de yazdırır
 
 #### Inference Modları
 
@@ -220,6 +233,7 @@ Görselleri ve COCO annotation'larını dilimler, çıktı klasörüne dışa ak
 **Filtreleme:**
 
 - `--ignore_negative_samples` - Annotation içermeyen görselleri hariç tutar
+- `--min_area_ratio 0.1` - Bir dilimde alanının bu orandan azı kalan annotation'ları çıkarır (varsayılan: 0.1)
 
 **Çıktı:**
 
@@ -247,6 +261,9 @@ COCO veri kümesini YOLO formatına dönüştürür ve `runs/coco2yolo/exp` klas
 
 - `--train_split 0.9` - Eğitim bölme oranını belirler (varsayılan: 0.9)
 - `--project output/folder` - Çıktı dizinini belirtir
+- `--name exp` - Çalışma klasörünün adını belirtir (varsayılan: `exp`)
+- `--seed 1` - Bölme işleminin rastgelelik tohumunu belirler (varsayılan: 1)
+- `--disable_symlink` - Görsellere bağlantı vermek yerine onları kopyalar, Google Colab için gereklidir
 
 ---
 

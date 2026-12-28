@@ -94,6 +94,8 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 **Postprocess Type:**
 
 - `--postprocess_type GREEDYNMM` - Greedy non-maximum merging (default)
+- `--postprocess_type NMM` - Merging that also follows chains of overlapping boxes
+- `--postprocess_type LSNMS` - Experimental, needs the `lsnms` package and `--postprocess_match_metric IOU`
 - `--postprocess_type NMS` - Standard non-maximum suppression
 - `--postprocess_type STITCH` - Keep whole boxes and drop or join the ones cut by a slice border
 
@@ -106,6 +108,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--postprocess_match_threshold 0.5` - Set matching threshold
 - `--postprocess_class_agnostic` - Ignore category IDs during postprocessing
+- `--force_postprocess_type` - Keep the chosen type at low confidence. Below 0.1 SAHI switches to NMS with IOU otherwise
 
 #### Export Options
 
@@ -113,11 +116,21 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--novisual` - Disable prediction visualization exports
 - `--visual_export_format JPG` - Set export format (JPG, PNG, etc.)
+- `--visual_bbox_thickness 2` - Thickness of the boxes
+- `--visual_text_size 0.5` - Size of the label text
+- `--visual_text_thickness 1` - Thickness of the label text
+- `--visual_hide_labels` - Hide the labels
+- `--visual_hide_conf` - Hide the scores
 
 **Data Exports:**
 
 - `--export_pickle` - Export prediction pickles
 - `--export_crop` - Export cropped detections
+
+**Printed Details:**
+
+- `--verbose 0` - Do not print the number of slices and the prediction times
+- `--verbose 2` - Also print how long each step took
 
 #### Inference Modes
 
@@ -234,6 +247,7 @@ Slices images and COCO annotations, exporting them to the output folder.
 **Filtering:**
 
 - `--ignore_negative_samples` - Exclude images without annotations
+- `--min_area_ratio 0.1` - Leave out annotations that keep less than this share of their area in a slice (default: 0.1)
 
 **Output:**
 
@@ -263,6 +277,9 @@ folder.
 
 - `--train_split 0.9` - Set training split ratio (default: 0.9)
 - `--project output/folder` - Specify output directory
+- `--name exp` - Specify the name of the run folder (default: `exp`)
+- `--seed 1` - Set the random seed of the split (default: 1)
+- `--disable_symlink` - Copy the images instead of linking them, needed on Google Colab
 
 ---
 

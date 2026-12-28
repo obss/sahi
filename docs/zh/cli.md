@@ -90,6 +90,8 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 **后处理类型：**
 
 - `--postprocess_type GREEDYNMM` - 贪心非最大合并（默认）
+- `--postprocess_type NMM` - 沿重叠关系继续合并的非最大合并
+- `--postprocess_type LSNMS` - 实验性功能，需要 `lsnms` 包和 `--postprocess_match_metric IOU`
 - `--postprocess_type NMS` - 标准非最大抑制
 - `--postprocess_type STITCH` - 保留完整的边界框，丢弃或拼接被切片边缘截断的边界框
 
@@ -102,6 +104,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--postprocess_match_threshold 0.5` - 设置匹配阈值
 - `--postprocess_class_agnostic` - 后处理时忽略类别 ID
+- `--force_postprocess_type` - 在低置信度下保留所选类型，否则低于 0.1 时 SAHI 会改用基于 IOU 的 NMS
 
 #### 导出选项
 
@@ -109,11 +112,21 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--novisual` - 禁用预测可视化导出
 - `--visual_export_format JPG` - 设置导出格式（JPG、PNG 等）
+- `--visual_bbox_thickness 2` - 边界框线条的粗细
+- `--visual_text_size 0.5` - 标签文字的大小
+- `--visual_text_thickness 1` - 标签文字的粗细
+- `--visual_hide_labels` - 隐藏标签
+- `--visual_hide_conf` - 隐藏分数
 
 **数据导出：**
 
 - `--export_pickle` - 导出预测 pickle 文件
 - `--export_crop` - 导出裁剪后的检测结果
+
+**输出信息：**
+
+- `--verbose 0` - 不输出切片数量和预测耗时
+- `--verbose 2` - 同时输出每个步骤的耗时
 
 #### 推理模式
 
@@ -220,6 +233,7 @@ sahi coco slice --image_dir dir/to/images \
 **过滤：**
 
 - `--ignore_negative_samples` - 排除没有标注的图像
+- `--min_area_ratio 0.1` - 去掉在切片中保留面积低于该比例的标注（默认：0.1）
 
 **输出：**
 
@@ -247,6 +261,9 @@ sahi coco yolo --image_dir dir/to/images \
 
 - `--train_split 0.9` - 设置训练集划分比例（默认：0.9）
 - `--project output/folder` - 指定输出目录
+- `--name exp` - 指定运行文件夹的名称（默认：`exp`）
+- `--seed 1` - 设置划分时的随机种子（默认：1）
+- `--disable_symlink` - 复制图像而不是创建链接，在 Google Colab 上需要使用
 
 ---
 
