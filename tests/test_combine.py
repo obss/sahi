@@ -370,3 +370,32 @@ def test_torchvision_runs_on_the_device_of_the_model() -> None:
     with postprocess_device("CPU"):
         assert _get_device() == "cpu"
     assert _get_device() == _best_device()
+
+
+def test_stitch_prefers_whole_boxes_and_joins_the_remaining_pieces() -> None:
+    """A cut box goes when a whole box covers it, and pieces that no whole box covers become one box."""
+    from sahi.postprocess.combine import StitchPostprocess
+
+    def box(bbox: list, score: float, is_cut: bool, category_id: int = 0) -> ObjectPrediction:
+        prediction = ObjectPrediction(bbox=bbox, score=score, category_id=category_id, category_name=str(category_id))
+        prediction.is_cut = is_cut
+        return prediction
+
+    predictions = [
+        box([0, 0, 100, 100], 0.5, False),
+        box([0, 0, 60, 100], 0.9, True),  # covered by the box above
+        box([0, 0, 60, 100], 0.8, True, category_id=1),  # same place, other class
+        box([200, 0, 300, 50], 0.7, True),
+        box([240, 0, 400, 50], 0.6, True),  # the other piece of the box above
+    ]
+
+    def result(class_agnostic: bool) -> list:
+        return sorted(
+            (p.bbox.to_xyxy(), p.score.value) for p in StitchPostprocess(class_agnostic=class_agnostic)(predictions)
+        )
+
+    joined = ([200, 0, 400, 50], 0.7)
+    assert result(class_agnostic=False) == [([0, 0, 60, 100], 0.8), ([0, 0, 100, 100], 0.5), joined]
+    assert result(class_agnostic=True) == [([0, 0, 100, 100], 0.5), joined]
+    assert StitchPostprocess()([]) == []
+    assert [p.is_cut for p in StitchPostprocess(class_agnostic=True)(predictions)] == [False, True]

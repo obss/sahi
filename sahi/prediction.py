@@ -60,6 +60,9 @@ class PredictionScore:
 class ObjectPrediction(ObjectAnnotation):
     """Class for handling detection model predictions."""
 
+    # sliced prediction sets it on a box that ends at the border of its slice, so the object can go on in the next one
+    is_cut: bool = False
+
     def __init__(
         self,
         bbox: list[float] | None = None,

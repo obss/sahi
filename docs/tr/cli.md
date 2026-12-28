@@ -93,6 +93,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 - `--postprocess_type NMM` - Örtüşen kutu zincirlerini de takip eden birleştirme
 - `--postprocess_type LSNMS` - Deneyseldir, `lsnms` paketini ve `--postprocess_match_metric IOU` seçeneğini gerektirir
 - `--postprocess_type NMS` - Standart non-maximum suppression
+- `--postprocess_type STITCH` - Bütün kutuları tutar, dilim kenarında kesilenleri eler veya birleştirir
 
 **Eşleşme Metrikleri:**
 

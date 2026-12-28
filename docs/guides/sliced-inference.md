@@ -76,6 +76,11 @@ postprocessing step to merge or suppress these duplicates:
   overlapping ones. Use when you want strict, non-merged detections.
 - **LSNMS**: Locality-Sensitive NMS. Experimental, needs the `lsnms` package and
   only works with IOU.
+- **STITCH**: Keeps the boxes that a slice saw whole and drops the ones cut by a slice
+  border. Pieces of an object that no slice saw whole are joined. More accurate than
+  GreedyNMM in our tests on COCO and VisDrone, and faster with masks. Whole boxes are
+  not joined, so overlapping parked cars stay separate, but a car half hidden by a tree
+  can get a shorter box. It does not use the overlap metric below.
 
 The merge step can use different overlap metrics:
 

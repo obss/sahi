@@ -59,7 +59,7 @@ ve sonuçları temiz, tam görsel tahminlerinde birleştirir.
     <td width="50%" valign="top">
       <h4>🔍 Küçük nesne tespiti</h4>
       Sliced inference, tam görsel inference'ın kaçırdığı nesneleri bulur; otomatik dilim boyutları ve dilim
-      sınırlarında akıllı birleştirme (GREEDYNMM, NMM, NMS, LSNMS) sunar.
+      sınırlarında akıllı birleştirme (GREEDYNMM, NMM, NMS, LSNMS, STITCH) sunar.
     </td>
     <td width="50%" valign="top">
       <h4>🧩 Tek API, birçok kütüphane</h4>

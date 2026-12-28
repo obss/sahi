@@ -93,6 +93,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 - `--postprocess_type NMM` - 沿重叠关系继续合并的非最大合并
 - `--postprocess_type LSNMS` - 实验性功能，需要 `lsnms` 包和 `--postprocess_match_metric IOU`
 - `--postprocess_type NMS` - 标准非最大抑制
+- `--postprocess_type STITCH` - 保留完整的边界框，丢弃或拼接被切片边缘截断的边界框
 
 **匹配指标：**
 

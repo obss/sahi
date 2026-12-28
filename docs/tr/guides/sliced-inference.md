@@ -60,6 +60,7 @@ Dilim (slice) seviyesindeki prediction'lar tam görsel koordinatlarına geri har
 - **NMM**: Non-Maximum Merging. GreedyNMM'e benzer ancak zincirleri de takip eder: A ile B, B ile C örtüşüyorsa üçü tek kutu olur.
 - **NMS**: Non-Maximum Suppression. En yüksek skorlu kutuyu tutar ve örtüşen diğer kutuları eler. Kesin, birleştirilmemiş tespitler istediğinizde kullanın.
 - **LSNMS**: Locality-Sensitive NMS. Deneyseldir, `lsnms` paketini gerektirir ve yalnızca IOU ile çalışır.
+- **STITCH**: Bir dilimin bütün olarak gördüğü kutuları tutar, dilim kenarında kesilen kutuları eler. Hiçbir dilimin bütün görmediği nesnelerin parçaları birleştirilir. COCO ve VisDrone testlerimizde GreedyNMM'den daha doğru, maskelerle daha hızlıdır. Bütün kutular birleştirilmez: üst üste görünen park halindeki araçlar ayrı kalır, ancak yarısı bir ağacın arkasında kalan aracın kutusu kısa olabilir. Aşağıdaki örtüşme metriğini kullanmaz.
 
 Birleştirme adımı farklı örtüşme metrikleri kullanabilir:
 

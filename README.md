@@ -59,7 +59,7 @@ back into clean full image predictions.
     <td width="50%" valign="top">
       <h4>🔍 Small object detection</h4>
       Sliced inference finds objects that full image inference misses, with automatic slice sizes and smart
-      merging (GREEDYNMM, NMM, NMS, LSNMS) across slice borders.
+      merging (GREEDYNMM, NMM, NMS, LSNMS, STITCH) across slice borders.
     </td>
     <td width="50%" valign="top">
       <h4>🧩 One API, many frameworks</h4>

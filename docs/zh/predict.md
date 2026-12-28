@@ -43,7 +43,7 @@ result = get_sliced_prediction(
 ### 低内存与低置信度
 
 - `merge_buffer_length=1000` 会在累计超过 1000 个预测时先行合并，处理超大图像时占用更少内存。结果可能略有不同。
-- 置信度阈值低于 0.1 时，SAHI 会使用基于 IOU 的 NMS，因为合并大量低分框会让正确的框变得过大。如需保留所选类型，请传入 `force_postprocess_type=True`。
+- 置信度阈值低于 0.1 时，SAHI 会使用基于 IOU 的 NMS，因为合并大量低分框会让正确的框变得过大。如需保留所选类型，请传入 `force_postprocess_type=True`。`STITCH` 始终保持启用。
 - 同时传入 `slice_dir="slices/"` 和 `slice_export_prefix="image"` 会保存切片，方便查看模型的实际输入。
 
 ## 全图推理

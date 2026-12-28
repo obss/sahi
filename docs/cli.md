@@ -97,6 +97,7 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 - `--postprocess_type NMM` - Merging that also follows chains of overlapping boxes
 - `--postprocess_type LSNMS` - Experimental, needs the `lsnms` package and `--postprocess_match_metric IOU`
 - `--postprocess_type NMS` - Standard non-maximum suppression
+- `--postprocess_type STITCH` - Keep whole boxes and drop or join the ones cut by a slice border
 
 **Match Metrics:**
 

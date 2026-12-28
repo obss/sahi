@@ -484,6 +484,44 @@ class GreedyNMMPostprocess(NMMPostprocess):
     _batched_func = staticmethod(batched_greedy_nmm)
 
 
+class StitchPostprocess(PostprocessPredictions):
+    """Postprocessor that trusts whole boxes over boxes cut by a slice border.
+
+    Whole boxes go through NMS with IOU. A cut box is dropped when a kept whole box of its class covers at least
+    ``match_threshold`` of it. The other cut boxes are pieces of objects no slice saw whole, and greedy NMM joins
+    them. ``match_metric`` is not used.
+    """
+
+    def __call__(self, object_predictions: list[ObjectPrediction]) -> list[ObjectPrediction]:
+        """Keep the whole boxes and join the pieces of the objects that only have cut boxes.
+
+        Args:
+            object_predictions: List of ObjectPrediction instances, with ``is_cut`` set on the cut ones.
+
+        Returns:
+            List of ObjectPrediction instances, the whole ones first.
+        """
+        kept = NMSPostprocess(self.match_threshold, "IOU", self.class_agnostic)(
+            [p for p in object_predictions if not p.is_cut]
+        )
+        cut = [p for p in object_predictions if p.is_cut]
+        if kept and cut:
+            whole = object_prediction_list_to_numpy(kept)
+            cut = [p for p, box in zip(cut, object_prediction_list_to_numpy(cut)) if not self._covered(box, whole)]
+        joined = GreedyNMMPostprocess(self.match_threshold, "IOS", self.class_agnostic)(cut)
+        for prediction in joined:
+            prediction.is_cut = True
+        return kept + joined
+
+    def _covered(self, box: np.ndarray, whole: np.ndarray) -> bool:
+        """Return whether one of the whole boxes covers enough of the box."""
+        sides = np.minimum(box[2:4], whole[:, 2:4]) - np.maximum(box[:2], whole[:, :2])
+        shared = sides.clip(0).prod(axis=1)
+        if not self.class_agnostic:
+            shared = shared[whole[:, 5] == box[5]]
+        return bool((shared > 0).any() and shared.max() >= self.match_threshold * (box[2:4] - box[:2]).prod())
+
+
 class LSNMSPostprocess(PostprocessPredictions):
     """Postprocessor using Locality-Sensitive NMS from the ``lsnms`` package.
 
