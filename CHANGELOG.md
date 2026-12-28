@@ -1,5 +1,19 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.20.1 Release Notes
+
+A small release with three fixes for TorchVision checkpoints, HuggingFace class names and LSNMS.
+
+### 🐛 Fixes
+
+- **TorchVision checkpoints saved on a GPU load on a machine without one** ([#1666](https://github.com/obss/sahi/pull/1666)). The weights now go to the device the model runs on.
+- **HuggingFace models use the `category_mapping` you pass in** ([#1667](https://github.com/obss/sahi/pull/1667)). It was ignored before. Classes that are not in it keep the name from the model.
+- **LSNMS keeps class ids above 255 apart** ([#1668](https://github.com/obss/sahi/pull/1668)), so a box of class 257 is no longer dropped because of class 1. It also accepts an empty list of predictions.
+
+### 🙏 Thanks
+
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+
 ## 🚀 SAHI v0.20.0 Release Notes
 
 A release that adds the STITCH merge for objects cut by a slice border, makes `sahi predict` about twice as fast when it saves pictures and fixes Roboflow Universe models, command line values and box areas.
