@@ -3,7 +3,7 @@
 import os
 import time
 from collections.abc import Callable, Collection, Generator, Iterable, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from functools import cmp_to_key
 from typing import Any
 
@@ -48,6 +48,10 @@ POSTPROCESS_NAME_TO_CLASS: dict[str, Callable[..., PostprocessPredictions]] = {
 }
 
 LOW_MODEL_CONFIDENCE = 0.1
+
+# images that are drawn and saved at the same time, fewer when they are large
+MAX_PENDING_VISUALS = 4
+MAX_PENDING_IMAGE_BYTES = 200_000_000
 
 
 def filter_predictions(
@@ -683,6 +687,14 @@ def _prefetch_images(image_paths: Iterable[str | Image.Image]) -> Generator[np.n
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _save_visual(image: np.ndarray, video_writer: cv2.VideoWriter | None, **options: Any) -> np.ndarray:
+    """Draw the predictions on a copy of the image and save it, or add it to the video."""
+    visual = visualize_object_predictions(image, **options)["image"]
+    if video_writer is not None:
+        video_writer.write(cv2.cvtColor(visual, cv2.COLOR_RGB2BGR))
+    return visual
+
+
 def predict(
     detection_model: DetectionModel | None = None,
     model_type: str = "ultralytics",
@@ -921,6 +933,9 @@ def predict(
     prefetched_images = None
     if isinstance(image_iterator, list) and len(image_iterator) > 1:
         prefetched_images = _prefetch_images(image_iterator)
+    # visuals are saved while the next image is predicted, a video uses one worker to keep its frames in order
+    visual_pool = ThreadPoolExecutor(1 if source_is_video else MAX_PENDING_VISUALS)
+    pending_visuals: list[Future] = []
     for ind, image_path in enumerate(
         progress(image_iterator, f"Performing inference on {input_type_str}", total=num_frames)
     ):
@@ -1082,8 +1097,14 @@ def predict(
         # export visualization
         if not novisual or view_video:
             output_dir = str(visual_dir / Path(relative_filepath).parent)
-            result = visualize_object_predictions(
+            while len(pending_visuals) >= max(
+                1, min(MAX_PENDING_VISUALS, MAX_PENDING_IMAGE_BYTES // image_as_arr.nbytes)
+            ):
+                pending_visuals.pop(0).result()
+            visual = visual_pool.submit(
+                _save_visual,
                 image_as_arr,
+                output_video_writer if source_is_video else None,
                 object_prediction_list=object_prediction_list,
                 rect_th=visual_bbox_thickness,
                 text_size=visual_text_size,
@@ -1094,17 +1115,20 @@ def predict(
                 file_name=filename_without_extension,
                 export_format=visual_export_format,
             )
-            if not novisual and source_is_video:  # export video
-                if output_video_writer is None:
-                    raise RuntimeError("Output video writer could not be created")
-                output_video_writer.write(cv2.cvtColor(result["image"], cv2.COLOR_RGB2BGR))
+            pending_visuals.append(visual)
 
         # render video inference
         if view_video:
-            cv2.imshow(f"Prediction of {video_file_name!s}", result["image"])
+            cv2.imshow(f"Prediction of {video_file_name!s}", visual.result())
             cv2.waitKey(1)
 
         durations_in_seconds["export_files"] += time.time() - time_start
+
+    time_start = time.time()
+    for visual in pending_visuals:
+        visual.result()
+    visual_pool.shutdown()
+    durations_in_seconds["export_files"] += time.time() - time_start
 
     # the exported video is only complete once its writer is closed
     if source_is_video and output_video_writer is not None:
