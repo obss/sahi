@@ -559,12 +559,15 @@ class LSNMSPostprocess(PostprocessPredictions):
 
         logger.warning("LSNMSPostprocess is experimental and not recommended to use.")
 
+        if not object_predictions:
+            return []
+
         object_prediction_list = ObjectPredictionList(object_predictions)
         preds_np = object_prediction_list.tonumpy()
 
         boxes = preds_np[:, :4]
         scores = preds_np[:, 4]
-        class_ids = preds_np[:, 5].astype("uint8")
+        class_ids = preds_np[:, 5].astype("int64")
 
         keep = nms(
             boxes, scores, iou_threshold=self.match_threshold, class_ids=None if self.class_agnostic else class_ids

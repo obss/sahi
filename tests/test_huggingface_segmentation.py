@@ -83,9 +83,12 @@ def test_set_model() -> None:
         processor=processor,
         confidence_threshold=CONFIDENCE_THRESHOLD,
         device=DEVICE,
+        category_mapping={"2": "vehicle"},
         segmentation_type=INSTANCE,
     )
     assert seg_model.model is not None
+    # the given name replaces the one of the model, the other classes keep theirs
+    assert seg_model.category_mapping == {**model.config.id2label, 2: "vehicle"}
 
 
 def test_get_prediction_detects_cars() -> None:
