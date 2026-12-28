@@ -39,7 +39,7 @@ def test_load_model() -> None:
 
 
 def test_set_model() -> None:
-    """Test setting a pre-loaded HuggingFace model."""
+    """Test setting a pre-loaded HuggingFace model, with an own name for one of its classes."""
     huggingface_model = AutoModelForObjectDetection.from_pretrained(HuggingfaceConstants.RTDETRV2_MODEL_PATH)
     huggingface_processor = AutoProcessor.from_pretrained(HuggingfaceConstants.RTDETRV2_MODEL_PATH)
 
@@ -48,11 +48,14 @@ def test_set_model() -> None:
         processor=huggingface_processor,
         confidence_threshold=CONFIDENCE_THRESHOLD,
         device=MODEL_DEVICE,
+        category_mapping={"2": "vehicle"},
         category_remapping=None,
         load_at_init=True,
     )
 
     assert huggingface_detection_model.model is not None
+    result = get_prediction("tests/data/small-vehicles1.jpeg", huggingface_detection_model)
+    assert {(p.category.id, p.category.name) for p in result.object_prediction_list} == {(2, "vehicle"), (7, "truck")}
 
 
 def test_convert_original_predictions() -> None:

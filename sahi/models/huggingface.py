@@ -51,6 +51,8 @@ class HuggingfaceDetectionModel(DetectionModel):
         self._original_input_ids: Any | None = None
         self._is_zero_shot_model = False
         self._category_name_to_id: dict[str, int] = {}
+        # names given by the user, they replace the names in the model config
+        self._custom_category_names = {int(ind): name for ind, name in (category_mapping or {}).items()}
         existing_packages = getattr(self, "required_packages", None) or []
         self.required_packages = [*list(existing_packages), "torch", "transformers"]
         ensure_package_minimum_version("transformers", "4.42.0")
@@ -136,7 +138,7 @@ class HuggingfaceDetectionModel(DetectionModel):
             self.category_mapping = {i: name for i, name in enumerate(self.text_labels or [])}
             self._category_name_to_id = {name: i for i, name in self.category_mapping.items()}
         else:
-            self.category_mapping = self.model.config.id2label
+            self.category_mapping = {**self.model.config.id2label, **self._custom_category_names}
 
     def perform_inference(self, image: list | np.ndarray) -> None:
         """Prediction is performed using self.model and the prediction result is set to self._original_predictions.
