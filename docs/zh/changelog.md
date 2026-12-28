@@ -8,6 +8,43 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.20.0 发布说明
+
+此版本新增 STITCH 合并方式，用于处理被切片边缘截断的目标；`sahi predict` 保存图片时的速度约为原来的两倍；并修复了 Roboflow Universe 模型、命令行参数值和边界框面积的问题。
+
+### ✨ 新功能
+
+- **`postprocess_type="STITCH"` 优先保留完整的边界框，而不是被切片边缘截断的边界框** ([#1660](https://github.com/obss/sahi/pull/1660), [#1663](https://github.com/obss/sahi/pull/1663))。位于切片边缘的目标得到的边界框偏小。如果其他切片或整张图像看到了完整目标，STITCH 会丢弃被截断的框；如果都没有看到，则将各部分拼接起来。在我们的测试中，使用 YOLO26m 时 AP 在 COCO 上从 49.8 提高到 53.4，在 VisDrone 上从 20.5 提高到 21.4。默认方式仍是 `GREEDYNMM`。
+- **Roboflow `inference` 和 `rfdetr` 可以在 Python 3.14 上安装** ([#1649](https://github.com/obss/sahi/pull/1649))。`roboflow` 可选依赖现在需要 `inference` 1.12.0 或更高版本。
+
+### ⚡ 性能
+
+- **`predict` 在预测下一张图像的同时保存图片** ([#1656](https://github.com/obss/sahi/pull/1656))。加上下面两项改进，用 YOLO26n 处理一张 4K 照片从 144 毫秒降到 61 毫秒，用 YOLO11n-seg 处理掩码时从 291 毫秒降到 132 毫秒。
+- **绘制掩码更快** ([#1659](https://github.com/obss/sahi/pull/1659))，因为只填充目标覆盖的区域。
+- **在 GPU 上将 Ultralytics 掩码转换为多边形更快** ([#1647](https://github.com/obss/sahi/pull/1647))，在我们的 4K 图像测试中快 3 至 8 倍。
+- **保存 PNG 切片更快** ([#1658](https://github.com/obss/sahi/pull/1658))，在我们的测试中每张图像从 55 毫秒降到 42 毫秒。像素不变，文件大几个百分点。
+- **Detectron2 掩码只转换一次，不再转换两次** ([#1648](https://github.com/obss/sahi/pull/1648))，100 个掩码从 27 毫秒降到 8 毫秒。
+
+### 🐛 修复
+
+- **Roboflow Universe 模型得到正确的颜色** ([#1646](https://github.com/obss/sahi/pull/1646))。此前红色和蓝色被互换，因此结果会有所变化。
+- **对多张图像进行 Roboflow 预测时，每张图像返回一个列表** ([#1648](https://github.com/obss/sahi/pull/1648))。
+- **Torchvision 和 RF-DETR 会跳过空掩码** ([#1648](https://github.com/obss/sahi/pull/1648))，不再中断运行。
+- **使用 `uint8`、`uint16` 等小数值类型的边界框面积正确** ([#1661](https://github.com/obss/sahi/pull/1661))。此前 `uint16` 类型的 512 x 512 边界框面积为 0。
+- **`--exclude_classes_by_name person` 和 `--exclude_classes_by_id 0` 支持单个值** ([#1651](https://github.com/obss/sahi/pull/1651))。此前它们会被忽略。
+- **命令行中的文本值保持输入时的原样** ([#1654](https://github.com/obss/sahi/pull/1654))，因此名为 `2024` 的文件夹或名为 `exp#2` 的运行都可以正常使用。
+- **COCO 误差分析会等工作进程完成** ([#1652](https://github.com/obss/sahi/pull/1652))后再停止它们。
+
+### 📚 文档
+
+- **首页和快速入门的开头更加友好** ([#1650](https://github.com/obss/sahi/pull/1650), [#1653](https://github.com/obss/sahi/pull/1653))，并附有简短示例，包括英文、土耳其文和中文版本。
+- **三种语言的内容重新保持一致** ([#1662](https://github.com/obss/sahi/pull/1662))，并补充了此前没有说明的命令行选项。
+- **`sahi coco` 示例使用命令实际接受的参数** ([#1655](https://github.com/obss/sahi/pull/1655))。
+
+### 🙏 致谢
+
+感谢 [@sinanonur](https://github.com/sinanonur)、[@hassaanch23](https://github.com/hassaanch23)、[@Honorllq](https://github.com/Honorllq) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的工作。
+
 ## 🚀 SAHI v0.19.0 发布说明
 
 此版本去掉了 shapely，新增切片预测的预设，加快了 COCO 加载和切片，并修复了 COCO 类别、多边形、16 位图像和文件夹预测的问题。

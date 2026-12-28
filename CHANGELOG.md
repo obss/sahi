@@ -1,5 +1,42 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.20.0 Release Notes
+
+A release that adds the STITCH merge for objects cut by a slice border, makes `sahi predict` about twice as fast when it saves pictures and fixes Roboflow Universe models, command line values and box areas.
+
+### ✨ New
+
+- **`postprocess_type="STITCH"` prefers whole boxes over boxes cut by a slice border** ([#1660](https://github.com/obss/sahi/pull/1660), [#1663](https://github.com/obss/sahi/pull/1663)). An object at the border of a slice gets a box that is too small. STITCH drops it when another slice or the full image saw the whole object, and joins the pieces when none did. In our tests AP goes from 49.8 to 53.4 on COCO and from 20.5 to 21.4 on VisDrone with YOLO26m. The default is still `GREEDYNMM`.
+- **Roboflow `inference` and `rfdetr` install on Python 3.14** ([#1649](https://github.com/obss/sahi/pull/1649)). The `roboflow` extra now needs `inference` 1.12.0 or newer.
+
+### ⚡ Performance
+
+- **`predict` saves pictures while the next image is predicted** ([#1656](https://github.com/obss/sahi/pull/1656)). Together with the two changes below, a 4K photo takes 61 ms instead of 144 ms with YOLO26n, and 132 ms instead of 291 ms with masks from YOLO11n-seg.
+- **Masks are drawn faster** ([#1659](https://github.com/obss/sahi/pull/1659)), because only the area an object covers is filled.
+- **Ultralytics masks turn into polygons faster on a GPU** ([#1647](https://github.com/obss/sahi/pull/1647)), 3 to 8 times in our test with 4K images.
+- **PNG slices are saved faster** ([#1658](https://github.com/obss/sahi/pull/1658)), 42 ms instead of 55 ms per image in our test. The pixels are the same and the files are a few percent larger.
+- **Detectron2 masks are converted once instead of twice** ([#1648](https://github.com/obss/sahi/pull/1648)), 8 ms instead of 27 ms for 100 masks.
+
+### 🐛 Fixes
+
+- **Roboflow Universe models get the right colors** ([#1646](https://github.com/obss/sahi/pull/1646)). Red and blue were swapped, so the results change.
+- **Roboflow predictions for several images come back as one list per image** ([#1648](https://github.com/obss/sahi/pull/1648)).
+- **Torchvision and RF-DETR skip an empty mask** ([#1648](https://github.com/obss/sahi/pull/1648)) instead of stopping the run.
+- **Boxes with small number types such as `uint8` and `uint16` have the right area** ([#1661](https://github.com/obss/sahi/pull/1661)). A 512 x 512 box in `uint16` had an area of 0.
+- **`--exclude_classes_by_name person` and `--exclude_classes_by_id 0` work with a single value** ([#1651](https://github.com/obss/sahi/pull/1651)). They were ignored before.
+- **Text values on the command line stay as typed** ([#1654](https://github.com/obss/sahi/pull/1654)), so a folder named `2024` or a run named `exp#2` works.
+- **The COCO error analysis lets its workers finish** ([#1652](https://github.com/obss/sahi/pull/1652)) before it stops them.
+
+### 📚 Documentation
+
+- **The home page and the Quick Start have a friendlier start** ([#1650](https://github.com/obss/sahi/pull/1650), [#1653](https://github.com/obss/sahi/pull/1653)) with a short example, in English, Turkish and Chinese.
+- **The three languages have the same content again** ([#1662](https://github.com/obss/sahi/pull/1662)), with command line options that were not explained before.
+- **The `sahi coco` examples use the flags the commands accept** ([#1655](https://github.com/obss/sahi/pull/1655)).
+
+### 🙏 Thanks
+
+Thanks to [@sinanonur](https://github.com/sinanonur), [@hassaanch23](https://github.com/hassaanch23), [@Honorllq](https://github.com/Honorllq) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+
 ## 🚀 SAHI v0.19.0 Release Notes
 
 A release that drops shapely, adds presets for sliced prediction, makes COCO loading and slicing faster and fixes COCO categories, polygons, 16-bit images and folder runs.
