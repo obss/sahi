@@ -43,7 +43,7 @@ result = get_sliced_prediction(
 ### Düşük bellek ve düşük güven eşiği
 
 - `merge_buffer_length=1000`, 1000'den fazla tahmin biriktiğinde bunları birleştirir ve çok büyük görsellerde daha az bellek kullanır. Sonuçlar biraz farklı olabilir.
-- Güven eşiği 0.1'in altındayken SAHI, IOU ile NMS kullanır, çünkü çok sayıda zayıf kutuyu birleştirmek iyi kutuları fazla büyütür. Seçtiğiniz türü korumak için `force_postprocess_type=True` verin.
+- Güven eşiği 0.1'in altındayken SAHI, IOU ile NMS kullanır, çünkü çok sayıda zayıf kutuyu birleştirmek iyi kutuları fazla büyütür. Seçtiğiniz türü korumak için `force_postprocess_type=True` verin. `STITCH` her zaman açık kalır.
 - `slice_dir="slices/"` ile `slice_export_prefix="image"` birlikte verildiğinde dilimler kaydedilir, böylece modelin ne gördüğüne bakabilirsiniz.
 
 ## Standart Inference

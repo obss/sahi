@@ -56,7 +56,7 @@ SAHI **无需重新训练**即可解决这个问题：它将图像切分为相�
   <tr>
     <td width="50%" valign="top">
       <h4>🔍 小目标检测</h4>
-      切片推理能找到整图推理漏掉的目标，支持自动切片尺寸，并在切片边界进行智能合并（GREEDYNMM、NMM、NMS、LSNMS）。
+      切片推理能找到整图推理漏掉的目标，支持自动切片尺寸，并在切片边界进行智能合并（GREEDYNMM、NMM、NMS、LSNMS、STITCH）。
     </td>
     <td width="50%" valign="top">
       <h4>🧩 一套 API，多种框架</h4>

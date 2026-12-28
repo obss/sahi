@@ -301,7 +301,7 @@ def get_sliced_prediction(
             When False (default) and the detection model's confidence threshold is
             below LOW_MODEL_CONFIDENCE (0.1), the postprocess type will be
             automatically switched to NMS/IOU to avoid bounding box enlargement
-            from merge operations. Default: False.
+            from merge operations. STITCH is never switched. Default: False.
         confidence_threshold: float, optional
             Override the model's confidence threshold for this call only.
             The model's original threshold is restored after the call.
@@ -823,7 +823,8 @@ def predict(
         return_dict: bool
             If True, returns a dict with 'export_dir' field.
         force_postprocess_type: bool
-            If True, auto postprocess check will e disabled
+            If True, keep the chosen type at a confidence below 0.1, where all types except STITCH
+            are switched to NMS/IOU otherwise.
         exclude_classes_by_name: Optional[List[str]]
             None: if no classes are excluded
             List[str]: set of classes to exclude using its/their class label name/s
