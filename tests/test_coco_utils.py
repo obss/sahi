@@ -730,6 +730,38 @@ def test_merge_three_cocos() -> None:
     assert coco2.stats["num_annotations"] == len(coco2.json["annotations"])
 
 
+def test_supercategories_are_kept() -> None:
+    """Updating and merging keep the supercategories of every dataset."""
+    from sahi.utils.coco import merge_from_list
+
+    def coco_dict(*categories: dict) -> dict:
+        return {"images": [], "annotations": [], "categories": [{"id": i, **c} for i, c in enumerate(categories)]}
+
+    def supercategories(categories: list[dict]) -> dict:
+        return {category["name"]: category["supercategory"] for category in categories}
+
+    coco_dicts = [
+        coco_dict({"name": "dog", "supercategory": "animal"}, {"name": "car"}),
+        coco_dict({"name": "car", "supercategory": "vehicle"}, {"name": "dog", "supercategory": "pet"}),
+        coco_dict({"name": "bus", "supercategory": "vehicle"}),
+    ]
+    name2id = {"dog": 1, "tree": 2}
+    # a category the dataset does not have is its own supercategory
+    updated = {"dog": "animal", "tree": "tree"}
+    assert supercategories(update_categories(name2id, coco_dicts[0])["categories"]) == updated
+    coco = Coco.from_coco_dict_or_path(coco_dicts[0])
+    coco.update_categories(name2id)
+    assert supercategories(coco.json_categories) == updated
+
+    # the first dataset that has a supercategory for the name wins
+    merged = {"dog": "animal", "car": "vehicle", "bus": "vehicle"}
+    assert supercategories(merge_from_list(coco_dicts)["categories"]) == merged
+    first, *others = (Coco.from_coco_dict_or_path(coco_dict, image_dir="") for coco_dict in coco_dicts)
+    for other in others:
+        first.merge(other)
+    assert supercategories(first.json_categories) == merged
+
+
 def test_get_subsampled_coco() -> None:
     """Test subsampling COCO dataset by ratio and category."""
     from sahi.utils.coco import Coco
