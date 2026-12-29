@@ -1458,3 +1458,18 @@ def test_remove_invalid_coco_results(tmp_path: Path) -> None:
         (str(tmp_path / "results.json"), str(tmp_path / "dataset.json")),
     ):
         assert remove_invalid_coco_results(result_list, dataset_dict) == results[:1]
+
+
+def test_coco_threads_keep_order_and_raise_errors() -> None:
+    """Loading with threads keeps the order of the images and does not hide a broken annotation."""
+    coco_dict = {
+        "images": [{"id": i, "file_name": f"{i}.jpg", "height": 9, "width": 9} for i in range(200)],
+        "categories": [{"id": 1, "name": "car"}],
+        "annotations": [{"id": i, "image_id": i, "category_id": 1, "bbox": [1, 1, 3, 3]} for i in range(200)],
+    }
+    coco = Coco.from_coco_dict_or_path(coco_dict, use_threads=True)
+    assert [image.id for image in coco.images] == list(range(200))
+
+    coco_dict["annotations"][50]["category_id"] = 99
+    with pytest.raises(KeyError):
+        Coco.from_coco_dict_or_path(coco_dict, use_threads=True)
