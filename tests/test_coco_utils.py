@@ -357,7 +357,13 @@ def test_split_and_subsample_keep_export_settings() -> None:
             coco_image.add_annotation(CocoAnnotation(bbox=[1, 1, 3, 3], category_id=1, category_name="a"))
         coco.add_image(coco_image)
 
-    derived = [*coco.split_coco_as_train_val(train_split_rate=0.5).values(), coco.get_subsampled_coco(1)]
+    splits = coco.split_coco_as_train_val(train_split_rate=0.5)
+    assert [split.name for split in splits.values()] == ["dataset_train", "dataset_val"]
+    splits["train_coco"].update_categories({"a": 7})
+    splits["val_coco"].update_categories({"a": 7})
+    assert coco.images[0].annotations[0].category_id == 1
+
+    derived = [*splits.values(), coco.get_subsampled_coco(1)]
     for derived_coco in derived:
         assert derived_coco.ignore_negative_samples
         assert derived_coco.image_id_setting == "manual"

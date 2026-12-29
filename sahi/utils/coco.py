@@ -627,6 +627,13 @@ class CocoImage:
             raise TypeError("prediction must be a CocoPrediction instance")
         self.predictions.append(prediction)
 
+    def _copy(self) -> "CocoImage":
+        """Return a copy that can be changed without changing this image, faster than a deepcopy."""
+        image = copy.copy(self)
+        image.annotations = [copy.copy(annotation) for annotation in self.annotations]
+        image.predictions = [copy.copy(prediction) for prediction in self.predictions]
+        return image
+
     @property
     def json(self) -> dict:
         """Get image as COCO formatted dictionary."""
@@ -1260,7 +1267,7 @@ class Coco:
         """
         # divide images
         num_images = len(self.images)
-        shuffled_images = copy.deepcopy(self.images)
+        shuffled_images = [image._copy() for image in self.images]
         random.seed(numpy_seed)
         random.shuffle(shuffled_images)
         num_train = int(num_images * train_split_rate)
@@ -1269,11 +1276,11 @@ class Coco:
 
         # form train val coco objects
         train_coco = self._copy_without_images()
-        train_coco.name = self.name if self.name else "split" + "_train"
+        train_coco.name = (self.name or "split") + "_train"
         train_coco.images = train_images
 
         val_coco = self._copy_without_images()
-        val_coco.name = self.name if self.name else "split" + "_val"
+        val_coco.name = (self.name or "split") + "_val"
         val_coco.images = val_images
 
         # return result
