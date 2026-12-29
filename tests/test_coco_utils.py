@@ -12,6 +12,7 @@ from sahi.utils.coco import (
     Coco,
     CocoAnnotation,
     CocoImage,
+    CocoPrediction,
     CocoVid,
     CocoVideo,
     CocoVidImage,
@@ -1065,6 +1066,19 @@ def test_bbox_clipping() -> None:
     assert coco_with_clipped_bboxes.images[0].annotations[5].bbox == [0, 0, 100, 100]
     assert coco_with_clipped_bboxes.images[1] is not None
     assert len(coco_with_clipped_bboxes.images[1].annotations) == 0
+
+
+def test_clipping_keeps_predictions() -> None:
+    """Predictions are clipped like annotations and keep their score."""
+    coco = Coco()
+    image = CocoImage(file_name="a.jpg", height=100, width=100)
+    for bbox, score in (([90, 20, 30, 10], 0.9), ([120, 110, 60, 30], 0.8)):
+        image.add_prediction(CocoPrediction(bbox=bbox, category_id=0, category_name="box", image_id=1, score=score))
+    coco.add_image(image)
+
+    clipped = coco.get_coco_with_clipped_bboxes().images[0]
+    assert clipped.annotations == []
+    assert [(p.bbox, p.score, p.image_id) for p in clipped.predictions] == [([90, 20, 10, 10], 0.9, 1)]
 
 
 def test_bbox_clipping_from_dict() -> None:

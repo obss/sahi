@@ -1464,7 +1464,7 @@ class Coco:
         return area_filtered_coco
 
     def get_coco_with_clipped_bboxes(self) -> "Coco":
-        """Limits overflowing bounding boxes to image dimensions."""
+        """Limits overflowing bounding boxes of annotations and predictions to image dimensions."""
         from sahi.slicing import annotation_inside_slice
 
         coco = self._copy_without_images()
@@ -1474,7 +1474,7 @@ class Coco:
             coco_image = CocoImage(
                 file_name=coco_img.file_name, height=coco_img.height, width=coco_img.width, id=coco_img.id
             )
-            for coco_ann in coco_img.annotations:
+            for coco_ann in [*coco_img.annotations, *coco_img.predictions]:
                 coco_ann_bbox = coco_ann.bbox
                 if not coco_ann_bbox or not annotation_inside_slice(
                     annotation={"bbox": coco_ann_bbox}, slice_bbox=img_dims
@@ -1484,15 +1484,18 @@ class Coco:
                 bbox = sliced_ann.bbox
                 if not bbox:
                     continue
-                clipped_ann = CocoAnnotation(
-                    segmentation=sliced_ann.segmentation if coco_ann.segmentation else None,
-                    bbox=bbox,
-                    category_id=coco_ann.category_id,
-                    category_name=coco_ann.category_name,
-                    image_id=coco_ann.image_id,
-                    iscrowd=coco_ann.iscrowd,
-                )
-                coco_image.add_annotation(clipped_ann)
+                fields: dict[str, Any] = {
+                    "segmentation": sliced_ann.segmentation if coco_ann.segmentation else None,
+                    "bbox": bbox,
+                    "category_id": coco_ann.category_id,
+                    "category_name": coco_ann.category_name,
+                    "image_id": coco_ann.image_id,
+                    "iscrowd": coco_ann.iscrowd,
+                }
+                if isinstance(coco_ann, CocoPrediction):
+                    coco_image.add_prediction(CocoPrediction(score=coco_ann.score, **fields))
+                else:
+                    coco_image.add_annotation(CocoAnnotation(**fields))
             coco.add_image(coco_image)
         return coco
 
