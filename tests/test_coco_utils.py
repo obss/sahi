@@ -643,8 +643,13 @@ def test_merge(tmp_path: Path) -> None:
     # merge without desired_name2id
     merged_coco_dict = merge(coco_dict1, coco_dict2)
     assert len(merged_coco_dict["images"]) == 2
-    assert len(merged_coco_dict["annotations"]) == 7
-    assert len(merged_coco_dict["categories"]) == 1
+    assert len(merged_coco_dict["annotations"]) == 12
+    # the first dataset keeps its ids, a category that only the second one has gets the next free id
+    assert [(category["id"], category["name"]) for category in merged_coco_dict["categories"]] == [
+        (1, "human"),
+        (2, "car"),
+    ]
+    assert [annotation["category_id"] for annotation in merged_coco_dict["annotations"]] == [1] * 7 + [2] * 5
 
     # merge with desired_name2id
     desired_name2id = {"human": 1, "car": 2, "big_vehicle": 3}

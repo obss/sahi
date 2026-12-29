@@ -1738,6 +1738,7 @@ def merge(coco_dict1: dict, coco_dict2: dict, desired_name2id: dict | None = Non
             Second coco dictionary.
         desired_name2id: dict
             {"human": 1, "car": 2, "big_vehicle": 3}
+            Without it, the categories of both dicts are kept.
 
     Returns:
         merged_coco_dict: Merged COCO dict.
@@ -1754,6 +1755,13 @@ def merge(coco_dict1: dict, coco_dict2: dict, desired_name2id: dict | None = Non
     # rearrange categories of the second coco based on first, if their categories are not the same
     if temp_coco_dict1["categories"] != temp_coco_dict2["categories"]:
         desired_name2id = {category["name"]: category["id"] for category in temp_coco_dict1["categories"]}
+        # a category that only the second coco has gets the next free id
+        next_category_id = max(desired_name2id.values(), default=-1) + 1
+        for category in temp_coco_dict2["categories"]:
+            if category["name"] not in desired_name2id:
+                desired_name2id[category["name"]] = next_category_id
+                temp_coco_dict1["categories"].append({**category, "id": next_category_id})
+                next_category_id += 1
         temp_coco_dict2 = update_categories(desired_name2id, temp_coco_dict2)
 
     # calculate first image and annotation index of the second coco file
