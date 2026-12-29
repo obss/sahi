@@ -93,6 +93,9 @@ def test_slice_image(
         pytest.param(1365, 2048, (204, 272, 512, 682), 18, id="high-horizontal"),
         pytest.param(8192, 4096, (409, 409, 1024, 1024), 78, id="ultra-high-vertical"),
         pytest.param(6380, 6380, (638, 638, 1595, 1595), 36, id="ultra-high-square"),
+        # a strip thinner than the split count still gets a 1px slice, not 0
+        pytest.param(1, 10000000, (1000000, 0, 2500000, 1), 6, id="high-strip-horizontal"),
+        pytest.param(10000000, 1, (0, 1000000, 1, 2500000), 6, id="high-strip-vertical"),
     ],
 )
 def test_auto_slice_params(height: int, width: int, params: tuple, num_slices: int) -> None:

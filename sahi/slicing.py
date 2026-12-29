@@ -685,8 +685,10 @@ def calc_slice_and_overlap_params(
         overlap_width_ratio = 1
         overlap_height_ratio = 1
 
-    slice_height = height // split_col
-    slice_width = width // split_row
+    # an image thinner than the split count (a long strip) would otherwise
+    # get a zero slice size, and get_slice_bboxes would never advance
+    slice_height = max(1, height // split_col)
+    slice_width = max(1, width // split_row)
 
     x_overlap = int(slice_width * overlap_width_ratio)
     y_overlap = int(slice_height * overlap_height_ratio)
