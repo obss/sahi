@@ -2,12 +2,14 @@
 
 import importlib
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Sequence
 from typing import Any, overload
 
 import numpy as np
 
 from sahi.logger import logger
+from sahi.postprocess._numpy_backend import _score_tiebreak_order, matches_all_pairs
+from sahi.postprocess._sparse_backend import _overlapping_pairs, _safe_ratio
 from sahi.postprocess.backends import disable_auto_numba, resolve_backend, resolve_operation_backend
 from sahi.postprocess.utils import (
     ObjectPredictionList,
@@ -15,6 +17,7 @@ from sahi.postprocess.utils import (
     object_prediction_list_to_numpy,
 )
 from sahi.prediction import ObjectPrediction
+from sahi.utils.polygon import polygon_areas
 
 # ---------------------------------------------------------------------------
 # Backend dispatch
@@ -441,6 +444,65 @@ class NMSPostprocess(PostprocessPredictions):
         func = nms if self.class_agnostic else batched_nms
         keep = func(preds_np, match_threshold=self.match_threshold, match_metric=self.match_metric)
         return [object_predictions[i] for i in keep]
+
+
+def _box_corners(box: Sequence[float]) -> list[float]:
+    """Return the four corners of an upright box as a flat polygon."""
+    x1, y1, x2, y2 = box
+    return [x1, y1, x2, y1, x2, y2, x1, y2]
+
+
+class RotatedNMSPostprocess(NMSPostprocess):
+    """Postprocessor using Non-Maximum Suppression (NMS) for rotated boxes (OBB).
+
+    Compares the rotated boxes, which are the four corners in the mask, instead of the upright boxes around them.
+    Two ships side by side at an angle do not touch, but their upright boxes overlap a lot, so
+    :class:`NMSPostprocess` would drop one of them. A prediction without a mask is compared by its upright box.
+    Runs on numpy with every backend.
+    """
+
+    def __call__(self, object_predictions: list[ObjectPrediction]) -> list[ObjectPrediction]:
+        """Apply Non-Maximum Suppression to suppress overlapping rotated predictions.
+
+        Args:
+            object_predictions: List of ObjectPrediction instances to suppress.
+
+        Returns:
+            List of suppressed ObjectPrediction instances, sorted by score descending.
+        """
+        if len(object_predictions) < 2 or matches_all_pairs(self.match_threshold):
+            return super().__call__(object_predictions)
+        preds_np = object_prediction_list_to_numpy(object_predictions)
+        matches: list[list[int]] = [[] for _ in object_predictions]
+        for i, j in self._matching_pairs(object_predictions, preds_np):
+            matches[i].append(j)
+            matches[j].append(i)
+
+        keep: list[int] = []
+        suppressed: set[int] = set()
+        for i in _score_tiebreak_order(*preds_np[:, :5].T).tolist():
+            if i not in suppressed:
+                keep.append(i)
+                suppressed.update(matches[i])
+        return [object_predictions[i] for i in keep]
+
+    def _matching_pairs(
+        self, object_predictions: list[ObjectPrediction], preds_np: np.ndarray
+    ) -> Iterator[tuple[int, int]]:
+        """Yield the indices of every two predictions whose rotated boxes overlap enough."""
+        shapes = [p.mask.segmentation if p.mask else [_box_corners(p.bbox.box)] for p in object_predictions]
+        areas = polygon_areas(shapes)
+        # rotated boxes can only overlap where the upright boxes around them do
+        for left, right in _overlapping_pairs(preds_np[:, :4]):
+            if not self.class_agnostic:
+                same_class = preds_np[left, 5] == preds_np[right, 5]
+                left, right = left[same_class], right[same_class]
+            total = areas[left] + areas[right]
+            # the even-odd area of two shapes together leaves out the part they share, in both of them
+            shared = (total - polygon_areas([shapes[i] + shapes[j] for i, j in zip(left, right)])) / 2
+            denominator = total - shared if self.match_metric == "IOU" else np.minimum(areas[left], areas[right])
+            matched = _safe_ratio(shared, denominator).astype(np.float32) >= self.match_threshold
+            yield from zip(left[matched].tolist(), right[matched].tolist())
 
 
 class NMMPostprocess(PostprocessPredictions):
