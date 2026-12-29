@@ -1416,28 +1416,36 @@ def test_coco_file_helpers(tmp_path: Path) -> None:
     from sahi.utils.file import save_json
 
     coco_dict = {
-        "images": [{"id": i, "file_name": f"{i}.jpg", "height": 20, "width": 20} for i in (1, 2)],
+        "images": [{"id": i, "file_name": f"{i}.jpg", "height": 20, "width": 20} for i in (1, 2, 3, 4)],
         "categories": [{"id": 0, "name": "car"}, {"id": 1, "name": "bus"}],
         "annotations": [
             {"id": 1, "image_id": 1, "category_id": 0, "segmentation": [[1, 2, 5, 2, 5, 8, 1, 8]]},
             {"id": 2, "image_id": 1, "category_id": 0, "segmentation": [[0, 0, 2, 0, 2, 2]]},
             {"id": 3, "image_id": 2, "category_id": 1, "segmentation": [[0, 0, 4, 0, 4, 4, 0, 4]]},
+            {"id": 4, "image_id": 3, "category_id": 1, "bbox": [1, 1, 3, 3], "area": 9, "segmentation": []},
+            {
+                "id": 5,
+                "image_id": 3,
+                "category_id": 1,
+                "segmentation": {"size": [20, 20], "counts": [42, 5, 15, 5, 15, 5, 313]},
+            },
         ],
     }
     source_path, target_path = str(tmp_path / "source.json"), str(tmp_path / "target.json")
     save_json(coco_dict, source_path)
 
     filled = add_bbox_and_area_to_coco(source_path, target_path)
-    assert [a["bbox"] for a in filled["annotations"]] == [[1, 2, 4, 6], [0, 0, 2, 2], [0, 0, 4, 4]]
-    assert [a["area"] for a in filled["annotations"]] == [24, 2, 16]
+    assert [a["bbox"] for a in filled["annotations"]][:4] == [[1, 2, 4, 6], [0, 0, 2, 2], [0, 0, 4, 4], [1, 1, 3, 3]]
+    assert filled["annotations"][4]["bbox"][:2] == [2, 2]
+    assert [a["area"] for a in filled["annotations"]][:4] == [24, 2, 16, 9]
     assert load_json(target_path) == filled
     assert "bbox" not in load_json(source_path)["annotations"][0]
 
     counts = count_images_with_category(source_path)
-    assert counts == DatasetClassCounts({0: 1, 1: 1}, total_images=2)
-    assert counts.frequencies() == {0: 0.5, 1: 0.5}
+    assert counts == DatasetClassCounts({0: 1, 1: 2}, total_images=4)
+    assert counts.frequencies() == {0: 0.25, 1: 0.5}
     total = counts + DatasetClassCounts({1: 3, 5: 1}, total_images=4)
-    assert total == DatasetClassCounts({0: 1, 1: 4, 5: 1}, total_images=6)
+    assert total == DatasetClassCounts({0: 1, 1: 5, 5: 1}, total_images=8)
 
 
 def test_remove_invalid_coco_results(tmp_path: Path) -> None:
