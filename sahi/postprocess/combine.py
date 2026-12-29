@@ -568,20 +568,28 @@ class StitchPostprocess(PostprocessPredictions):
         )
         cut = [p for p in object_predictions if p.is_cut]
         if kept and cut:
-            whole = object_prediction_list_to_numpy(kept)
-            cut = [p for p, box in zip(cut, object_prediction_list_to_numpy(cut)) if not self._covered(box, whole)]
+            covered = self._covered(object_prediction_list_to_numpy(cut), object_prediction_list_to_numpy(kept))
+            cut = [p for p, is_covered in zip(cut, covered) if not is_covered]
         joined = GreedyNMMPostprocess(self.match_threshold, "IOS", self.class_agnostic)(cut)
         for prediction in joined:
             prediction.is_cut = True
         return kept + joined
 
-    def _covered(self, box: np.ndarray, whole: np.ndarray) -> bool:
-        """Return whether one of the whole boxes covers enough of the box."""
-        sides = np.minimum(box[2:4], whole[:, 2:4]) - np.maximum(box[:2], whole[:, :2])
-        shared = sides.clip(0).prod(axis=1)
-        if not self.class_agnostic:
-            shared = shared[whole[:, 5] == box[5]]
-        return bool((shared > 0).any() and shared.max() >= self.match_threshold * (box[2:4] - box[:2]).prod())
+    def _covered(self, cut: np.ndarray, whole: np.ndarray) -> np.ndarray:
+        """Return for each cut box whether one of the whole boxes covers enough of it."""
+        boxes = np.concatenate([cut, whole])
+        areas = (cut[:, 2:4] - cut[:, :2]).prod(axis=1)
+        covered = np.zeros(len(cut), dtype=bool)
+        for left, right in _overlapping_pairs(boxes[:, :4]):
+            left, right = np.minimum(left, right), np.maximum(left, right)
+            pairs = (left < len(cut)) & (right >= len(cut))
+            if not self.class_agnostic:
+                pairs &= boxes[left, 5] == boxes[right, 5]
+            left, right = left[pairs], right[pairs]
+            sides = np.minimum(boxes[left, 2:4], boxes[right, 2:4]) - np.maximum(boxes[left, :2], boxes[right, :2])
+            shared = sides.clip(0).prod(axis=1)
+            covered[left[(shared > 0) & (shared >= self.match_threshold * areas[left])]] = True
+        return covered
 
 
 class LSNMSPostprocess(PostprocessPredictions):
