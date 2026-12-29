@@ -21,6 +21,7 @@ from sahi.postprocess.combine import (
     NMMPostprocess,
     NMSPostprocess,
     PostprocessPredictions,
+    RotatedNMSPostprocess,
     StitchPostprocess,
 )
 from sahi.prediction import ObjectPrediction, PredictionResult, SlicePrediction
@@ -385,9 +386,9 @@ def get_sliced_prediction(
 
         if isinstance(detection_model, UltralyticsDetectionModel) and detection_model.is_obb:
             # Only NMS is supported for OBB model outputs
-            postprocess_type = "NMS"
-
-        postprocess_constructor = POSTPROCESS_NAME_TO_CLASS[postprocess_type]
+            postprocess_constructor = RotatedNMSPostprocess
+        else:
+            postprocess_constructor = POSTPROCESS_NAME_TO_CLASS[postprocess_type]
         postprocess = postprocess_constructor(
             match_threshold=postprocess_match_threshold,
             match_metric=postprocess_match_metric,

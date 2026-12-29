@@ -12,6 +12,7 @@ from threading import Lock, Thread
 from typing import Any, Literal, TypeVar, cast
 
 from sahi.logger import logger
+from sahi.utils.cv import get_bool_mask_from_rle, get_coco_segmentation_from_bool_mask
 from sahi.utils.file import is_colab, load_json, load_yaml, save_json, save_yaml
 from sahi.utils.polygon import clean_polygons, clip_polygons, polygon_areas, polygon_bounds
 from sahi.utils.progress import progress
@@ -68,6 +69,14 @@ class CocoCategory:
     id: {self.id},
     name: {self.name},
     supercategory: {self.supercategory}>"""
+
+
+def _get_polygon_segmentation(annotation_dict: dict) -> list[list[float]]:
+    """Return the polygons of a COCO annotation dict, or an empty list when it has only a box."""
+    segmentation = annotation_dict.get("segmentation")
+    if isinstance(segmentation, dict):
+        return get_coco_segmentation_from_bool_mask(get_bool_mask_from_rle(segmentation))
+    return segmentation or []
 
 
 class CocoAnnotation:
@@ -139,24 +148,13 @@ class CocoAnnotation:
             category_name: str
                 Category name of the annotation
             annotation_dict: dict
-                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id")
+                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id").
+                An RLE segmentation is converted to polygons.
         """
-        if annotation_dict.__contains__("segmentation") and isinstance(annotation_dict["segmentation"], dict):
-            has_rle_segmentation = True
-            logger.warning(
-                f"Segmentation annotation for id {annotation_dict['id']} is skipped since "
-                "RLE segmentation format is not supported."
-            )
-        else:
-            has_rle_segmentation = False
-
-        if (
-            annotation_dict.__contains__("segmentation")
-            and annotation_dict["segmentation"]
-            and not has_rle_segmentation
-        ):
+        segmentation = _get_polygon_segmentation(annotation_dict)
+        if segmentation:
             return cls(
-                segmentation=annotation_dict["segmentation"],
+                segmentation=segmentation,
                 category_id=annotation_dict["category_id"],
                 category_name=category_name,
                 iscrowd=annotation_dict.get("iscrowd", 0),
@@ -414,14 +412,16 @@ class CocoPrediction(CocoAnnotation):
             category_name: str
                 Category name of the annotation
             annotation_dict: dict
-                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id")
+                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id").
+                An RLE segmentation is converted to polygons.
             score: float
                 Prediction score between 0 and 1
             image_id: Image ID of the prediction.
         """
-        if annotation_dict["segmentation"]:
+        segmentation = _get_polygon_segmentation(annotation_dict)
+        if segmentation:
             return cls(
-                segmentation=annotation_dict["segmentation"],
+                segmentation=segmentation,
                 category_id=annotation_dict["category_id"],
                 category_name=category_name,
                 score=score,
@@ -927,8 +927,11 @@ class Coco:
                 currentid2desiredid_mapping[current_category_id] = None
 
         # add updated categories
+        supercategories = _get_supercategories(self.json_categories)
         for name in desired_name2id.keys():
-            updated_coco_category = CocoCategory(id=desired_name2id[name], name=name, supercategory=name)
+            updated_coco_category = CocoCategory(
+                id=desired_name2id[name], name=name, supercategory=supercategories.get(name)
+            )
             updated_coco.add_category(updated_coco_category)
 
         # add updated images & annotations
@@ -998,6 +1001,8 @@ class Coco:
                     else:
                         continue
 
+        supercategories = _get_supercategories(coco1.json_categories + coco2.json_categories)
+
         # update categories and image paths
         for coco in [coco1, coco2]:
             coco.update_categories(desired_name2id=desired_name2id, update_image_filenames=True)
@@ -1006,6 +1011,8 @@ class Coco:
         coco1.images.extend(coco2.images)
         self.images = coco1.images
         self.categories = coco1.categories
+        for category in self.categories:
+            category.supercategory = supercategories.get(category.name, category.supercategory)
 
         # print categories
         if verbose:
@@ -1464,7 +1471,7 @@ class Coco:
         return area_filtered_coco
 
     def get_coco_with_clipped_bboxes(self) -> "Coco":
-        """Limits overflowing bounding boxes to image dimensions."""
+        """Limits overflowing bounding boxes of annotations and predictions to image dimensions."""
         from sahi.slicing import annotation_inside_slice
 
         coco = self._copy_without_images()
@@ -1474,7 +1481,7 @@ class Coco:
             coco_image = CocoImage(
                 file_name=coco_img.file_name, height=coco_img.height, width=coco_img.width, id=coco_img.id
             )
-            for coco_ann in coco_img.annotations:
+            for coco_ann in [*coco_img.annotations, *coco_img.predictions]:
                 coco_ann_bbox = coco_ann.bbox
                 if not coco_ann_bbox or not annotation_inside_slice(
                     annotation={"bbox": coco_ann_bbox}, slice_bbox=img_dims
@@ -1484,15 +1491,18 @@ class Coco:
                 bbox = sliced_ann.bbox
                 if not bbox:
                     continue
-                clipped_ann = CocoAnnotation(
-                    segmentation=sliced_ann.segmentation if coco_ann.segmentation else None,
-                    bbox=bbox,
-                    category_id=coco_ann.category_id,
-                    category_name=coco_ann.category_name,
-                    image_id=coco_ann.image_id,
-                    iscrowd=coco_ann.iscrowd,
-                )
-                coco_image.add_annotation(clipped_ann)
+                fields: dict[str, Any] = {
+                    "segmentation": sliced_ann.segmentation if coco_ann.segmentation else None,
+                    "bbox": bbox,
+                    "category_id": coco_ann.category_id,
+                    "category_name": coco_ann.category_name,
+                    "image_id": coco_ann.image_id,
+                    "iscrowd": coco_ann.iscrowd,
+                }
+                if isinstance(coco_ann, CocoPrediction):
+                    coco_image.add_prediction(CocoPrediction(score=coco_ann.score, **fields))
+                else:
+                    coco_image.add_annotation(CocoAnnotation(**fields))
             coco.add_image(coco_image)
         return coco
 
@@ -1649,6 +1659,16 @@ def export_single_yolo_image_and_corresponding_txt(
             outfile.write(str(category_id) + " " + " ".join([str(value) for value in yolo_bbox]) + "\n")
 
 
+def _get_supercategories(categories: list[dict]) -> dict[str | None, str]:
+    """Return the supercategory of each category name, without categories that are their own supercategory."""
+    supercategories: dict[str | None, str] = {}
+    for category in categories:
+        supercategory = category.get("supercategory")
+        if supercategory and supercategory != category["name"]:
+            supercategories.setdefault(category["name"], supercategory)
+    return supercategories
+
+
 def update_categories(desired_name2id: dict, coco_dict: dict) -> dict:
     """Rearrange category mapping of COCO dictionary.
 
@@ -1692,10 +1712,12 @@ def update_categories(desired_name2id: dict, coco_dict: dict) -> dict:
             coco_target["annotations"].append(annotation)
 
     # create desired categories
+    supercategories = _get_supercategories(coco_source["categories"])
     categories = []
     for name in desired_name2id.keys():
         category = {}
-        category["name"] = category["supercategory"] = name
+        category["name"] = name
+        category["supercategory"] = supercategories.get(name, name)
         category["id"] = desired_name2id[name]
         categories.append(category)
 
@@ -1779,6 +1801,11 @@ def merge(coco_dict1: dict, coco_dict2: dict, desired_name2id: dict | None = Non
         annotation["image_id"] += max_image_id + 1
         annotation["id"] += max_annotation_id + 1
         merged_coco_dict["annotations"].append(annotation)
+
+    supercategories = _get_supercategories(coco_dict1["categories"] + coco_dict2["categories"])
+    for category in merged_coco_dict["categories"]:
+        if category["name"] in supercategories:
+            category["supercategory"] = supercategories[category["name"]]
 
     return merged_coco_dict
 

@@ -58,7 +58,7 @@ Dilim (slice) seviyesindeki prediction'lar tam görsel koordinatlarına geri har
 
 - **GreedyNMM** (varsayılan): Her kutuyu (bounding box) onunla örtüşen (overlapping) kutularla birleştirir. Birleşen kutu hepsini kapsar ve en yüksek skoru alır. Çoğu kullanım senaryosu için en iyisidir.
 - **NMM**: Non-Maximum Merging. GreedyNMM'e benzer ancak zincirleri de takip eder: A ile B, B ile C örtüşüyorsa üçü tek kutu olur.
-- **NMS**: Non-Maximum Suppression. En yüksek skorlu kutuyu tutar ve örtüşen diğer kutuları eler. Kesin, birleştirilmemiş tespitler istediğinizde kullanın.
+- **NMS**: Non-Maximum Suppression. En yüksek skorlu kutuyu tutar ve örtüşen diğer kutuları eler. Kesin, birleştirilmemiş tespitler istediğinizde kullanın. Döndürülmüş kutulu (OBB) modeller her zaman bunu kullanır ve döndürülmüş kutuları karşılaştırır, bu yüzden yan yana ve açılı duran gemiler ayrı kalır. Dilim kenarında kesilen nesnelerin parçaları kalıyorsa `postprocess_match_threshold=0.3` deneyin.
 - **LSNMS**: Locality-Sensitive NMS. Deneyseldir, `lsnms` paketini gerektirir ve yalnızca IOU ile çalışır.
 - **STITCH**: Bir dilimin bütün olarak gördüğü kutuları tutar, dilim kenarında kesilen kutuları eler. Hiçbir dilimin bütün görmediği nesnelerin parçaları birleştirilir. COCO ve VisDrone testlerimizde GreedyNMM'den daha doğru, maskelerle daha hızlıdır. Bütün kutular birleştirilmez: üst üste görünen park halindeki araçlar ayrı kalır, ancak yarısı bir ağacın arkasında kalan aracın kutusu kısa olabilir. Aşağıdaki örtüşme metriğini kullanmaz.
 

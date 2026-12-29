@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import cv2
 import numpy as np
 import pytest
-from PIL import Image
+from PIL import Image, features
 
 from sahi.utils.cv import (
     IMAGE_EXTENSIONS_LOSSY,
@@ -549,6 +549,22 @@ def test_xmp_orientation_is_applied_to_arrays(tmp_path: Path) -> None:
     image_arr = read_image_as_pil(path, return_arr=True)
     assert image_arr.shape == (60, 40, 3)
     np.testing.assert_array_equal(image_arr, np.asarray(read_image_as_pil(path)))
+
+
+@pytest.mark.parametrize("suffix", ["avif", "tif"])
+def test_rotated_photos_are_turned(tmp_path: Path, suffix: str) -> None:
+    """OpenCV ignores the orientation of AVIF files and can not read a TIFF turned by a quarter."""
+    if suffix == "avif" and not features.check("avif"):
+        pytest.skip("this Pillow build has no AVIF support")
+    path = str(tmp_path / f"rotated.{suffix}")
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    Image.fromarray(_PIXELS).save(path, exif=exif)
+
+    expected = np.asarray(read_image_as_pil(path))
+    assert expected.shape[:2] == _PIXELS.shape[1::-1]
+    np.testing.assert_array_equal(read_image_as_pil(path, return_arr=True), expected)
+    np.testing.assert_array_equal(read_image(path), expected)
 
 
 def test_read_image_as_pil_downloads_an_image_url() -> None:

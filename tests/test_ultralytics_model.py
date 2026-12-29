@@ -387,6 +387,31 @@ def test_obb_sliced_prediction_keeps_oriented_boxes() -> None:
         assert [len(polygon) for polygon in prediction.mask.segmentation] == [8]
 
 
+def test_obb_sliced_prediction_keeps_objects_side_by_side(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Two rotated boxes that do not touch are both kept, although the upright boxes around them overlap."""
+    import numpy as np
+    import torch
+
+    from sahi.models.ultralytics import UltralyticsDetectionModel
+    from sahi.predict import get_sliced_prediction
+
+    ship = torch.tensor([[20.0, 10.0], [80.0, 70.0], [70.0, 80.0], [10.0, 20.0]])
+    points = torch.stack([ship, ship + torch.tensor([24.0, 0.0])])
+    boxes = torch.tensor([[10.0, 10.0, 80.0, 80.0, 0.9, 0.0], [34.0, 10.0, 104.0, 80.0, 0.8, 0.0]])
+    detection_model = UltralyticsDetectionModel(category_mapping={"0": "ship"}, device="cpu", load_at_init=False)
+    detection_model.model = _fake_model(task="obb", names={0: "ship"})
+
+    def perform_batch_inference(images: list[np.ndarray]) -> None:
+        detection_model._original_predictions = [(boxes, points)]
+        detection_model._original_shapes = [image.shape for image in images]
+
+    monkeypatch.setattr(detection_model, "perform_batch_inference", perform_batch_inference)
+    result = get_sliced_prediction(
+        np.zeros((120, 120, 3), dtype=np.uint8), detection_model, slice_height=120, slice_width=120, verbose=0
+    )
+    assert [p.score.value for p in result.object_prediction_list] == pytest.approx([0.9, 0.8])
+
+
 @pytest.mark.parametrize(
     ("model_type", "class_name", "default_source"),
     [("yolo-world", "YOLOWorld", "yolov8s-worldv2.pt"), ("yoloe", "YOLOE", "yoloe-26s-seg.pt")],

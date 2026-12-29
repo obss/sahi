@@ -74,6 +74,9 @@ postprocessing step to merge or suppress these duplicates:
   overlaps B and B overlaps C, all three become one box.
 - **NMS**: Non-Maximum Suppression. Keeps the highest-scoring box and discards
   overlapping ones. Use when you want strict, non-merged detections.
+  Models with rotated boxes (OBB) always use it and compare the rotated boxes, so ships
+  side by side at an angle stay separate. If pieces of objects cut by a slice border are
+  left over, try `postprocess_match_threshold=0.3`.
 - **LSNMS**: Locality-Sensitive NMS. Experimental, needs the `lsnms` package and
   only works with IOU.
 - **STITCH**: Keeps the boxes that a slice saw whole and drops the ones cut by a slice

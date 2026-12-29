@@ -197,12 +197,7 @@ def read_image(image_path: str) -> np.ndarray:
     Returns:
         numpy.ndarray: The loaded image as a numpy array.
     """
-    # read image
-    image = _imread(image_path)
-    assert image is not None, f"Failed to read image: {image_path}"
-    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    # return image
-    return image
+    return read_image_as_pil(image_path, return_arr=True)
 
 
 def _to_hwc(arr: np.ndarray) -> np.ndarray:
@@ -252,10 +247,12 @@ def _to_rgb(image: Image.Image) -> Image.Image:
 
 
 def _orientation_outside_exif(image: Image.Image) -> bool:
-    """Whether Pillow finds an orientation that is not in the EXIF block, e.g. one set only in XMP."""
+    """Whether Pillow finds an orientation that OpenCV misses, e.g. one set only in XMP or in an AVIF file."""
     orientation = image.getexif().get(_EXIF_ORIENTATION_TAG)
     if orientation in (None, 1):
         return False
+    if image.format == "AVIF":
+        return True
     if image.format == "TIFF":
         # TIFF keeps its orientation in the IFD itself, not in info["exif"]
         return getattr(image, "tag_v2", {}).get(_EXIF_ORIENTATION_TAG) != orientation
@@ -294,6 +291,11 @@ def _read_local_image_as_arr(path: str, exif_fix: bool = True) -> np.ndarray | N
     try:
         with Image.open(path) as header:
             if header.mode not in _ARRAY_DECODE_MODES:
+                return None
+            if header.format == "TIFF" and "A" in header.getbands() and header.info.get("compression") != "webp":
+                # OpenCV multiplies the colors by the alpha band, and GDAL marks a fourth band
+                # as alpha by default, even near infrared. Pillow drops that band, but cannot
+                # decode WebP inside a TIFF.
                 return None
             if header.format == "TIFF" and header.getexif().get(_EXIF_ORIENTATION_TAG) in _EXIF_QUARTER_TURNS:
                 # Pillow's TIFF plugin turns a quarter-turned image whatever exif_fix
@@ -956,6 +958,45 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
     np.bitwise_xor.at(region, (row_ind[visible], first_inside_col[visible]), True)
     np.bitwise_xor.accumulate(region, axis=1, out=region)
     return mask
+
+
+def get_bool_mask_from_rle(rle: dict) -> np.ndarray:
+    """Decode a COCO RLE segmentation to a 2D boolean mask.
+
+    Args:
+        rle: Dict with "size" as [height, width] and "counts" as a list or as the compressed string of pycocotools.
+
+    Returns:
+        2D boolean mask of size (height, width).
+    """
+    height, width = rle["size"]
+    counts = rle["counts"]
+    if isinstance(counts, (str, bytes)):
+        counts = _decompress_rle_counts(counts)
+    # the runs go down the columns and start with the background
+    values = np.arange(len(counts)) % 2 == 1
+    return np.repeat(values, counts).reshape(width, height).T
+
+
+def _decompress_rle_counts(compressed: str | bytes) -> list[int]:
+    """Return the run lengths of a compressed COCO RLE string."""
+    if isinstance(compressed, str):
+        compressed = compressed.encode()
+    counts: list[int] = []
+    value = shift = 0
+    for char in compressed:
+        # a character holds 5 bits, lowest bits first, and a flag that tells if the number goes on
+        bits = char - 48
+        value |= (bits & 0x1F) << shift
+        shift += 5
+        if bits & 0x20:
+            continue
+        if bits & 0x10:  # the sign bit
+            value -= 1 << shift
+        # from the fourth run on, the difference to the run two places back is stored
+        counts.append(value + counts[-2] if len(counts) > 2 else value)
+        value = shift = 0
+    return counts
 
 
 def get_bbox_from_bool_mask(bool_mask: np.ndarray) -> list[int] | None:
