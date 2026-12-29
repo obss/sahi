@@ -91,6 +91,10 @@ Sliced Inference en çok şu durumlarda fayda sağlar:
 
 **Postprocessing eşiği**: `postprocess_match_threshold` tekrarlanan (duplicate) tespitlerin ne kadar agresif birleştirileceğini kontrol eder. Düşük değerler daha fazla birleştirir; yüksek değerler ayrı kutuları korur. Varsayılan 0.5 değeri çoğu durum için uygundur.
 
+**Thread'ler**: Her thread'e kendi `detection_model` nesnesini verin, çünkü model son tahminlerini içinde tutar. Sürenin çoğu çok sayıda kutuyu birleştirmeye gidiyorsa, normal Python'da birden fazla thread tek thread'den yavaş olabilir. Bu durumda ayrı process'ler kullanın.
+
+**GIL olmadan Python** (deneysel): SAHI, thread'lerin kutuları aynı anda birleştirebildiği free-threaded Python 3.14 ile de çalışır. OpenCV'nin bunun için henüz hazır bir paketi yok, bu yüzden OpenCV'yi kendiniz derlemeniz ve Python'u `PYTHON_GIL=0` ile başlatmanız gerekir.
+
 ## Ön ayarlar (Presets) { #presets }
 
 Ön ayar (preset), tek bir amaç için hazır bir ayar kümesidir. Her ayarı tek tek denemeden iyi bir başlangıç noktası verir:

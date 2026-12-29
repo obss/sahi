@@ -128,6 +128,10 @@ the size they were exported with.
 aggressively duplicates are merged. Lower values merge more; higher values keep
 more separate boxes. Default of 0.5 works for most cases.
 
+**Threads**: Give each thread its own `detection_model`, because a model keeps its last predictions. If merging many boxes takes most of the time, several threads in normal Python can be slower than one, so use separate processes instead.
+
+**Python without the GIL** (experimental): SAHI also runs on free-threaded Python 3.14, where threads can merge boxes at the same time. OpenCV has no ready package for it yet, so you have to build OpenCV yourself and start Python with `PYTHON_GIL=0`.
+
 ## Presets
 
 A preset is a ready-made set of settings for one goal, a starting point without tuning each setting yourself:
