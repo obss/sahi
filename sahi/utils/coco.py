@@ -1544,7 +1544,7 @@ def export_yolo_images_and_txts_from_coco_object(
     else:
         category_id_to_yolo_id = {category_id: names.index(name) for category_id, name in coco.category_mapping.items()}
     if mp:
-        with Pool(processes=48) as pool:
+        with Pool() as pool:
             args = [
                 (coco_image, image_dir, output_dir, ignore_negative_samples, disable_symlink, category_id_to_yolo_id)
                 for coco_image in coco.images
@@ -1607,18 +1607,23 @@ def export_single_yolo_image_and_corresponding_txt(
 
         coco_image_path = os.path.abspath(str(Path(coco_image_dir) / coco_image.file_name))
 
-    yolo_image_path_temp = str(Path(output_dir) / Path(coco_image.file_name).name)
     # increment target file name if the image or its label file is already present,
     # images that differ only in their suffix would write to the same label file
-    yolo_image_path = copy.deepcopy(yolo_image_path_temp)
-    name_increment = 2
-    while Path(yolo_image_path).is_file() or Path(yolo_image_path).with_suffix(".txt").is_file():
-        parent_dir = Path(yolo_image_path_temp).parent
-        filename = Path(yolo_image_path_temp).stem
-        filesuffix = Path(yolo_image_path_temp).suffix
-        filename = filename + "_" + str(name_increment)
-        yolo_image_path = str(parent_dir / (filename + filesuffix))
+    image_name = Path(coco_image.file_name)
+    name_increment = 1
+    while True:
+        filename = image_name.stem if name_increment == 1 else f"{image_name.stem}_{name_increment}"
+        yolo_image_path = str(Path(output_dir) / (filename + image_name.suffix))
+        yolo_annotation_path = Path(yolo_image_path).with_suffix(".txt")
         name_increment += 1
+        if os.path.lexists(yolo_image_path):
+            continue
+        try:
+            # "x" fails if the file exists, so two processes can't take the same name
+            open(yolo_annotation_path, "x").close()
+            break
+        except FileExistsError:
+            continue
     # create a symbolic link pointing to coco_image_path named yolo_image_path
     import shutil
 
@@ -1636,8 +1641,6 @@ def export_single_yolo_image_and_corresponding_txt(
     height = coco_image.height
     dw = 1.0 / (width)
     dh = 1.0 / (height)
-    # set annotation filepath
-    yolo_annotation_path = Path(yolo_image_path).with_suffix(".txt")
     # create annotation file
     annotations = coco_image.annotations
     with open(yolo_annotation_path, "w") as outfile:

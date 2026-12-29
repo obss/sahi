@@ -11,6 +11,7 @@ from sahi.logger import logger
 from sahi.utils.coco import (
     Coco,
     CocoAnnotation,
+    CocoCategory,
     CocoImage,
     CocoVid,
     CocoVideo,
@@ -417,7 +418,7 @@ def test_export_yolo_with_a_pool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     from sahi.utils.coco import Coco, export_yolo_images_and_txts_from_coco_object
 
     class SerialPool:
-        def __init__(self, processes: int) -> None:
+        def __init__(self) -> None:
             pass
 
         def __enter__(self) -> "SerialPool":
@@ -1458,3 +1459,24 @@ def test_remove_invalid_coco_results(tmp_path: Path) -> None:
         (str(tmp_path / "results.json"), str(tmp_path / "dataset.json")),
     ):
         assert remove_invalid_coco_results(result_list, dataset_dict) == results[:1]
+
+
+@pytest.mark.parametrize("mp", [False, True])
+def test_yolo_export_with_the_same_file_names(tmp_path: Path, mp: bool) -> None:
+    """Images with the same name in different folders all get exported and the originals stay as they are."""
+    coco = Coco(image_dir=str(tmp_path / "images"))
+    coco.add_category(CocoCategory(id=1, name="car"))
+    for i in range(40):
+        path = tmp_path / "images" / str(i) / "a.jpg"
+        path.parent.mkdir(parents=True)
+        path.write_text(str(i))
+        image = CocoImage(file_name=f"{i}/a.jpg", height=100, width=100)
+        image.add_annotation(CocoAnnotation(bbox=[0, 0, i + 1, 10], category_id=1, category_name="car"))
+        coco.add_image(image)
+    coco.export_as_yolo(tmp_path / "yolo", mp=mp)
+
+    assert [(tmp_path / "images" / str(i) / "a.jpg").read_text() for i in range(40)] == [str(i) for i in range(40)]
+    labels = list((tmp_path / "yolo" / "train").glob("*.txt"))
+    assert len(labels) == 40
+    for label in labels:
+        assert round(float(label.read_text().split()[3]) * 100) == int(label.with_suffix(".jpg").read_text()) + 1
