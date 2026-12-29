@@ -2049,36 +2049,21 @@ def add_bbox_and_area_to_coco(
         coco_dict: Updated COCO dict.
     """
     coco_dict = cast("dict[Any, Any]", load_json(source_coco_path))
-    coco_dict = copy.deepcopy(coco_dict)
-
     annotations = coco_dict["annotations"]
-    for ind, annotation in enumerate(annotations):
-        # assign annotation bbox
+    segmentations = [_get_polygon_segmentation(annotation) for annotation in annotations]
+    # measuring all of them together is much faster than one at a time
+    areas = polygon_areas([clean_polygons(segmentation) for segmentation in segmentations]).tolist()
+    for annotation, segmentation, area in zip(annotations, segmentations, areas):
+        # an annotation without a mask keeps the box and area it has
+        if not segmentation:
+            continue
         if add_bbox:
-            coco_polygons: list = []
-            for coco_polygon in annotation["segmentation"]:
-                coco_polygons.extend(coco_polygon)
-            minx, miny, maxx, maxy = list(
-                [
-                    min(coco_polygons[0::2]),
-                    min(coco_polygons[1::2]),
-                    max(coco_polygons[0::2]),
-                    max(coco_polygons[1::2]),
-                ]
-            )
-            x, y, width, height = (
-                minx,
-                miny,
-                maxx - minx,
-                maxy - miny,
-            )
-            annotations[ind]["bbox"] = [x, y, width, height]
-
-        # assign annotation area
+            xs = [x for polygon in segmentation for x in polygon[0::2]]
+            ys = [y for polygon in segmentation for y in polygon[1::2]]
+            annotation["bbox"] = [min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys)]
         if add_area:
-            annotations[ind]["area"] = float(polygon_areas([clean_polygons(annotation["segmentation"])])[0])
+            annotation["area"] = area
 
-    coco_dict["annotations"] = annotations
     save_json(coco_dict, target_coco_path)
     return coco_dict
 
@@ -2129,7 +2114,7 @@ def count_images_with_category(coco_file_path: str) -> DatasetClassCounts:
                 category_2_count_defaultdict[cid] = category_2_count_defaultdict[cid] + 1
 
     category_2_count: dict[Any, int] = dict(category_2_count_defaultdict)
-    total_images = len(image_id_2_category_2_count.keys())
+    total_images = len(coco["images"])
     return DatasetClassCounts(category_2_count, total_images)
 
 
