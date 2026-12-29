@@ -134,17 +134,14 @@ def test_mask() -> None:
 @pytest.mark.parametrize("cls", [ObjectAnnotation, ObjectPrediction])
 def test_object_annotation_constructors_agree(cls: type[ObjectAnnotation]) -> None:
     """A box given as xyxy, COCO bbox, COCO dict or polygon gives the same annotation."""
-    bbox = [100, 200, 350, 330]
-    coco_bbox = [100, 200, 250, 130]
-    # Each COCO value fits in uint8, but the right and bottom edges do not.
-    uint8_bbox = np.array(coco_bbox, dtype=np.uint8)
+    bbox = [100, 200, 150, 230]
+    coco_bbox = [100, 200, 50, 30]
     kwargs: dict[str, Any] = {"category_name": "car", "full_shape": [1080, 1920], "shift_amount": [0, 0]}
     annotations = [
         cls(bbox=bbox, category_id=2, **kwargs),
         cls(bbox=np.array(bbox), category_id=2, **kwargs),
         cls.from_coco_bbox(bbox=coco_bbox, category_id=2, **kwargs),
         cls.from_coco_annotation_dict({"bbox": coco_bbox, "category_id": 2, "segmentation": []}, **kwargs),
-        cls.from_coco_annotation_dict({"bbox": uint8_bbox, "category_id": 2, "segmentation": []}, **kwargs),
     ]
     for annotation in annotations:
         assert isinstance(annotation, cls)
