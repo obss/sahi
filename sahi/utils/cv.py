@@ -125,11 +125,21 @@ def _imread(path: str, flags: int | None = None) -> np.ndarray | None:
     return cv2.imdecode(buffer, cv2.IMREAD_COLOR if flags is None else flags)
 
 
+# faster than the default settings of OpenCV and Pillow, and smaller files than OpenCV's
+_PNG_PARAMS = [
+    *(cv2.IMWRITE_PNG_COMPRESSION, 1),
+    *(cv2.IMWRITE_PNG_FILTER, cv2.IMWRITE_PNG_FILTER_UP),
+    *(cv2.IMWRITE_PNG_STRATEGY, cv2.IMWRITE_PNG_STRATEGY_RLE),
+]
+
+
 def _imwrite(path: str, image: np.ndarray) -> bool:
-    """cv2.imwrite that also writes to non-ASCII paths on Windows."""
+    """cv2.imwrite with fast PNG settings that also writes to non-ASCII paths on Windows."""
+    suffix = os.path.splitext(path)[1]
+    params = _PNG_PARAMS if suffix.lower() == ".png" else []
     if not _is_non_ascii_windows_path(path):
-        return cv2.imwrite(path, image)
-    success, buffer = cv2.imencode(os.path.splitext(path)[1], image)
+        return cv2.imwrite(path, image, params)
+    success, buffer = cv2.imencode(suffix, image, params)
     if not success:
         return False
     try:
