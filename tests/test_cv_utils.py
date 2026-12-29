@@ -61,6 +61,7 @@ DECODER_FIXTURES = {
     "rgb.bmp": lambda: Image.fromarray(_PIXELS),
     "rgb.webp": lambda: Image.fromarray(_PIXELS),
     "rgb.tif": lambda: Image.fromarray(_PIXELS),
+    "rgba.tif": lambda: Image.fromarray(np.dstack([_PIXELS, _PIXELS[..., :1]])),
     "deep.tif": lambda: Image.fromarray(_PIXELS[..., 0].astype(np.uint16) * 257),
 }
 
@@ -530,6 +531,20 @@ def test_cmyk_jpeg_reads_the_same_as_pil(tmp_path: Path) -> None:
     Image.fromarray(rng.integers(0, 255, (40, 60, 4), dtype=np.uint8), mode="CMYK").save(path)
 
     np.testing.assert_array_equal(read_image_as_pil(path, return_arr=True), np.asarray(read_image_as_pil(path)))
+
+
+def test_webp_tiff_with_alpha_is_read_by_opencv(tmp_path: Path) -> None:
+    """Pillow cannot decode WebP inside a TIFF, so sending these files to it would lose them."""
+    path = str(tmp_path / "webp.tif")
+    if not cv2.imwrite(
+        path,
+        np.full((40, 60, 4), (30, 120, 200, 255), dtype=np.uint8),
+        [cv2.IMWRITE_TIFF_COMPRESSION, cv2.IMWRITE_TIFF_COMPRESSION_WEBP],
+    ):
+        pytest.skip("this OpenCV build has no WebP support in TIFF")
+
+    image_arr = read_image_as_pil(path, return_arr=True)
+    np.testing.assert_allclose(image_arr, np.full((40, 60, 3), (200, 120, 30)), atol=10)
 
 
 def test_xmp_orientation_is_applied_to_arrays(tmp_path: Path) -> None:
