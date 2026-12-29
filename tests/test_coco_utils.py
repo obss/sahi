@@ -1342,6 +1342,21 @@ def test_from_coco_annotation_dict(segmentation: list) -> None:
     }
 
 
+def test_coco_threads_keep_order_and_raise_errors() -> None:
+    """Loading with threads keeps the order of the images and does not hide a broken annotation."""
+    coco_dict = {
+        "images": [{"id": i, "file_name": f"{i}.jpg", "height": 9, "width": 9} for i in range(200)],
+        "categories": [{"id": 1, "name": "car"}],
+        "annotations": [{"id": i, "image_id": i, "category_id": 1, "bbox": [1, 1, 3, 3]} for i in range(200)],
+    }
+    coco = Coco.from_coco_dict_or_path(coco_dict, use_threads=True)
+    assert [image.id for image in coco.images] == list(range(200))
+
+    coco_dict["annotations"][50]["category_id"] = 99
+    with pytest.raises(KeyError):
+        Coco.from_coco_dict_or_path(coco_dict, use_threads=True)
+
+
 @pytest.mark.parametrize("use_threads", [False, True])
 def test_coco_skips_duplicate_image_ids(use_threads: bool) -> None:
     from sahi.utils.coco import Coco
