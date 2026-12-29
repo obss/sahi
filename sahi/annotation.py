@@ -346,6 +346,11 @@ class Mask:
         )
 
 
+def _python_bbox(bbox: Sequence[float] | np.ndarray) -> list[float]:
+    """Convert NumPy scalars before box arithmetic can overflow."""
+    return [value.item() if isinstance(value, np.generic) else value for value in bbox]
+
+
 class ObjectAnnotation:
     """All about an annotation such as Mask, Category, BoundingBox."""
 
@@ -406,8 +411,7 @@ class ObjectAnnotation:
 
         # bbox must not be None at this point
         assert bbox is not None
-        # Python numbers can not overflow like uint8 or uint16
-        bbox = [value.item() if isinstance(value, np.generic) else value for value in bbox]
+        bbox = _python_bbox(bbox)
 
         # make sure bbox coords lie inside [0, image_size]
         xmin = max(bbox[0], 0)
@@ -535,14 +539,10 @@ class ObjectAnnotation:
                 To shift the box and mask predictions from sliced image to full
                 sized image, should be in the form of [shift_x, shift_y]
         """
-        xmin = bbox[0]
-        ymin = bbox[1]
-        xmax = bbox[0] + bbox[2]
-        ymax = bbox[1] + bbox[3]
-        bbox = [xmin, ymin, xmax, ymax]
+        xmin, ymin, width, height = _python_bbox(bbox)
         return cls(
             category_id=category_id,
-            bbox=bbox,
+            bbox=[xmin, ymin, xmin + width, ymin + height],
             category_name=category_name,
             shift_amount=shift_amount,
             full_shape=full_shape,
