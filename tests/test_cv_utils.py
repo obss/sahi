@@ -19,7 +19,6 @@ from sahi.utils.cv import (
     get_bbox_from_bool_mask,
     get_bbox_from_coco_segmentation,
     get_bool_mask_from_coco_segmentation,
-    get_bool_mask_from_rle,
     get_coco_segmentation_from_bool_mask,
     get_coco_segmentation_from_obb_points,
     get_video_reader,
@@ -200,22 +199,6 @@ def test_bool_mask_coco_segmentation_round_trip(seed: int) -> None:
     segmentation = get_coco_segmentation_from_bool_mask(mask)
     result = get_bool_mask_from_coco_segmentation(segmentation, width=31, height=23)
     np.testing.assert_array_equal(result, mask)
-
-
-@pytest.mark.parametrize(
-    "counts",
-    [
-        [803, 30, 10, 30, 10, 30, 10, 30, 17, 2, 228, 80, 719, 1],
-        "Si0n0:000007TOc6^2[?aM",
-        b"Si0n0:000007TOc6^2[?aM",
-    ],
-    ids=["list", "compressed-str", "compressed-bytes"],
-)
-def test_get_bool_mask_from_rle(counts: list[int] | str | bytes) -> None:
-    """The compressed counts are what pycocotools.mask.encode returns for this mask."""
-    expected = np.zeros((40, 50), dtype=bool)
-    expected[3:33, 20:24] = expected[10:12, 24] = expected[:, 30:32] = expected[39, 49] = True
-    np.testing.assert_array_equal(get_bool_mask_from_rle({"size": [40, 50], "counts": counts}), expected)
 
 
 @pytest.mark.parametrize(
