@@ -50,7 +50,7 @@ POSTPROCESS_NAME_TO_CLASS: dict[str, Callable[..., PostprocessPredictions]] = {
 LOW_MODEL_CONFIDENCE = 0.1
 
 # images that are drawn and saved at the same time, fewer when they are large
-MAX_PENDING_VISUALS = 4
+MAX_PENDING_VISUALS = 6
 MAX_PENDING_IMAGE_BYTES = 200_000_000
 
 
