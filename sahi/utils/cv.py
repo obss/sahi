@@ -197,12 +197,7 @@ def read_image(image_path: str) -> np.ndarray:
     Returns:
         numpy.ndarray: The loaded image as a numpy array.
     """
-    # read image
-    image = _imread(image_path)
-    assert image is not None, f"Failed to read image: {image_path}"
-    image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
-    # return image
-    return image
+    return read_image_as_pil(image_path, return_arr=True)
 
 
 def _to_hwc(arr: np.ndarray) -> np.ndarray:
@@ -252,10 +247,12 @@ def _to_rgb(image: Image.Image) -> Image.Image:
 
 
 def _orientation_outside_exif(image: Image.Image) -> bool:
-    """Whether Pillow finds an orientation that is not in the EXIF block, e.g. one set only in XMP."""
+    """Whether Pillow finds an orientation that OpenCV misses, e.g. one set only in XMP or in an AVIF file."""
     orientation = image.getexif().get(_EXIF_ORIENTATION_TAG)
     if orientation in (None, 1):
         return False
+    if image.format == "AVIF":
+        return True
     if image.format == "TIFF":
         # TIFF keeps its orientation in the IFD itself, not in info["exif"]
         return getattr(image, "tag_v2", {}).get(_EXIF_ORIENTATION_TAG) != orientation
