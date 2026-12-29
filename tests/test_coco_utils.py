@@ -1314,7 +1314,7 @@ def test_coco_object_reprs_and_setters() -> None:
 
 @pytest.mark.parametrize("segmentation", [[], [[1, 1, 4, 1, 4, 5, 1, 5]]], ids=["bbox", "polygon"])
 def test_from_coco_annotation_dict(segmentation: list) -> None:
-    """Annotations and predictions read boxes and polygons, and skip RLE masks."""
+    """Annotations and predictions read boxes and polygons."""
     from sahi.utils.coco import CocoAnnotation, CocoPrediction
 
     annotation_dict = {"id": 1, "bbox": [1, 1, 3, 4], "segmentation": segmentation, "category_id": 2}
@@ -1333,9 +1333,6 @@ def test_from_coco_annotation_dict(segmentation: list) -> None:
         "iscrowd": 0,
         "area": 12,
     }
-
-    rle = CocoAnnotation.from_coco_annotation_dict({**annotation_dict, "segmentation": {"counts": "x"}}, "car")
-    assert (rle.bbox, rle.segmentation) == ([1, 1, 3, 4], [])
 
 
 @pytest.mark.parametrize("use_threads", [False, True])

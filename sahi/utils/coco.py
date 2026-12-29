@@ -12,6 +12,7 @@ from threading import Lock, Thread
 from typing import Any, Literal, TypeVar, cast
 
 from sahi.logger import logger
+from sahi.utils.cv import get_bool_mask_from_rle, get_coco_segmentation_from_bool_mask
 from sahi.utils.file import is_colab, load_json, load_yaml, save_json, save_yaml
 from sahi.utils.polygon import clean_polygons, clip_polygons, polygon_areas, polygon_bounds
 from sahi.utils.progress import progress
@@ -68,6 +69,14 @@ class CocoCategory:
     id: {self.id},
     name: {self.name},
     supercategory: {self.supercategory}>"""
+
+
+def _get_polygon_segmentation(annotation_dict: dict) -> list[list[float]]:
+    """Return the polygons of a COCO annotation dict, or an empty list when it has only a box."""
+    segmentation = annotation_dict.get("segmentation")
+    if isinstance(segmentation, dict):
+        return get_coco_segmentation_from_bool_mask(get_bool_mask_from_rle(segmentation))
+    return segmentation or []
 
 
 class CocoAnnotation:
@@ -139,24 +148,13 @@ class CocoAnnotation:
             category_name: str
                 Category name of the annotation
             annotation_dict: dict
-                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id")
+                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id").
+                An RLE segmentation is converted to polygons.
         """
-        if annotation_dict.__contains__("segmentation") and isinstance(annotation_dict["segmentation"], dict):
-            has_rle_segmentation = True
-            logger.warning(
-                f"Segmentation annotation for id {annotation_dict['id']} is skipped since "
-                "RLE segmentation format is not supported."
-            )
-        else:
-            has_rle_segmentation = False
-
-        if (
-            annotation_dict.__contains__("segmentation")
-            and annotation_dict["segmentation"]
-            and not has_rle_segmentation
-        ):
+        segmentation = _get_polygon_segmentation(annotation_dict)
+        if segmentation:
             return cls(
-                segmentation=annotation_dict["segmentation"],
+                segmentation=segmentation,
                 category_id=annotation_dict["category_id"],
                 category_name=category_name,
                 iscrowd=annotation_dict.get("iscrowd", 0),
@@ -414,14 +412,16 @@ class CocoPrediction(CocoAnnotation):
             category_name: str
                 Category name of the annotation
             annotation_dict: dict
-                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id")
+                COCO formatted annotation dict (with fields "bbox", "segmentation", "category_id").
+                An RLE segmentation is converted to polygons.
             score: float
                 Prediction score between 0 and 1
             image_id: Image ID of the prediction.
         """
-        if annotation_dict["segmentation"]:
+        segmentation = _get_polygon_segmentation(annotation_dict)
+        if segmentation:
             return cls(
-                segmentation=annotation_dict["segmentation"],
+                segmentation=segmentation,
                 category_id=annotation_dict["category_id"],
                 category_name=category_name,
                 score=score,

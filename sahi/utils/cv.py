@@ -963,6 +963,45 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
     return mask
 
 
+def get_bool_mask_from_rle(rle: dict) -> np.ndarray:
+    """Decode a COCO RLE segmentation to a 2D boolean mask.
+
+    Args:
+        rle: Dict with "size" as [height, width] and "counts" as a list or as the compressed string of pycocotools.
+
+    Returns:
+        2D boolean mask of size (height, width).
+    """
+    height, width = rle["size"]
+    counts = rle["counts"]
+    if isinstance(counts, (str, bytes)):
+        counts = _decompress_rle_counts(counts)
+    # the runs go down the columns and start with the background
+    values = np.arange(len(counts)) % 2 == 1
+    return np.repeat(values, counts).reshape(width, height).T
+
+
+def _decompress_rle_counts(compressed: str | bytes) -> list[int]:
+    """Return the run lengths of a compressed COCO RLE string."""
+    if isinstance(compressed, str):
+        compressed = compressed.encode()
+    counts: list[int] = []
+    value = shift = 0
+    for char in compressed:
+        # a character holds 5 bits, lowest bits first, and a flag that tells if the number goes on
+        bits = char - 48
+        value |= (bits & 0x1F) << shift
+        shift += 5
+        if bits & 0x20:
+            continue
+        if bits & 0x10:  # the sign bit
+            value -= 1 << shift
+        # from the fourth run on, the difference to the run two places back is stored
+        counts.append(value + counts[-2] if len(counts) > 2 else value)
+        value = shift = 0
+    return counts
+
+
 def get_bbox_from_bool_mask(bool_mask: np.ndarray) -> list[int] | None:
     """Generate VOC bounding box [xmin, ymin, xmax, ymax] from given boolean mask.
 
