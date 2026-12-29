@@ -295,6 +295,11 @@ def _read_local_image_as_arr(path: str, exif_fix: bool = True) -> np.ndarray | N
         with Image.open(path) as header:
             if header.mode not in _ARRAY_DECODE_MODES:
                 return None
+            if header.format == "TIFF" and "A" in header.getbands() and header.info.get("compression") != "webp":
+                # OpenCV multiplies the colors by the alpha band, and GDAL marks a fourth band
+                # as alpha by default, even near infrared. Pillow drops that band, but cannot
+                # decode WebP inside a TIFF.
+                return None
             if header.format == "TIFF" and header.getexif().get(_EXIF_ORIENTATION_TAG) in _EXIF_QUARTER_TURNS:
                 # Pillow's TIFF plugin turns a quarter-turned image whatever exif_fix
                 # says, so OpenCV is not guaranteed to land on the same pixels.
