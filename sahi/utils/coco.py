@@ -927,8 +927,11 @@ class Coco:
                 currentid2desiredid_mapping[current_category_id] = None
 
         # add updated categories
+        supercategories = _get_supercategories(self.json_categories)
         for name in desired_name2id.keys():
-            updated_coco_category = CocoCategory(id=desired_name2id[name], name=name, supercategory=name)
+            updated_coco_category = CocoCategory(
+                id=desired_name2id[name], name=name, supercategory=supercategories.get(name)
+            )
             updated_coco.add_category(updated_coco_category)
 
         # add updated images & annotations
@@ -998,6 +1001,8 @@ class Coco:
                     else:
                         continue
 
+        supercategories = _get_supercategories(coco1.json_categories + coco2.json_categories)
+
         # update categories and image paths
         for coco in [coco1, coco2]:
             coco.update_categories(desired_name2id=desired_name2id, update_image_filenames=True)
@@ -1006,6 +1011,8 @@ class Coco:
         coco1.images.extend(coco2.images)
         self.images = coco1.images
         self.categories = coco1.categories
+        for category in self.categories:
+            category.supercategory = supercategories.get(category.name, category.supercategory)
 
         # print categories
         if verbose:
@@ -1649,6 +1656,16 @@ def export_single_yolo_image_and_corresponding_txt(
             outfile.write(str(category_id) + " " + " ".join([str(value) for value in yolo_bbox]) + "\n")
 
 
+def _get_supercategories(categories: list[dict]) -> dict[str | None, str]:
+    """Return the supercategory of each category name, without categories that are their own supercategory."""
+    supercategories: dict[str | None, str] = {}
+    for category in categories:
+        supercategory = category.get("supercategory")
+        if supercategory and supercategory != category["name"]:
+            supercategories.setdefault(category["name"], supercategory)
+    return supercategories
+
+
 def update_categories(desired_name2id: dict, coco_dict: dict) -> dict:
     """Rearrange category mapping of COCO dictionary.
 
@@ -1692,10 +1709,12 @@ def update_categories(desired_name2id: dict, coco_dict: dict) -> dict:
             coco_target["annotations"].append(annotation)
 
     # create desired categories
+    supercategories = _get_supercategories(coco_source["categories"])
     categories = []
     for name in desired_name2id.keys():
         category = {}
-        category["name"] = category["supercategory"] = name
+        category["name"] = name
+        category["supercategory"] = supercategories.get(name, name)
         category["id"] = desired_name2id[name]
         categories.append(category)
 
@@ -1779,6 +1798,11 @@ def merge(coco_dict1: dict, coco_dict2: dict, desired_name2id: dict | None = Non
         annotation["image_id"] += max_image_id + 1
         annotation["id"] += max_annotation_id + 1
         merged_coco_dict["annotations"].append(annotation)
+
+    supercategories = _get_supercategories(coco_dict1["categories"] + coco_dict2["categories"])
+    for category in merged_coco_dict["categories"]:
+        if category["name"] in supercategories:
+            category["supercategory"] = supercategories[category["name"]]
 
     return merged_coco_dict
 
