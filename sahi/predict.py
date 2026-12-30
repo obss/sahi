@@ -469,15 +469,17 @@ def get_sliced_prediction(
     )
 
 
-def _is_cut(box: Sequence[float], region: Sequence[int], full_shape: Sequence[int | float], margin: int = 2) -> bool:
-    """Return whether a box ends at a border of its slice that is not a border of the image."""
+def _cut_sides(
+    box: Sequence[float], region: Sequence[int], full_shape: Sequence[int | float], margin: int = 2
+) -> tuple[bool, bool, bool, bool]:
+    """Return which sides of a box (left, top, right, bottom) end at a slice border that is not an image border."""
     left, top, right, bottom = region
     height, width = full_shape
     return (
-        0 < left >= box[0] - margin
-        or 0 < top >= box[1] - margin
-        or width > right <= box[2] + margin
-        or height > bottom <= box[3] + margin
+        0 < left >= box[0] - margin,
+        0 < top >= box[1] - margin,
+        width > right <= box[2] + margin,
+        height > bottom <= box[3] + margin,
     )
 
 
@@ -513,7 +515,8 @@ def _iter_slice_predictions(
             ]
             region = [x_min, y_min, x_min + width, y_min + height]
             for prediction in predictions:
-                prediction.is_cut = _is_cut(prediction.bbox.box, region, full_shape)
+                prediction.cut_sides = _cut_sides(prediction.bbox.box, region, full_shape)
+                prediction.is_cut = any(prediction.cut_sides)
             batch.append(SlicePrediction(region, predictions))
         yield batch
 

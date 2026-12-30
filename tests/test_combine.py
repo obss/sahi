@@ -457,3 +457,33 @@ def test_stitch_prefers_whole_boxes_and_joins_the_remaining_pieces() -> None:
     assert result(class_agnostic=True) == [([0, 0, 100, 100], 0.5), joined]
     assert StitchPostprocess()([]) == []
     assert [p.is_cut for p in StitchPostprocess(class_agnostic=True)(predictions)] == [False, True]
+
+
+@pytest.mark.parametrize("vertical", [False, True])
+def test_stitch_joins_long_objects_across_slices(vertical: bool) -> None:
+    """Pieces that continue in the next slice become one box, also when they share only a small part."""
+    from sahi.postprocess.combine import StitchPostprocess
+
+    def piece(start: int, end: int, top: int, cut_start: bool, cut_end: bool, score: float) -> ObjectPrediction:
+        box: list[float] = [start, top, end, top + 8]
+        sides = (cut_start, False, cut_end, False)
+        if vertical:
+            box = [top, start, top + 8, end]
+            sides = (False, cut_start, False, cut_end)
+        prediction = ObjectPrediction(bbox=box, score=score, category_id=0, category_name="0")
+        prediction.is_cut, prediction.cut_sides = True, sides
+        return prediction
+
+    predictions = [
+        piece(20, 320, 300, False, True, 0.7),
+        piece(256, 576, 301, True, True, 0.9),
+        piece(512, 700, 300, True, False, 0.8),
+        # another long object right next to it stays separate
+        piece(20, 320, 312, False, True, 0.6),
+        piece(256, 576, 312, True, True, 0.5),
+        # overlaps the piece before it, but is not cut where that one goes on
+        piece(560, 800, 312, False, True, 0.4),
+    ]
+    order = [1, 0, 3, 2] if vertical else [0, 1, 2, 3]
+    joined = {p.score.value: [p.bbox.to_xyxy()[i] for i in order] for p in StitchPostprocess()(predictions)}
+    assert joined == {0.9: [20, 300, 700, 309], 0.6: [20, 312, 576, 320], 0.4: [560, 312, 800, 320]}

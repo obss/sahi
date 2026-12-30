@@ -550,8 +550,8 @@ class StitchPostprocess(PostprocessPredictions):
     """Postprocessor that trusts whole boxes over boxes cut by a slice border.
 
     Whole boxes go through NMS with IOU. A cut box is dropped when a kept whole box of its class covers at least
-    ``match_threshold`` of it. The other cut boxes are pieces of objects no slice saw whole, and greedy NMM joins
-    them. ``match_metric`` is not used.
+    ``match_threshold`` of it. The other cut boxes are pieces of objects no slice saw whole. Pieces that continue in
+    the next slice are joined first, then greedy NMM joins the rest. ``match_metric`` is not used.
     """
 
     def __call__(self, object_predictions: list[ObjectPrediction]) -> list[ObjectPrediction]:
@@ -570,10 +570,36 @@ class StitchPostprocess(PostprocessPredictions):
         if kept and cut:
             covered = self._covered(object_prediction_list_to_numpy(cut), object_prediction_list_to_numpy(kept))
             cut = [p for p, is_covered in zip(cut, covered) if not is_covered]
-        joined = GreedyNMMPostprocess(self.match_threshold, "IOS", self.class_agnostic)(cut)
+        joined = GreedyNMMPostprocess(self.match_threshold, "IOS", self.class_agnostic)(self._join_slices(cut))
         for prediction in joined:
             prediction.is_cut = True
         return kept + joined
+
+    def _join_slices(self, cut: list[ObjectPrediction]) -> list[ObjectPrediction]:
+        """Join the pieces that continue in the next slice, however little of them the two slices share."""
+        if len(cut) < 2:
+            return cut
+        boxes = object_prediction_list_to_numpy(cut)
+        sides = np.array([p.cut_sides for p in cut])
+        group = np.arange(len(cut))
+        for left, right in _overlapping_pairs(boxes[:, :4]):
+            first, second = np.concatenate([left, right]), np.concatenate([right, left])
+            a, b = boxes[first], boxes[second]
+            linked = np.zeros(len(first), dtype=bool)
+            for x, y in ((0, 1), (1, 0)):
+                # the first piece is cut at its end, the second one at its start, and they line up on the other axis
+                follows = sides[first, x + 2] & sides[second, x] & (a[:, x] < b[:, x]) & (a[:, x + 2] < b[:, x + 2])
+                shared = np.minimum(a[:, y + 2], b[:, y + 2]) - np.maximum(a[:, y], b[:, y])
+                total = np.maximum(a[:, y + 2], b[:, y + 2]) - np.minimum(a[:, y], b[:, y])
+                linked |= follows & (shared >= self.match_threshold * total)
+            if not self.class_agnostic:
+                linked &= a[:, 5] == b[:, 5]
+            for i, j in zip(first[linked], second[linked]):
+                group[group == group[j]] = group[i]
+        pieces: dict[int, list[int]] = {}
+        for i in np.argsort(-boxes[:, 4], kind="stable").tolist():
+            pieces.setdefault(int(group[i]), []).append(i)
+        return _apply_merge(cut, {keep: rest for keep, *rest in pieces.values()})
 
     def _covered(self, cut: np.ndarray, whole: np.ndarray) -> np.ndarray:
         """Return for each cut box whether one of the whole boxes covers enough of it."""

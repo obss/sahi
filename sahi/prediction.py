@@ -62,6 +62,8 @@ class ObjectPrediction(ObjectAnnotation):
 
     # sliced prediction sets it on a box that ends at the border of its slice, so the object can go on in the next one
     is_cut: bool = False
+    # the sides of the box that end there: left, top, right, bottom
+    cut_sides: tuple[bool, bool, bool, bool] = (False, False, False, False)
 
     def __init__(
         self,
