@@ -85,18 +85,16 @@ class ObjectPredictionList(Sequence):
             else:
                 raise ValueError("Single index requires ObjectPrediction value")
         elif isinstance(i, (tuple, list)):
-            if isinstance(elem, ObjectPredictionList):
-                elem_len = len(elem.list)
-                for ind, el in enumerate(elem.list):
-                    self.list[i[ind]] = el
-            elif isinstance(elem, ObjectPrediction):
+            if isinstance(elem, ObjectPrediction):
                 raise ValueError("Single prediction value cannot be used with multiple indices")
-            else:
-                elem_len = len(elem)
-                for ind, el in enumerate(elem):
-                    self.list[i[ind]] = el
-            if len(i) != elem_len:
-                raise ValueError()
+            values = elem.list if isinstance(elem, ObjectPredictionList) else elem
+            if len(i) != len(values):
+                raise ValueError("Number of predictions must match number of indices")
+            if values is self.list:
+                # In-place permutations must read the predictions in their original order.
+                values = values.copy()
+            for index, prediction in zip(i, values, strict=True):
+                self.list[index] = prediction
         else:
             raise NotImplementedError(f"{type(i)}")
 

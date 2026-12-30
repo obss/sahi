@@ -67,7 +67,8 @@ def test_object_prediction_list_setitem(index: Any, value: Any, expected: list) 
         pytest.param("0", PREDS[0], NotImplementedError, None, id="set-str"),
         pytest.param(0, [PREDS[0]], ValueError, "Single index", id="list-for-int"),
         pytest.param([0, 1], PREDS[0], ValueError, "multiple indices", id="one-for-list"),
-        pytest.param([0, 1], [PREDS[0]], ValueError, None, id="length-mismatch"),
+        pytest.param([0, 1], [PREDS[2]], ValueError, None, id="too-few"),
+        pytest.param([1], ObjectPredictionList(PREDS), ValueError, None, id="too-many"),
     ],
 )
 def test_object_prediction_list_rejects_invalid_index(
@@ -79,6 +80,13 @@ def test_object_prediction_list_rejects_invalid_index(
             _ = opl[index]
         else:
             opl[index] = value
+    assert opl.list == PREDS
+
+
+def test_object_prediction_list_reorders_in_place() -> None:
+    opl = ObjectPredictionList(list(PREDS))
+    opl[[1, 2, 0]] = opl
+    assert opl.list == [PREDS[2], PREDS[0], PREDS[1]]
 
 
 def test_object_prediction_list_conversion() -> None:
