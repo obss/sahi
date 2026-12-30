@@ -5,6 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
 from sahi.logger import logger
@@ -1474,11 +1475,11 @@ def test_remove_invalid_coco_results(tmp_path: Path) -> None:
     from sahi.utils.coco import remove_invalid_coco_results
     from sahi.utils.file import save_json
 
-    results = [
-        {"image_id": 1, "category_id": 1, "score": 0.9, "bbox": bbox}
-        for bbox in ([1, 2, 3, 4], [1, 2], [1, 2, 3], [], None, [-1, 0, 3, 4], [1, 2, 3, 40], [30, 2, 3, 4])
-    ]
-    assert remove_invalid_coco_results(results) == [results[0], *results[-2:]]
+    valid = [[1, 2, 3, 4], [17, 16, 3, 4]]
+    invalid = [[1, 2], [1, 2, 3], [], None, [-1, 0, 3, 4]]
+    outside = [[1, 2, 3, 40], [30, 2, 3, 4], [18, 2, 3, 4], [1, 17, 3, 4]]
+    results = [{"image_id": 1, "category_id": 1, "score": 0.9, "bbox": bbox} for bbox in valid + outside + invalid]
+    assert remove_invalid_coco_results(results) == results[: len(valid) + len(outside)]
 
     dataset = {"images": [{"id": 1, "height": 20, "width": 20}]}
     save_json(results, str(tmp_path / "results.json"))
@@ -1487,7 +1488,15 @@ def test_remove_invalid_coco_results(tmp_path: Path) -> None:
         (results, dataset),
         (str(tmp_path / "results.json"), str(tmp_path / "dataset.json")),
     ):
-        assert remove_invalid_coco_results(result_list, dataset_dict) == results[:1]
+        assert remove_invalid_coco_results(result_list, dataset_dict) == results[: len(valid)]
+
+
+def test_coco_result_bounds_with_numpy_coordinates() -> None:
+    """Keep edges in the original float precision and avoid wrapping narrow integers."""
+    dataset = {"images": [{"id": 1, "height": 50, "width": 100}]}
+    edge = {"image_id": 1, "bbox": [np.float32(0.1), 0, np.float32(99.9), 1]}
+    outside = {"image_id": 1, "bbox": [np.uint8(90), 0, np.uint8(180), 1]}
+    assert remove_invalid_coco_results([edge, outside], dataset) == [edge]
 
 
 @pytest.mark.parametrize("mp", [False, True])

@@ -9,6 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import pairwise
 from multiprocessing import Pool
+from numbers import Integral
 from pathlib import Path
 from typing import Any, Literal, TypeVar, cast
 
@@ -2297,11 +2298,15 @@ def remove_invalid_coco_results(
             print(f"ignoring invalid prediction with bbox: {bbox}")
             continue
         if dataset_dict_or_path is not None:
+            image_id = coco_result["image_id"]
+            # Widen narrow integers before adding, but preserve floating-point precision.
+            x, y, width, height = (int(v) if isinstance(v, Integral) else v for v in bbox)
+            image_width = image_id_to_width[image_id]
+            image_height = image_id_to_height[image_id]
             if (
-                bbox[1] > image_id_to_height[coco_result["image_id"]]
-                or bbox[3] > image_id_to_height[coco_result["image_id"]]
-                or bbox[0] > image_id_to_width[coco_result["image_id"]]
-                or bbox[2] > image_id_to_width[coco_result["image_id"]]
+                max(x, width) > image_width
+                or max(y, height) > image_height
+                or not (x + width <= image_width and y + height <= image_height)
             ):
                 print(f"ignoring invalid prediction with bbox: {bbox}")
                 continue
