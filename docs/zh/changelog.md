@@ -8,6 +8,40 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.20.2 发布说明
+
+这是一个修复版本，涉及 COCO 数据集、旋转目标以及 TIFF 和 AVIF 图像，同时加快了 STITCH 合并和 PNG 保存。
+
+如果您使用 `export_as_yolo` 并设置了 `mp=True`，请更新。当不同文件夹中的图像同名时，它可能会覆盖原始图像。
+
+### 🐛 修复
+
+- **并行 YOLO 导出不再覆盖同名图像** ([#1682](https://github.com/obss/sahi/pull/1682))。此前还会漏掉其中许多标签。
+- **切片 OBB 预测会保留并排的旋转目标** ([#1674](https://github.com/obss/sahi/pull/1674))，例如港口中的船只。
+- **RLE 掩码会作为多边形加载** ([#1670](https://github.com/obss/sahi/pull/1670))。此前 `Coco` 和 `slice_coco` 使用边界框代替掩码。
+- **`merge` 会保留第二个数据集的类别** ([#1672](https://github.com/obss/sahi/pull/1672))，更新或合并类别时也会保留 supercategory ([#1671](https://github.com/obss/sahi/pull/1671))。
+- **将边界框裁剪到图像范围内时会保留预测结果** ([#1673](https://github.com/obss/sahi/pull/1673))。
+- **使用 `use_threads=True` 加载时会抛出错误并保持图像顺序** ([#1683](https://github.com/obss/sahi/pull/1683))。此前一个错误的标注可能导致部分图像缺失，且没有任何提示。
+- **`add_bbox_and_area_to_coco` 支持 RLE 掩码和只有边界框的标注** ([#1684](https://github.com/obss/sahi/pull/1684))。`count_images_with_category` 现在会将没有标注的图像计入总数，因此频率可能比以前低。
+- **带 alpha 波段的 TIFF 图像保持原有颜色** ([#1676](https://github.com/obss/sahi/pull/1676))。
+- **旋转的 AVIF 照片会被正确转正** ([#1679](https://github.com/obss/sahi/pull/1679))，`read_image` 也可以读取旋转的 TIFF 文件。
+- **自动切片尺寸适用于非常细长的图像** ([#1677](https://github.com/obss/sahi/pull/1677))。此前会无限循环。
+- **使用 `uint8` 等小数值类型的 COCO 边界框保持正确的大小** ([#1678](https://github.com/obss/sahi/pull/1678))。
+
+### ⚡ 性能
+
+- **边界框很多时 STITCH 合并更快** ([#1680](https://github.com/obss/sahi/pull/1680))，6,000 个边界框从 146 毫秒降到 21 毫秒。
+- **保存 PNG 图片和切片更快** ([#1681](https://github.com/obss/sahi/pull/1681))。在我们的测试中，`slice_coco` 处理每张 4K 图像从 75 毫秒降到 52 毫秒。像素不变，切片文件大约 15%。
+- **`split_coco_as_train_val` 约快 5 倍** ([#1685](https://github.com/obss/sahi/pull/1685))。名为 `cars` 的数据集拆分后分别命名为 `cars_train` 和 `cars_val`。
+
+### 📚 文档
+
+- **切片推理指南新增了关于线程和无 GIL Python 的建议** ([#1686](https://github.com/obss/sahi/pull/1686))，提供英文、土耳其文和中文版本。
+
+### 🙏 致谢
+
+感谢 [@panyapat-wongdee](https://github.com/panyapat-wongdee)、[@alialrikabi313](https://github.com/alialrikabi313)、[@BigSmoKe07](https://github.com/BigSmoKe07)、[@baimocn](https://github.com/baimocn)、[@Honorllq](https://github.com/Honorllq) 和 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的工作。
+
 ## 🚀 SAHI v0.20.1 发布说明
 
 这是一个小版本，修复了 TorchVision 检查点、HuggingFace 类别名称和 LSNMS 的三个问题。

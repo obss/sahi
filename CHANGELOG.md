@@ -1,5 +1,39 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.20.2 Release Notes
+
+A fix release for COCO datasets, rotated objects, TIFF and AVIF images, with a faster STITCH merge and faster PNG saving.
+
+If you use `export_as_yolo` with `mp=True`, please update. It could overwrite your original images when images in different folders have the same file name.
+
+### 🐛 Fixes
+
+- **The parallel YOLO export no longer overwrites images with the same name** ([#1682](https://github.com/obss/sahi/pull/1682)). It also left out many of their labels.
+- **Sliced OBB predictions keep rotated objects that lie side by side** ([#1674](https://github.com/obss/sahi/pull/1674)), such as ships in a harbor.
+- **RLE masks are loaded as polygons** ([#1670](https://github.com/obss/sahi/pull/1670)). `Coco` and `slice_coco` used the box instead of the mask before.
+- **`merge` keeps the categories of the second dataset** ([#1672](https://github.com/obss/sahi/pull/1672)), and supercategories stay when categories are updated or merged ([#1671](https://github.com/obss/sahi/pull/1671)).
+- **Clipping boxes to the image keeps the predictions** ([#1673](https://github.com/obss/sahi/pull/1673)).
+- **Loading with `use_threads=True` raises errors and keeps the image order** ([#1683](https://github.com/obss/sahi/pull/1683)). A broken annotation could leave images out without a message.
+- **`add_bbox_and_area_to_coco` works with RLE masks and with annotations that only have a box** ([#1684](https://github.com/obss/sahi/pull/1684)). `count_images_with_category` now counts images without annotations in the total, so its frequencies can be lower than before.
+- **TIFF images with an alpha band keep their colors** ([#1676](https://github.com/obss/sahi/pull/1676)).
+- **Rotated AVIF photos are turned the right way** ([#1679](https://github.com/obss/sahi/pull/1679)), and `read_image` reads rotated TIFF files.
+- **Auto slice size works for very thin images** ([#1677](https://github.com/obss/sahi/pull/1677)). It ran forever before.
+- **COCO boxes with small number types such as `uint8` keep their size** ([#1678](https://github.com/obss/sahi/pull/1678)).
+
+### ⚡ Performance
+
+- **The STITCH merge is faster with many boxes** ([#1680](https://github.com/obss/sahi/pull/1680)), 21 ms instead of 146 ms for 6,000 boxes.
+- **PNG pictures and slices are saved faster** ([#1681](https://github.com/obss/sahi/pull/1681)). `slice_coco` takes 52 ms instead of 75 ms per 4K image in our test. The pixels are the same, and slices are about 15% larger.
+- **`split_coco_as_train_val` is about 5 times faster** ([#1685](https://github.com/obss/sahi/pull/1685)). The parts of a dataset named `cars` are now called `cars_train` and `cars_val`.
+
+### 📚 Documentation
+
+- **Tips for threads and Python without the GIL** ([#1686](https://github.com/obss/sahi/pull/1686)) in the sliced inference guide, in English, Turkish and Chinese.
+
+### 🙏 Thanks
+
+Thanks to [@panyapat-wongdee](https://github.com/panyapat-wongdee), [@alialrikabi313](https://github.com/alialrikabi313), [@BigSmoKe07](https://github.com/BigSmoKe07), [@baimocn](https://github.com/baimocn), [@Honorllq](https://github.com/Honorllq) and [@onuralpszr](https://github.com/onuralpszr) for their work in this release.
+
 ## 🚀 SAHI v0.20.1 Release Notes
 
 A small release with three fixes for TorchVision checkpoints, HuggingFace class names and LSNMS.
