@@ -8,6 +8,18 @@ tags:
 
 # 📝 更新日志
 
+## 🚀 SAHI v0.20.3 发布说明
+
+这是一个小版本，改进了 STITCH 对长目标的合并。
+
+### ✨ 改进
+
+- **`postprocess_type="STITCH"` 会将跨越多个切片的长目标拼接起来** ([#1688](https://github.com/obss/sahi/pull/1688))。此前，如果没有任何切片或整张图像的预测看到完整目标，它会保持为多个部分。使用 YOLO26s、320 切片且不使用整张图像时，AP 在 COCO 上从 35.0 提高到 42.0，在 VisDrone 上从 19.4 提高到 19.8。使用整张图像时基本不变。默认方式仍是 `GREEDYNMM`。
+
+### 🙏 致谢
+
+感谢 [@onuralpszr](https://github.com/onuralpszr) 为此版本所做的工作，也感谢参与[这个关于细长目标的讨论](https://github.com/obss/sahi/discussions/1675)的每一个人，此改进正源于此。
+
 ## 🚀 SAHI v0.20.2 发布说明
 
 这是一个修复版本，涉及 COCO 数据集、旋转目标以及 TIFF 和 AVIF 图像，同时加快了 STITCH 合并和 PNG 保存。

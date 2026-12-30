@@ -1,5 +1,17 @@
 # 📝 CHANGELOG
 
+## 🚀 SAHI v0.20.3 Release Notes
+
+A small release that makes the STITCH merge better at long objects.
+
+### ✨ Improved
+
+- **`postprocess_type="STITCH"` joins long objects that go over several slices** ([#1688](https://github.com/obss/sahi/pull/1688)). Before, they stayed in pieces when no slice and no full image prediction saw all of them. With slices of 320 and without the full image, AP goes from 35.0 to 42.0 on COCO and from 19.4 to 19.8 on VisDrone with YOLO26s. With the full image it stays about the same. The default is still `GREEDYNMM`.
+
+### 🙏 Thanks
+
+Thanks to [@onuralpszr](https://github.com/onuralpszr) for the work in this release, and to everyone in [this discussion](https://github.com/obss/sahi/discussions/1675) about thin objects, which led to it.
+
 ## 🚀 SAHI v0.20.2 Release Notes
 
 A fix release for COCO datasets, rotated objects, TIFF and AVIF images, with a faster STITCH merge and faster PNG saving.
