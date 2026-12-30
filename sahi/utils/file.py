@@ -170,7 +170,9 @@ def list_files(
 
     for file in os.listdir(directory):
         # check if filename contains any of the terms given in contains list
-        if any(strtocheck in file.lower() for strtocheck in contains):
+        if os.path.isfile(os.path.join(directory, file)) and any(
+            strtocheck.lower() in file.lower() for strtocheck in contains
+        ):
             filepath = str(os.path.join(directory, file))
             filepath_list.append(filepath)
 
@@ -208,7 +210,7 @@ def list_files_recursively(
     for r, _, f in os.walk(directory):
         for file in f:
             # check if filename contains any of the terms given in contains list
-            if any(strtocheck in file.lower() for strtocheck in contains):
+            if any(strtocheck.lower() in file.lower() for strtocheck in contains):
                 abs_filepath = os.path.join(r, file)
                 abs_filepath_list.append(abs_filepath)
                 relative_filepath = abs_filepath[len(directory) :]
