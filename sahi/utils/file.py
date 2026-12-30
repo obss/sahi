@@ -166,13 +166,11 @@ def list_files(
     # define verboseprint
     verboseprint = print if verbose else lambda *a, **k: None
 
-    filepath_list: list[str] = []
-
-    for file in os.listdir(directory):
-        # check if filename contains any of the terms given in contains list
-        if any(strtocheck in file.lower() for strtocheck in contains):
-            filepath = str(os.path.join(directory, file))
-            filepath_list.append(filepath)
+    terms = [term.lower() for term in contains]
+    with os.scandir(directory) as entries:
+        filepath_list = [
+            entry.path for entry in entries if any(term in entry.name.lower() for term in terms) and entry.is_file()
+        ]
 
     number_of_files = len(filepath_list)
     folder_name = Path(directory).name
@@ -200,6 +198,7 @@ def list_files_recursively(
     # define verboseprint
     verboseprint = print if verbose else lambda *a, **k: None
 
+    terms = [term.lower() for term in contains]
     # walk directories recursively and find json files
     abs_filepath_list = []
     relative_filepath_list = []
@@ -208,7 +207,7 @@ def list_files_recursively(
     for r, _, f in os.walk(directory):
         for file in f:
             # check if filename contains any of the terms given in contains list
-            if any(strtocheck in file.lower() for strtocheck in contains):
+            if any(term in file.lower() for term in terms):
                 abs_filepath = os.path.join(r, file)
                 abs_filepath_list.append(abs_filepath)
                 relative_filepath = abs_filepath[len(directory) :]
