@@ -415,7 +415,7 @@ def merge_object_prediction_pair(
     else:
         segmentation = None
         full_shape = None
-    return ObjectPrediction(
+    merged = ObjectPrediction(
         bbox=merged_bbox.to_xyxy(),
         score=merged_score,
         category_id=merged_category.id,
@@ -424,3 +424,11 @@ def merge_object_prediction_pair(
         shift_amount=shift_amount,
         full_shape=full_shape,
     )
+    # a side of the merged box ends at a slice border when a box that reaches that far is cut there,
+    # STITCH needs this to join the next piece when an early merge already joined some (merge_buffer_length)
+    left, top, right, bottom = (
+        any(pred.cut_sides[side] and pred.bbox.box[side] == merged_bbox.box[side] for pred in (pred1, pred2))
+        for side in range(4)
+    )
+    merged.cut_sides = (left, top, right, bottom)
+    return merged
