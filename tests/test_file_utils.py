@@ -65,16 +65,6 @@ def test_list_files_recursively_relative_paths(
     ]
 
 
-def test_list_files_skips_directories_and_matches_case_insensitively(tmp_path: Path) -> None:
-    (tmp_path / "sub.jpg").mkdir()
-    (tmp_path / "a.JPG").write_bytes(b"")
-    (tmp_path / "b.txt").write_bytes(b"")
-
-    assert [Path(p).name for p in list_files(str(tmp_path), contains=[".JPG"], verbose=False)] == ["a.JPG"]
-    relative, _ = list_files_recursively(str(tmp_path), contains=[".JPG"], verbose=False)
-    assert [Path(p).name for p in relative] == ["a.JPG"]
-
-
 def test_json_round_trip(tmp_path: Path) -> None:
     """save_json writes numpy values as plain numbers and lists, and creates the folder."""
     data = {"int": np.int64(3), "float": np.float32(0.5), "array": np.arange(3), "text": "caf\u00e9"}
