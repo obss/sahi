@@ -443,7 +443,7 @@ def test_export_yolo_with_a_pool(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
 
 def test_export_single_yolo_image_skips(tmp_path: Path) -> None:
-    """Images with a broken box, no annotations, no suffix or a txt suffix are not exported."""
+    """Images with a broken box, no annotations, only a crowd, no suffix or a txt suffix are not exported."""
     from types import SimpleNamespace
 
     from sahi.utils.coco import CocoAnnotation, CocoImage, export_single_yolo_image_and_corresponding_txt
@@ -457,6 +457,7 @@ def test_export_single_yolo_image_skips(tmp_path: Path) -> None:
     for coco_image in [
         image("broken.jpg", [SimpleNamespace(bbox=[1, 2])]),
         image("negative.jpg", []),
+        image("crowd.jpg", [CocoAnnotation(bbox=[1, 1, 2, 2], category_id=0, iscrowd=1)]),
         image("no_suffix", [box]),
         image("labels.txt", [box]),
     ]:
@@ -527,7 +528,7 @@ def test_yolo_images_with_the_same_stem_keep_their_own_labels(tmp_path: Path) ->
 
 
 def test_yolo_class_ids_are_positions_in_names(tmp_path: Path) -> None:
-    """Write each label with the position of its category in the data yaml names list."""
+    """Write each label but the crowd with the position of its category in the data yaml names list."""
     from PIL import Image
 
     from sahi.utils.coco import Coco
@@ -539,6 +540,7 @@ def test_yolo_class_ids_are_positions_in_names(tmp_path: Path) -> None:
         "annotations": [
             {"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 20, 30, 40], "segmentation": []},
             {"id": 2, "image_id": 1, "category_id": 7, "bbox": [50, 50, 20, 20], "segmentation": []},
+            {"id": 3, "image_id": 1, "category_id": 1, "bbox": [0, 0, 90, 90], "segmentation": [], "iscrowd": 1},
         ],
     }
     output = tmp_path / "export"

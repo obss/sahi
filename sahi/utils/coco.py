@@ -1298,6 +1298,7 @@ class Coco:
         """Export current COCO dataset in YOLO format.
 
         Creates train/val folders with image symlinks and txt files and a data yaml file.
+        Crowd annotations are left out, YOLO labels can't tell a crowd from a single object.
 
         Args:
             output_dir: str
@@ -1592,8 +1593,10 @@ def export_single_yolo_image_and_corresponding_txt(
             break
     if contains_invalid_annotations:
         return
+    # YOLO labels have no crowd flag, so a box around a crowd would be learned as one object
+    annotations = [annotation for annotation in coco_image.annotations if not annotation.iscrowd]
     # skip images without annotations
-    if len(coco_image.annotations) == 0 and ignore_negative_samples:
+    if len(annotations) == 0 and ignore_negative_samples:
         return
     # skip images without suffix
     # https://github.com/obss/sahi/issues/114
@@ -1647,7 +1650,6 @@ def export_single_yolo_image_and_corresponding_txt(
     dw = 1.0 / (width)
     dh = 1.0 / (height)
     # create annotation file
-    annotations = coco_image.annotations
     with open(yolo_annotation_path, "w") as outfile:
         for annotation in annotations:
             # convert coco bbox to yolo bbox
