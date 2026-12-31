@@ -371,6 +371,43 @@ def test_split_and_subsample_keep_export_settings() -> None:
         assert len(derived_coco.json["images"]) == sum(len(image.annotations) > 0 for image in derived_coco.images)
 
 
+@pytest.mark.parametrize(
+    ("combine", "expected"),
+    [
+        pytest.param("merge", [(1, "a1", 1), (2, "a2", 2), (10, "b1", 1), (11, "b2", 2), (9, "b9", 9)], id="merge"),
+        pytest.param("upsample", [(1, "a1", 1), (2, "a2", 2), (3, "a1", 1), (4, "a2", 2)], id="upsample"),
+    ],
+)
+def test_manual_image_ids_stay_unique(combine: str, expected: list[tuple[int, str, int]]) -> None:
+    """An image whose manual id is taken gets a new one, so every annotation stays with its own image."""
+    from sahi.utils.coco import Coco, CocoAnnotation, CocoCategory, CocoImage, CocoPrediction
+
+    def dataset(name: str, image_ids: list[int]) -> Coco:
+        coco = Coco(image_dir="images", image_id_setting="manual")
+        coco.add_category(CocoCategory(id=0, name="car"))
+        for image_id in image_ids:
+            image = CocoImage(file_name=f"{name}{image_id}.jpg", height=100, width=100, id=image_id)
+            box: dict[str, Any] = {"bbox": [image_id, 0, 10, 10], "category_id": 0, "category_name": "car"}
+            image.add_annotation(CocoAnnotation(**box))
+            image.add_prediction(CocoPrediction(score=0.5, **box))
+            coco.add_image(image)
+        return coco
+
+    first, second = dataset("a", [1, 2]), dataset("b", [1, 2, 9])
+    if combine == "merge":
+        first.merge(second, verbose=0)
+        combined = first
+    else:
+        combined = first.get_upsampled_coco(upsample_ratio=2)
+        assert [image.id for image in first.images] == [1, 2]
+    assert [image.id for image in second.images] == [1, 2, 9]
+
+    names = {image["id"]: Path(image["file_name"]).stem for image in combined.json["images"]}
+    # the left side of a box is the id its image had at first
+    for boxes in (combined.json["annotations"], combined.prediction_array):
+        assert [(box["image_id"], names[box["image_id"]], box["bbox"][0]) for box in boxes] == expected
+
+
 def _yolo_images(output_dir: Path) -> list[Path]:
     return sorted(path for path in output_dir.rglob("*") if path.suffix.lower() in (".jpg", ".jpeg", ".png"))
 

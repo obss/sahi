@@ -1018,6 +1018,7 @@ class Coco:
         # combine images and categories
         coco1.images.extend(coco2.images)
         self.images = coco1.images
+        self._replace_repeated_image_ids()
         self.categories = coco1.categories
         for category in self.categories:
             category.supercategory = supercategories.get(category.name, category.supercategory)
@@ -1379,6 +1380,21 @@ class Coco:
         coco.categories = copy.deepcopy(self.categories)
         return coco
 
+    def _replace_repeated_image_ids(self) -> None:
+        """Give an image whose manual id is already taken a new id, so that annotations stay with their own image."""
+        if self.image_id_setting != "manual":
+            return
+        next_id = max((image.id for image in self.images if image.id is not None), default=0) + 1
+        used_ids = set()
+        for ind, image in enumerate(self.images):
+            if image.id is not None and image.id in used_ids:
+                # change a copy, an upsampled dataset holds the same image more than once
+                image = copy.copy(image)
+                image.id = next_id
+                next_id += 1
+                self.images[ind] = image
+            used_ids.add(image.id)
+
     def get_subsampled_coco(self, subsample_ratio: int = 2, category_id: int | None = None) -> "Coco":
         """Subsample images and return as Coco object.
 
@@ -1437,6 +1453,7 @@ class Coco:
                 # the first pass adds every image, later passes add only the matching ones
                 if category_id is None or ind == 0 or self._image_matches_category(image, category_id):
                     upsampled_coco.add_image(image)
+        upsampled_coco._replace_repeated_image_ids()
 
         return upsampled_coco
 
