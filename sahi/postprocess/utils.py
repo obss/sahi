@@ -85,18 +85,14 @@ class ObjectPredictionList(Sequence):
             else:
                 raise ValueError("Single index requires ObjectPrediction value")
         elif isinstance(i, (tuple, list)):
-            if isinstance(elem, ObjectPredictionList):
-                elem_len = len(elem.list)
-                for ind, el in enumerate(elem.list):
-                    self.list[i[ind]] = el
-            elif isinstance(elem, ObjectPrediction):
+            if isinstance(elem, ObjectPrediction):
                 raise ValueError("Single prediction value cannot be used with multiple indices")
-            else:
-                elem_len = len(elem)
-                for ind, el in enumerate(elem):
-                    self.list[i[ind]] = el
-            if len(i) != elem_len:
-                raise ValueError()
+            # a copy, so that a list can be reordered with its own predictions
+            values = list(elem.list if isinstance(elem, ObjectPredictionList) else elem)
+            if len(i) != len(values):
+                raise ValueError("Number of predictions must match number of indices")
+            for ind, el in zip(i, values):
+                self.list[ind] = el
         else:
             raise NotImplementedError(f"{type(i)}")
 
@@ -415,7 +411,7 @@ def merge_object_prediction_pair(
     else:
         segmentation = None
         full_shape = None
-    return ObjectPrediction(
+    merged = ObjectPrediction(
         bbox=merged_bbox.to_xyxy(),
         score=merged_score,
         category_id=merged_category.id,
@@ -424,3 +420,12 @@ def merge_object_prediction_pair(
         shift_amount=shift_amount,
         full_shape=full_shape,
     )
+    # STITCH still needs to know which sides are cut when it joins the next slice
+    for pred in (pred1, pred2):
+        if any(pred.cut_sides):
+            same = (a == b for a, b in zip(pred.bbox.box, merged_bbox.box))
+            left, top, right, bottom = (
+                old or (cut and at_edge) for old, cut, at_edge in zip(merged.cut_sides, pred.cut_sides, same)
+            )
+            merged.cut_sides = (left, top, right, bottom)
+    return merged

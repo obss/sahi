@@ -178,6 +178,11 @@ def nmm_match_all(predictions: np.ndarray) -> dict[int, list[int]]:
     return {top: [i for i in range(n) if i != top]}
 
 
+def _float_boxes(predictions: np.ndarray) -> np.ndarray:
+    """Return the boxes in float32 or wider, areas do not fit in float16."""
+    return predictions[:, :4].astype(np.result_type(predictions, np.float32), copy=False)
+
+
 def _prepare_matrix(predictions: np.ndarray, match_metric: str) -> tuple[np.ndarray, np.ndarray]:
     """Extract boxes, scores, and areas, then compute the pairwise metric matrix.
 
@@ -193,7 +198,7 @@ def _prepare_matrix(predictions: np.ndarray, match_metric: str) -> tuple[np.ndar
         pairwise metric array and sorted_idxs is an array of indices
         sorted by score descending.
     """
-    boxes = predictions[:, :4]
+    boxes = _float_boxes(predictions)
     scores = predictions[:, 4]
     areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
     matrix = compute_metric_matrix(boxes, areas, match_metric)
@@ -356,7 +361,7 @@ def nmm_from_matrix(
 
 def _prepare_streaming(predictions: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Extract boxes, areas and the score order, computing no overlaps at all."""
-    boxes = predictions[:, :4]
+    boxes = _float_boxes(predictions)
     areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
     sorted_idxs = _score_tiebreak_order(boxes[:, 0], boxes[:, 1], boxes[:, 2], boxes[:, 3], predictions[:, 4])
     return boxes, areas, sorted_idxs
@@ -366,7 +371,7 @@ def _prepare_sparse(
     predictions: np.ndarray, match_metric: str, match_threshold: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Build the CSR match adjacency and the score order, skipping the N x N matrix."""
-    boxes = predictions[:, :4]
+    boxes = _float_boxes(predictions)
     scores = predictions[:, 4]
     areas = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
     indptr, indices = build_sparse_matches(boxes, areas, match_metric, match_threshold)
