@@ -1338,16 +1338,24 @@ def test_coco_object_reprs_and_setters() -> None:
         assert text in repr(coco_object)
 
 
-@pytest.mark.parametrize("segmentation", [[], [[1, 1, 4, 1, 4, 5, 1, 5]]], ids=["bbox", "polygon"])
-def test_from_coco_annotation_dict(segmentation: list) -> None:
-    """Annotations and predictions read boxes and polygons."""
+@pytest.mark.parametrize(
+    ("segmentation", "expected"),
+    [
+        pytest.param([], [], id="bbox"),
+        pytest.param([[1, 1, 4, 1, 4, 5, 1, 5]], [[1, 1, 4, 1, 4, 5, 1, 5]], id="polygon"),
+        pytest.param([[]], [], id="empty-polygon"),
+        pytest.param([[1, 1, 4, 5, 1, 1]], [], id="line"),
+    ],
+)
+def test_from_coco_annotation_dict(segmentation: list, expected: list) -> None:
+    """Annotations and predictions read boxes and polygons, and keep the box when no polygon has an area."""
     from sahi.utils.coco import CocoAnnotation, CocoPrediction
 
     annotation_dict = {"id": 1, "bbox": [1, 1, 3, 4], "segmentation": segmentation, "category_id": 2}
     annotation = CocoAnnotation.from_coco_annotation_dict(annotation_dict, category_name="car")
     prediction = CocoPrediction.from_coco_annotation_dict("car", annotation_dict, score=0.7, image_id=3)
     for coco_object in (annotation, prediction):
-        assert (coco_object.bbox, coco_object.area, coco_object.segmentation) == ([1, 1, 3, 4], 12, segmentation)
+        assert (coco_object.bbox, coco_object.area, coco_object.segmentation) == ([1, 1, 3, 4], 12, expected)
     assert (prediction.score, prediction.image_id) == (0.7, 3)
     assert prediction.json == {
         "image_id": 3,
@@ -1355,7 +1363,7 @@ def test_from_coco_annotation_dict(segmentation: list) -> None:
         "score": 0.7,
         "category_id": 2,
         "category_name": "car",
-        "segmentation": segmentation,
+        "segmentation": expected,
         "iscrowd": 0,
         "area": 12,
     }

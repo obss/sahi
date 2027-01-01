@@ -156,6 +156,7 @@ class CocoAnnotation:
         if segmentation:
             return cls(
                 segmentation=segmentation,
+                bbox=annotation_dict.get("bbox"),
                 category_id=annotation_dict["category_id"],
                 category_name=category_name,
                 iscrowd=annotation_dict.get("iscrowd", 0),
@@ -203,11 +204,12 @@ class CocoAnnotation:
         self._iscrowd = iscrowd
         self._area: float | None = None  # measured when it is needed
 
-        if self._segmentation:
-            self._polygons = clean_polygons(self._segmentation)
-        else:
-            if not bbox:
-                raise TypeError("Coco bounding box not set")
+        self._polygons = clean_polygons(segmentation or [])
+        if not segmentation and not bbox:
+            raise TypeError("Coco bounding box not set")
+        if not self._polygons and bbox:
+            # the segmentation is missing or has no polygon with an area, e.g. [[]]
+            self._segmentation = None
             x, y, width, height = bbox
             self._polygons = clean_polygons([[x, y, x, y + height, x + width, y + height, x + width, y]])
             self._area = float(abs(width * height))
@@ -423,6 +425,7 @@ class CocoPrediction(CocoAnnotation):
         if segmentation:
             return cls(
                 segmentation=segmentation,
+                bbox=annotation_dict.get("bbox"),
                 category_id=annotation_dict["category_id"],
                 category_name=category_name,
                 score=score,
