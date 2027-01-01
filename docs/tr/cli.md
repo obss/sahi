@@ -85,6 +85,13 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--model_confidence_threshold 0.25` - Tespitler için minimum güven skorunu belirler
 
+**Cihaz ve Boyut:**
+
+- `--model_device cuda:0` - Modelin çalışacağı cihaz. Vermezseniz SAHI seçer
+- `--image_size 640` - Model girdi boyutu
+- `--batch_size 8` - Tek seferde işlenen dilim sayısı. GPU'da daha hızlıdır
+- `--standard_pred_image_size 1920` - Tam görsel için model girdi boyutu
+
 #### Postprocessing Seçenekleri
 
 **Postprocess Tipi:**

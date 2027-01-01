@@ -85,6 +85,13 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--model_confidence_threshold 0.25` - 设置检测的最低置信度
 
+**设备与尺寸：**
+
+- `--model_device cuda:0` - 运行模型的设备。不设置时由 SAHI 自动选择
+- `--image_size 640` - 模型输入尺寸
+- `--batch_size 8` - 每次前向推理的切片数。在 GPU 上更快
+- `--standard_pred_image_size 1920` - 完整图像的模型输入尺寸
+
 #### 后处理选项
 
 **后处理类型：**

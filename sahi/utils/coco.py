@@ -1018,6 +1018,7 @@ class Coco:
         # combine images and categories
         coco1.images.extend(coco2.images)
         self.images = coco1.images
+        self._make_image_ids_unique()
         self.categories = coco1.categories
         for category in self.categories:
             category.supercategory = supercategories.get(category.name, category.supercategory)
@@ -1379,6 +1380,20 @@ class Coco:
         coco.categories = copy.deepcopy(self.categories)
         return coco
 
+    def _make_image_ids_unique(self) -> None:
+        """Give images a new id when their manual id is missing or already taken."""
+        if self.image_id_setting != "manual":
+            return
+        used_ids: set[int] = set()
+        next_id = max((image.id or 0 for image in self.images), default=0) + 1
+        for ind, image in enumerate(self.images):
+            if image.id is None or image.id in used_ids:
+                # a copy, because an upsampled dataset holds the same image several times
+                self.images[ind] = image = copy.copy(image)
+                image.id = next_id
+                next_id += 1
+            used_ids.add(image.id)
+
     def get_subsampled_coco(self, subsample_ratio: int = 2, category_id: int | None = None) -> "Coco":
         """Subsample images and return as Coco object.
 
@@ -1437,6 +1452,7 @@ class Coco:
                 # the first pass adds every image, later passes add only the matching ones
                 if category_id is None or ind == 0 or self._image_matches_category(image, category_id):
                     upsampled_coco.add_image(image)
+        upsampled_coco._make_image_ids_unique()
 
         return upsampled_coco
 
@@ -1592,8 +1608,10 @@ def export_single_yolo_image_and_corresponding_txt(
             break
     if contains_invalid_annotations:
         return
+    # YOLO labels cannot mark a crowd, it would be learned as one large object
+    annotations = [annotation for annotation in coco_image.annotations if not annotation.iscrowd]
     # skip images without annotations
-    if len(coco_image.annotations) == 0 and ignore_negative_samples:
+    if len(annotations) == 0 and ignore_negative_samples:
         return
     # skip images without suffix
     # https://github.com/obss/sahi/issues/114
@@ -1647,7 +1665,6 @@ def export_single_yolo_image_and_corresponding_txt(
     dw = 1.0 / (width)
     dh = 1.0 / (height)
     # create annotation file
-    annotations = coco_image.annotations
     with open(yolo_annotation_path, "w") as outfile:
         for annotation in annotations:
             # convert coco bbox to yolo bbox
