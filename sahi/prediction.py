@@ -1,5 +1,7 @@
 """Prediction classes for object detection results."""
 
+import operator
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,6 +12,17 @@ from sahi.annotation import ObjectAnnotation
 from sahi.utils.coco import CocoPrediction
 from sahi.utils.cv import read_image_as_pil, read_image_size, visualize_object_predictions
 from sahi.utils.file import Path
+
+
+def _compare(compare: Callable[[float, float], bool]) -> Callable[[Any, object], bool]:
+    """Return a method that compares a score with a number or another score."""
+
+    def method(self: Any, other: object) -> bool:
+        if isinstance(other, PredictionScore):
+            other = other.value
+        return compare(self.value, other) if isinstance(other, (float, int)) else NotImplemented
+
+    return method
 
 
 class PredictionScore:
@@ -34,39 +47,11 @@ class PredictionScore:
         """Check if score is greater than threshold."""
         return self.value > threshold
 
-    @staticmethod
-    def _number(other: object) -> float | None:
-        """Return the value of a score or a plain number, and None for anything else."""
-        if isinstance(other, PredictionScore):
-            return other.value
-        if isinstance(other, (float, int)):
-            return other
-        return None
-
-    def __eq__(self, other: object) -> bool:
-        """Check equality with a number or another score."""
-        number = self._number(other)
-        return NotImplemented if number is None else self.value == number
-
-    def __gt__(self, other: object) -> bool:
-        """Check if greater than a number or another score."""
-        number = self._number(other)
-        return NotImplemented if number is None else self.value > number
-
-    def __ge__(self, other: object) -> bool:
-        """Check if greater than or equal to a number or another score."""
-        number = self._number(other)
-        return NotImplemented if number is None else self.value >= number
-
-    def __lt__(self, other: object) -> bool:
-        """Check if less than a number or another score."""
-        number = self._number(other)
-        return NotImplemented if number is None else self.value < number
-
-    def __le__(self, other: object) -> bool:
-        """Check if less than or equal to a number or another score."""
-        number = self._number(other)
-        return NotImplemented if number is None else self.value <= number
+    __eq__ = _compare(operator.eq)
+    __gt__ = _compare(operator.gt)
+    __ge__ = _compare(operator.ge)
+    __lt__ = _compare(operator.lt)
+    __le__ = _compare(operator.le)
 
     def __repr__(self) -> str:
         """Return string representation of prediction score."""
