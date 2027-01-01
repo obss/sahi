@@ -12,7 +12,7 @@ from sahi.prediction import ObjectPrediction, PredictionResult, PredictionScore
 
 
 def test_prediction_score() -> None:
-    """A numpy score becomes a float and compares with plain numbers only."""
+    """A numpy score becomes a float and compares with plain numbers."""
     prediction_score = PredictionScore(np.array(0.6))
     assert isinstance(prediction_score.value, float)
     assert prediction_score.is_greater_than_threshold(0.5)
@@ -23,8 +23,41 @@ def test_prediction_score() -> None:
     assert not prediction_score < 0.5
     assert repr(prediction_score) == "PredictionScore: <value: 0.6>"
     assert prediction_score != "0.6"
-    for compare in (prediction_score.__gt__, prediction_score.__lt__):
+    for compare in (
+        prediction_score.__gt__,
+        prediction_score.__ge__,
+        prediction_score.__lt__,
+        prediction_score.__le__,
+    ):
         assert compare("0.6") is NotImplemented
+
+
+def test_prediction_score_inclusive_comparisons() -> None:
+    """A score compares with >= and <= as it does with > and <."""
+    prediction_score = PredictionScore(0.6)
+    assert prediction_score >= 0.6
+    assert prediction_score <= 0.6
+    assert 0.6 <= prediction_score <= 0.6
+    assert not prediction_score >= 0.7
+    assert not prediction_score <= 0.5
+
+
+def test_prediction_score_compares_with_another_score() -> None:
+    """Two scores compare by value, so predictions can be sorted by score."""
+    low, high = PredictionScore(0.4), PredictionScore(np.float32(0.9))
+    assert high > low
+    assert low < high
+    assert high >= low
+    assert low <= high
+    assert low == PredictionScore(0.4)
+    assert low != high
+    assert max(low, high) is high
+    predictions = [
+        ObjectPrediction(bbox=[0, 0, 10, 10], category_id=0, category_name="car", score=score)
+        for score in (0.4, 0.9, 0.1)
+    ]
+    ordered = sorted(predictions, key=lambda prediction: prediction.score, reverse=True)
+    assert [prediction.score.value for prediction in ordered] == [0.9, 0.4, 0.1]
 
 
 @pytest.mark.parametrize("image_type", ["path", "array", "pil"])
