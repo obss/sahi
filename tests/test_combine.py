@@ -363,6 +363,7 @@ def test_auto_on_gpu_operation_backend(
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
     monkeypatch.setattr(torch.backends.mps, "is_available", lambda: False)
     monkeypatch.setattr(backends, "is_available", lambda name: name == "torchvision" or (numba and name == "numba"))
+    monkeypatch.setattr(backends, "NUMBA_WARMUP_BOXES", 0)
     set_postprocess_backend("auto")
     assert backends.resolve_backend() == "torchvision"
     small = backends.resolve_operation_backend(func_type, match_metric, GPU_MATRIX_MIN_BOXES - 1)
@@ -378,11 +379,25 @@ def test_auto_on_gpu_dispatches_greedy_nmm_to_numba(monkeypatch: pytest.MonkeyPa
     pytest.importorskip("torchvision")
     pytest.importorskip("numba")
     monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(backends, "NUMBA_WARMUP_BOXES", 0)
     set_postprocess_backend("auto")
     assert combine._dispatch("greedy_nmm", "IOS", 100).__module__ == "sahi.postprocess._numba_backend"
     large = combine._dispatch("greedy_nmm", "IOS", GPU_MATRIX_MIN_BOXES)
     assert large.__module__ == "sahi.postprocess._torchvision_backend"
     assert combine._dispatch("nms", "IOU", 100).__module__ == "sahi.postprocess._torchvision_backend"
+
+
+@pytest.mark.parametrize("gpu", [False, True])
+def test_auto_starts_on_numpy(monkeypatch: pytest.MonkeyPatch, restore_backend: None, gpu: bool) -> None:
+    """Auto loads numba only after enough boxes, a pinned numba is used from the start."""
+    monkeypatch.setattr(backends, "is_available", lambda name: True)
+    monkeypatch.setattr(backends, "resolve_backend", lambda: "torchvision" if gpu else "numba")
+    monkeypatch.setattr(backends, "NUMBA_WARMUP_BOXES", 1000)
+    set_postprocess_backend("auto")
+    assert [backends.resolve_operation_backend("greedy_nmm", "IOS", 500) for _ in range(3)] == ["numpy"] * 2 + ["numba"]
+    set_postprocess_backend("numba")
+    monkeypatch.setattr(backends, "resolve_backend", lambda: "numba")
+    assert backends.resolve_operation_backend("greedy_nmm", "IOS", 500) == "numba"
 
 
 def test_dispatch_when_numba_fails_to_import(monkeypatch: pytest.MonkeyPatch, restore_backend: None) -> None:
@@ -400,6 +415,7 @@ def test_dispatch_when_numba_fails_to_import(monkeypatch: pytest.MonkeyPatch, re
         return real_import_module(name)
 
     monkeypatch.setattr(combine.importlib, "import_module", import_module)
+    monkeypatch.setattr(backends, "NUMBA_WARMUP_BOXES", 0)
     set_postprocess_backend("auto")
     assert combine._dispatch("greedy_nmm", "IOS", 100).__module__ == "sahi.postprocess._torchvision_backend"
     assert backends.resolve_operation_backend("greedy_nmm", "IOS", 100) == "torchvision"
