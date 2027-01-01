@@ -8,6 +8,12 @@ on:
       - "**.cff"
       - "docs/**"
       - "demo/**"
+      - "zensical.toml"
+      - "zensical.tr.toml"
+      - "zensical.zh.toml"
+      - "LICENSE"
+      - "LICENSES/**"
+      - "REUSE.toml"
   pull_request:
     branches: [main]
     paths-ignore:
@@ -16,6 +22,12 @@ on:
       - "**.cff"
       - "docs/**"
       - "demo/**"
+      - "zensical.toml"
+      - "zensical.tr.toml"
+      - "zensical.zh.toml"
+      - "LICENSE"
+      - "LICENSES/**"
+      - "REUSE.toml"
 jobs:
   ruff:
     runs-on: ubuntu-latest
