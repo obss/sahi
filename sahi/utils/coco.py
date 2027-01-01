@@ -430,6 +430,7 @@ class CocoPrediction(CocoAnnotation):
                 category_name=category_name,
                 score=score,
                 image_id=image_id,
+                iscrowd=annotation_dict.get("iscrowd", 0),
             )
         else:
             return cls(
@@ -438,6 +439,7 @@ class CocoPrediction(CocoAnnotation):
                 category_name=category_name,
                 score=score,
                 image_id=image_id,
+                iscrowd=annotation_dict.get("iscrowd", 0),
             )
 
     def __init__(
@@ -1603,16 +1605,12 @@ def export_single_yolo_image_and_corresponding_txt(
         category_id_to_yolo_id: Maps each COCO category id to its YOLO class id. If None, category ids are
             written unchanged.
     """
-    # if coco_image contains any invalid annotations, skip it
-    contains_invalid_annotations = False
-    for coco_annotation in coco_image.annotations:
-        if len(coco_annotation.bbox) != 4:
-            contains_invalid_annotations = True
-            break
-    if contains_invalid_annotations:
+    # leave out broken boxes, and skip the image when it has nothing else
+    annotations = [annotation for annotation in coco_image.annotations if len(annotation.bbox) == 4]
+    if coco_image.annotations and not annotations:
         return
     # YOLO labels cannot mark a crowd, it would be learned as one large object
-    annotations = [annotation for annotation in coco_image.annotations if not annotation.iscrowd]
+    annotations = [annotation for annotation in annotations if not annotation.iscrowd]
     # skip images without annotations
     if len(annotations) == 0 and ignore_negative_samples:
         return
@@ -1625,13 +1623,12 @@ def export_single_yolo_image_and_corresponding_txt(
         print(f"image file has incorrect suffix, skipping it: '{coco_image.file_name}'")
         return
     # set coco and yolo image paths
-    if Path(coco_image.file_name).is_file():
+    coco_image_path = os.path.abspath(os.path.join(coco_image_dir or "", coco_image.file_name))
+    # the file name can also be a path from the working directory
+    if not os.path.isfile(coco_image_path) and os.path.isfile(coco_image.file_name):
         coco_image_path = os.path.abspath(coco_image.file_name)
-    else:
-        if coco_image_dir is None:
-            raise ValueError("You have to specify image_dir of Coco object for yolo conversion.")
-
-        coco_image_path = os.path.abspath(str(Path(coco_image_dir) / coco_image.file_name))
+    elif coco_image_dir is None and not os.path.isfile(coco_image_path):
+        raise ValueError("You have to specify image_dir of Coco object for yolo conversion.")
 
     # increment target file name if the image or its label file is already present,
     # images that differ only in their suffix would write to the same label file
@@ -1870,11 +1867,9 @@ def merge_from_list(coco_dict_list: list[dict], desired_name2id: dict | None = N
                 else:
                     continue
 
-    for ind, coco_dict in enumerate(coco_dict_list):
-        if ind == 0:
-            merged_coco_dict = copy.deepcopy(coco_dict)
-        else:
-            merged_coco_dict = merge(merged_coco_dict, coco_dict, desired_name2id)
+    merged_coco_dict = update_categories(desired_name2id, coco_dict_list[0])
+    for coco_dict in coco_dict_list[1:]:
+        merged_coco_dict = merge(merged_coco_dict, coco_dict, desired_name2id)
 
     # print categories
     if verbose:
@@ -1916,7 +1911,8 @@ def get_imageid2annotationlist_mapping(coco_dict: dict) -> dict[int, list[dict]]
     """
     image_id_to_annotation_list: dict = defaultdict(list)
     logger.debug("indexing coco dataset annotations...")
-    for annotation in coco_dict["annotations"]:
+    # the files of the COCO test sets have no annotations
+    for annotation in coco_dict.get("annotations", []):
         image_id = annotation["image_id"]
         image_id_to_annotation_list[image_id].append(annotation)
 
