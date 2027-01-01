@@ -4,6 +4,16 @@ on:
   push:
     branches:
       - main
+  # a pull request that changes the docs only builds them, nothing is published
+  pull_request:
+    branches: [main]
+    paths:
+      - "**.md"
+      - "docs/**"
+      - "zensical.toml"
+      - "zensical.tr.toml"
+      - "zensical.zh.toml"
+      - ".github/workflows/publish_docs.yml"
   workflow_dispatch:
   release:
     types: [published]

@@ -12,6 +12,9 @@ on:
       - "zensical.toml"
       - "zensical.tr.toml"
       - "zensical.zh.toml"
+      - "LICENSE"
+      - "LICENSES/**"
+      - "REUSE.toml"
 
   pull_request:
     branches: [main]
@@ -25,6 +28,9 @@ on:
       - "zensical.toml"
       - "zensical.tr.toml"
       - "zensical.zh.toml"
+      - "LICENSE"
+      - "LICENSES/**"
+      - "REUSE.toml"
 
   schedule:
     - cron: "0 0 * * *" # Runs at 00:00 UTC every day
