@@ -270,6 +270,8 @@ coco = Coco.from_coco_dict_or_path("coco.json", image_dir="coco_images/")
 coco.export_as_yolo(output_dir="output/folder/dir", train_split_rate=0.85)
 ```
 
+传入 `mp=True` 可使用多个进程，此时请在 `if __name__ == "__main__":` 代码块中调用。
+
 ### 预拆分的训练集/验证集
 
 ```python
