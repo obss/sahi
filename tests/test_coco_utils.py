@@ -388,6 +388,46 @@ def test_manual_image_ids_stay_unique() -> None:
     assert [image.id for image in second.images] == [1, 2, 9]
 
 
+def test_load_coco_without_annotations_key() -> None:
+    """The files of the COCO test sets only list images and categories."""
+    from sahi.utils.coco import Coco
+
+    images = [{"id": 1, "file_name": "a.jpg", "height": 10, "width": 10}]
+    coco = Coco.from_coco_dict_or_path({"images": images, "categories": [{"id": 1, "name": "car"}]})
+    assert [image.annotations for image in coco.images] == [[]]
+
+
+def test_merge_from_list_uses_desired_ids_for_one_dict() -> None:
+    from sahi.utils.coco import merge_from_list
+
+    coco_dict = {"images": [], "annotations": [], "categories": [{"id": 1, "name": "car"}]}
+    assert [c["id"] for c in merge_from_list([coco_dict], {"car": 7}, verbose=0)["categories"]] == [7]
+
+
+def test_yolo_export_reads_image_dir_first_and_keeps_good_boxes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A file with the same name in the working directory is not used, and one broken box does not drop the image."""
+    from PIL import Image
+
+    from sahi.utils.coco import Coco, CocoAnnotation, CocoCategory, CocoImage
+
+    (tmp_path / "images").mkdir()
+    Image.new("RGB", (10, 10), "green").save(tmp_path / "images" / "a.png")
+    Image.new("RGB", (10, 10), "red").save(tmp_path / "a.png")
+    monkeypatch.chdir(tmp_path)
+    image = CocoImage(file_name="a.png", height=10, width=10)
+    for bbox in ([1, 1, 4, 4], [1, 1, 0, 4]):
+        image.add_annotation(CocoAnnotation(bbox=bbox, category_id=0, category_name="car"))
+    coco = Coco(image_dir="images")
+    coco.add_category(CocoCategory(id=0, name="car"))
+    coco.add_image(image)
+    coco.export_as_yolo("export", disable_symlink=True)
+    with Image.open("export/train/a.png") as exported:
+        assert exported.getpixel((0, 0)) == (0, 128, 0)
+    assert len(Path("export/train/a.txt").read_text().splitlines()) == 1
+
+
 def _yolo_images(output_dir: Path) -> list[Path]:
     return sorted(path for path in output_dir.rglob("*") if path.suffix.lower() in (".jpg", ".jpeg", ".png"))
 
