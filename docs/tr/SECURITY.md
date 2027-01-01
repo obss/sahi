@@ -6,8 +6,8 @@ Aşağıdaki sürümler için güvenlik zafiyetlerine yönelik yamalar yayınlı
 
 | Sürüm  | Desteklenen        |
 | ------ | ------------------ |
-| 0.11.x | :white_check_mark: |
-| < 0.11 | :x:                |
+| 0.20.x | :white_check_mark: |
+| < 0.20 | :x:                |
 
 ## Zafiyet Bildirimi
 

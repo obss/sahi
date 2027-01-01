@@ -271,6 +271,8 @@ coco = Coco.from_coco_dict_or_path("coco.json", image_dir="coco_images/")
 coco.export_as_yolo(output_dir="output/folder/dir", train_split_rate=0.85)
 ```
 
+Pass `mp=True` to use several processes, and call it inside an `if __name__ == "__main__":` block.
+
 ### Pre-split train/val datasets
 
 ```python

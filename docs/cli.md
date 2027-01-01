@@ -89,6 +89,13 @@ sahi predict --exclude_classes_by_id "[0,2]" --source image/file/or/folder --mod
 
 - `--model_confidence_threshold 0.25` - Set minimum confidence for detections
 
+**Device and Size:**
+
+- `--model_device cuda:0` - Device to run on. SAHI picks one if you leave it out
+- `--image_size 640` - Model input size
+- `--batch_size 8` - Slices per forward call. Faster on a GPU
+- `--standard_pred_image_size 1920` - Model input size for the full image
+
 #### Postprocessing Options
 
 **Postprocess Type:**

@@ -270,6 +270,8 @@ coco = Coco.from_coco_dict_or_path("coco.json", image_dir="coco_images/")
 coco.export_as_yolo(output_dir="output/folder/dir", train_split_rate=0.85)
 ```
 
+Birden fazla process kullanmak için `mp=True` verin ve çağrıyı `if __name__ == "__main__":` bloğunun içinde yapın.
+
 ### Önceden bölünmüş train/val veri kümeleri
 
 ```python

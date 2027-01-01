@@ -2,7 +2,7 @@ version = 1
 
 [[annotations]]
 path = "**"
-SPDX-FileCopyrightText = "2020 obss"
+SPDX-FileCopyrightText = "2020-2027 obss"
 SPDX-License-Identifier = "MIT"
 
 # configs copied from MMDetection for the mmdet tests
