@@ -262,6 +262,12 @@ def test_agg_prediction() -> None:
     result = PredictionResult(predictions, image=np.zeros((60, 70, 3), dtype=np.uint8))
     assert [annotation["image_id"] for annotation in agg_prediction(result, thresh=5)] == [3, 1, 0, 2]
 
+    # Identical boxes share the first rank, but a different width at the same origin keeps its own rank.
+    result.object_prediction_list.extend(
+        [predictions[1], ObjectPrediction(bbox=[30, 2, 45, 12], category_id=0, score=0.9)]
+    )
+    assert [annotation["image_id"] for annotation in agg_prediction(result, thresh=5)] == [5, 1, 0, 4, 1, 3]
+
 
 def _write_video(path: Path, frames: int = 3, size: tuple[int, int] = (32, 24)) -> None:
     fourcc = "MJPG" if path.suffix.lower() in (".avi", ".wmv") else "mp4v"

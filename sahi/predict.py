@@ -640,34 +640,30 @@ def bbox_sort(a: tuple, b: tuple, thresh: int | float) -> int:
 
 
 def agg_prediction(result: PredictionResult, thresh: float) -> list:
-    """Aggregate predictions by merging overlapping bounding boxes.
+    """Assign each COCO annotation a reading-order index in ``image_id``.
 
     Args:
         result: Prediction result object containing detections.
-        thresh: Threshold for bounding box overlap merging.
+        thresh: Maximum difference in y coordinates for boxes on the same row.
 
     Returns:
-        List of aggregated bounding boxes and associated data.
+        Annotations in their original order. Identical boxes share the first matching index.
     """
-    coord_list = []
-    res = result.to_coco_annotations()
-    for ann in res:
-        current_bbox = ann["bbox"]
-        x = current_bbox[0]
-        y = current_bbox[1]
-        w = current_bbox[2]
-        h = current_bbox[3]
-
-        coord_list.append((x, y, w, h))
+    annotations = result.to_coco_annotations()
+    boxes = [tuple(annotation["bbox"]) for annotation in annotations]
 
     def _cmp(a: tuple[Any, ...], b: tuple[Any, ...]) -> int:
         return bbox_sort(a, b, thresh)
 
-    cnts = sorted(coord_list, key=cmp_to_key(_cmp))
-    for pred in range(len(res)):
-        res[pred]["image_id"] = cnts.index(tuple(res[pred]["bbox"]))
+    # Equal boxes share the first position in reading order.
+    first_rank: dict[tuple, int] = {}
+    for rank, box in enumerate(sorted(boxes, key=cmp_to_key(_cmp))):
+        first_rank.setdefault(box, rank)
 
-    return res
+    for annotation, box in zip(annotations, boxes, strict=True):
+        annotation["image_id"] = first_rank[box]
+
+    return annotations
 
 
 def _prefetch_images(image_paths: Iterable[str | Image.Image]) -> Generator[np.ndarray]:
