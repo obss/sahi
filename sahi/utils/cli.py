@@ -6,9 +6,17 @@ import json
 import re
 import sys
 from collections.abc import Callable, Mapping
-from typing import Any, NoReturn
+from importlib import import_module
+from typing import Any, NamedTuple, NoReturn
 
 _FLAG = re.compile(r"^--?[a-zA-Z]")
+
+
+class Command(NamedTuple):
+    """A function that is imported when its command runs, so the other commands start faster."""
+
+    module: str
+    function: str
 
 
 class _BareWords(ast.NodeTransformer):
@@ -149,6 +157,8 @@ def run_cli(target: Callable | Mapping, args: list[str] | None = None, name: str
         if command not in target:
             _fail(f"unknown command {command}", _usage(name, target))
         target, name = target[command], f"{name} {command}"
+    if isinstance(target, Command):
+        target = getattr(import_module(target.module), target.function)
     if not callable(target):
         print(target)
     elif "-h" in args or "--help" in args:

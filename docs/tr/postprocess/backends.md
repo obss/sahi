@@ -36,6 +36,10 @@ hızlıdır. IOU NMS (`torchvision.ops.nms`), NMM ve daha büyük girdiler
 torchvision üzerinde çalışır. Tüm işlemleri tek bir backend'de çalıştırmak için
 `set_postprocess_backend` ile backend'i sabitleyin.
 
+numba'yı yüklemek birkaç görüntünün kutularını birleştirmekten daha uzun sürer. Bu
+yüzden otomatik seçim ilk 50.000 kutuda numpy, sonrasında numba kullanır. Sonuçlar
+aynıdır.
+
 `get_prediction` ve `get_sliced_prediction`, torchvision backend'ini modelin
 cihazında çalıştırır. CPU'daki bir model kutularını CPU'da, `cuda:1` üzerindeki bir
 model ise `cuda:1` üzerinde birleştirir.

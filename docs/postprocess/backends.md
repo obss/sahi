@@ -36,6 +36,10 @@ them on the CPU with the numpy loops, and numba is about 2 to 6 times faster.
 IOU NMS (`torchvision.ops.nms`), NMM and larger inputs run on torchvision. Pin a
 backend with `set_postprocess_backend` to run every operation on it.
 
+Loading numba takes longer than merging the boxes of a few images, so the
+automatic choice uses numpy for the first 50,000 boxes and numba after that. The
+results are the same.
+
 `get_prediction` and `get_sliced_prediction` run the torchvision backend on the
 device of the model, so a model on the CPU also merges its boxes on the CPU, and a
 model on `cuda:1` merges them on `cuda:1`.

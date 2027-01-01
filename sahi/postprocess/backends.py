@@ -20,10 +20,15 @@ VALID_BACKENDS = ("auto", "numpy", "numba", "torchvision")
 # runs NMS on the CPU instead of the GPU.
 GPU_MATRIX_MIN_BOXES = 1024
 
+# Loading numba takes 0.2 s, and close to 1 s the first time. It saves about that much
+# on this many boxes, so "auto" merges them with numpy before it loads numba.
+NUMBA_WARMUP_BOXES = 50_000
+
 _backend: str = "auto"
 _device: ContextVar[str | None] = ContextVar("postprocess_device", default=None)
 _resolved_cache: str | None = None
 _auto_numba_available: bool | None = None
+_boxes_before_numba = 0
 
 
 def set_postprocess_backend(name: str) -> None:
@@ -35,12 +40,13 @@ def set_postprocess_backend(name: str) -> None:
     Args:
         name: One of "auto", "numpy", "numba", "torchvision".
     """
-    global _backend, _resolved_cache, _auto_numba_available
+    global _backend, _resolved_cache, _auto_numba_available, _boxes_before_numba
     if name not in VALID_BACKENDS:
         raise ValueError(f"Unknown backend {name!r}. Choose from {VALID_BACKENDS}")
     _backend = name
     _resolved_cache = None  # force re-resolve
     _auto_numba_available = None
+    _boxes_before_numba = 0
     # Invalidate the dispatch function cache in combine module
     try:
         from sahi.postprocess.combine import _dispatch_cache
@@ -118,6 +124,9 @@ def resolve_operation_backend(func_type: str, match_metric: str, num_predictions
     is about 2 to 6 times faster there. Larger inputs use the GPU matrix and
     stay on torchvision, as do IOU NMS (``torchvision.ops.nms``) and NMM.
 
+    "auto" runs the first ``NUMBA_WARMUP_BOXES`` boxes on numpy, so a short run
+    does not wait for numba to load.
+
     Args:
         func_type: The operation, one of "nms", "greedy_nmm" or "nmm".
         match_metric: The overlap metric, "IOU" or "IOS".
@@ -126,15 +135,21 @@ def resolve_operation_backend(func_type: str, match_metric: str, num_predictions
     Returns:
         One of "numpy", "numba", or "torchvision".
     """
-    global _auto_numba_available
+    global _auto_numba_available, _boxes_before_numba
     backend = resolve_backend()
-    if backend != "torchvision" or _backend != "auto" or num_predictions >= GPU_MATRIX_MIN_BOXES:
+    if _backend != "auto" or backend == "numpy":
         return backend
-    if func_type == "nmm" or (func_type == "nms" and match_metric == "IOU"):
-        return backend
-    if _auto_numba_available is None:
-        _auto_numba_available = is_available("numba")
-    return "numba" if _auto_numba_available else backend
+    if backend == "torchvision":
+        if num_predictions >= GPU_MATRIX_MIN_BOXES or func_type == "nmm" or (func_type, match_metric) == ("nms", "IOU"):
+            return backend
+        if _auto_numba_available is None:
+            _auto_numba_available = is_available("numba")
+        if not _auto_numba_available:
+            return backend
+    if _boxes_before_numba < NUMBA_WARMUP_BOXES:
+        _boxes_before_numba += num_predictions
+        return "numpy"
+    return "numba"
 
 
 @contextmanager
