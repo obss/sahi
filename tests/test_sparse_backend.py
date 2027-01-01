@@ -230,6 +230,14 @@ def test_crowded_input_stays_within_memory() -> None:
     assert peak < 32 * 2**20, f"peak {peak / 2**20:.0f} MB suggests the pair list was materialized"
 
 
+def test_float16_boxes_do_not_overflow() -> None:
+    """The area of a 320x320 box does not fit in float16."""
+    from sahi.postprocess._numpy_backend import nms_numpy
+
+    boxes = np.array([[0, 0, 320, 320, 0.875, 1], [16, 0, 336, 320, 0.625, 1]], dtype=np.float16)
+    assert nms_numpy(boxes, "IOU", 0.5) == [0]
+
+
 def test_large_input_takes_sparse_path_and_matches_dense() -> None:
     """Above the cutoff the public numpy functions still agree with the dense path."""
     from sahi.postprocess._numpy_backend import greedy_nmm_numpy, nms_numpy

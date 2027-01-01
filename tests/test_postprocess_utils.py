@@ -81,6 +81,13 @@ def test_object_prediction_list_rejects_invalid_index(
             opl[index] = value
 
 
+def test_object_prediction_list_reorders_in_place() -> None:
+    """A list can be reordered with its own predictions."""
+    predictions = ObjectPredictionList(list(PREDS))
+    predictions[[1, 2, 0]] = predictions
+    assert predictions.list == [PREDS[2], PREDS[0], PREDS[1]]
+
+
 def test_object_prediction_list_conversion() -> None:
     """len, str, extend, and the numpy and torch arrays of box, score and category."""
     opl = ObjectPredictionList(list(PREDS))

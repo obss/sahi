@@ -459,8 +459,9 @@ def test_stitch_prefers_whole_boxes_and_joins_the_remaining_pieces() -> None:
     assert [p.is_cut for p in StitchPostprocess(class_agnostic=True)(predictions)] == [False, True]
 
 
+@pytest.mark.parametrize("merged_early", [False, True])
 @pytest.mark.parametrize("vertical", [False, True])
-def test_stitch_joins_long_objects_across_slices(vertical: bool) -> None:
+def test_stitch_joins_long_objects_across_slices(vertical: bool, merged_early: bool) -> None:
     """Pieces that continue in the next slice become one box, also when they share only a small part."""
     from sahi.postprocess.combine import StitchPostprocess
 
@@ -484,6 +485,8 @@ def test_stitch_joins_long_objects_across_slices(vertical: bool) -> None:
         # overlaps the piece before it, but is not cut where that one goes on
         piece(560, 800, 312, False, True, 0.4),
     ]
+    if merged_early:  # as merge_buffer_length does
+        predictions = StitchPostprocess()(predictions[:2]) + predictions[2:]
     order = [1, 0, 3, 2] if vertical else [0, 1, 2, 3]
     joined = {p.score.value: [p.bbox.to_xyxy()[i] for i in order] for p in StitchPostprocess()(predictions)}
     assert joined == {0.9: [20, 300, 700, 309], 0.6: [20, 312, 576, 320], 0.4: [560, 312, 800, 320]}

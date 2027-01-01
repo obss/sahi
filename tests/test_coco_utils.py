@@ -371,6 +371,23 @@ def test_split_and_subsample_keep_export_settings() -> None:
         assert len(derived_coco.json["images"]) == sum(len(image.annotations) > 0 for image in derived_coco.images)
 
 
+def test_manual_image_ids_stay_unique() -> None:
+    """Merging and upsampling give a new id to an image whose manual id is taken."""
+    from sahi.utils.coco import Coco, CocoImage
+
+    def dataset(ids: list[int]) -> Coco:
+        coco = Coco(image_dir="images", image_id_setting="manual")
+        for image_id in ids:
+            coco.add_image(CocoImage(file_name=f"{image_id}.jpg", height=10, width=10, id=image_id))
+        return coco
+
+    first, second = dataset([1, 2]), dataset([1, 2, 9])
+    assert [image.id for image in first.get_upsampled_coco(2).images] == [1, 2, 3, 4]
+    first.merge(second, verbose=0)
+    assert [image.id for image in first.images] == [1, 2, 10, 11, 9]
+    assert [image.id for image in second.images] == [1, 2, 9]
+
+
 def _yolo_images(output_dir: Path) -> list[Path]:
     return sorted(path for path in output_dir.rglob("*") if path.suffix.lower() in (".jpg", ".jpeg", ".png"))
 
@@ -539,6 +556,8 @@ def test_yolo_class_ids_are_positions_in_names(tmp_path: Path) -> None:
         "annotations": [
             {"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 20, 30, 40], "segmentation": []},
             {"id": 2, "image_id": 1, "category_id": 7, "bbox": [50, 50, 20, 20], "segmentation": []},
+            # a crowd is left out
+            {"id": 3, "image_id": 1, "category_id": 1, "bbox": [0, 0, 90, 90], "segmentation": [], "iscrowd": 1},
         ],
     }
     output = tmp_path / "export"
