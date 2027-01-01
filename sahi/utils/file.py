@@ -46,9 +46,10 @@ def save_json(data: object, save_path: str | Path, indent: int | None = None) ->
     # create dir if not present
     Path(save_path).parent.mkdir(parents=True, exist_ok=True)
 
-    # export as json
+    # json.dumps runs in C, json.dump writes piece by piece in Python and is much slower
+    text = json.dumps(data, separators=(",", ":"), cls=NumpyEncoder, indent=indent)
     with open(save_path, "w", encoding="utf-8") as outfile:
-        json.dump(data, outfile, separators=(",", ":"), cls=NumpyEncoder, indent=indent)
+        outfile.write(text)
 
 
 # type check when save json files

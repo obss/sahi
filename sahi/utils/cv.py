@@ -913,7 +913,8 @@ def get_coco_segmentation_from_bool_mask(bool_mask: np.ndarray, origin: tuple[in
     for polygon in polygons:
         points = (polygon.reshape(-1, 2) + 1) // 2 + origin
         # corners and diagonal steps map onto the same edge point twice, keep it once
-        points = points[np.any(points != np.roll(points, 1, axis=0), axis=1)]
+        is_new = points != points[np.arange(-1, len(points) - 1)]
+        points = points[is_new[:, 0] | is_new[:, 1]]
         segmentation = points.flatten().tolist()
         # at least 3 points needed for a polygon
         if len(segmentation) >= 6:
@@ -940,7 +941,7 @@ def get_bool_mask_from_coco_segmentation(coco_segmentation: list[list[float]], w
     if not polygons or height <= 0 or width <= 0:
         return mask
     starts = np.concatenate(polygons)
-    ends = np.concatenate([np.roll(polygon, -1, axis=0) for polygon in polygons])
+    ends = np.concatenate([part for polygon in polygons for part in (polygon[1:], polygon[:1])])
     # only the pixels whose centers lie within the bounds of the polygons can be inside
     first_row = max(int(np.ceil(starts[:, 1].min() - 0.5)), 0)
     last_row = min(int(np.floor(starts[:, 1].max() - 0.5)), height - 1)

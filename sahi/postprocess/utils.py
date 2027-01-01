@@ -177,7 +177,7 @@ def object_prediction_list_to_numpy(
 
 def calculate_box_union(
     box1: list[int] | list[float] | np.ndarray, box2: list[int] | list[float] | np.ndarray
-) -> list[int]:
+) -> list[float]:
     """Compute the smallest bounding box enclosing both input boxes.
 
     Args:
@@ -187,11 +187,7 @@ def calculate_box_union(
     Returns:
         The union bounding box as [x1, y1, x2, y2].
     """
-    box1 = np.array(box1)
-    box2 = np.array(box2)
-    left_top = np.minimum(box1[:2], box2[:2])
-    right_bottom = np.maximum(box1[2:], box2[2:])
-    return list(np.concatenate((left_top, right_bottom)))
+    return [*map(min, box1[:2], box2[:2]), *map(max, box1[2:], box2[2:])]
 
 
 def calculate_area(box: list[int] | list[float] | np.ndarray) -> float:
@@ -323,16 +319,12 @@ def _merge_polygons(polygons1: list[list[float]], polygons2: list[list[float]]) 
     # only the area around both shapes is drawn, not the full image
     left, top = math.floor(min(xmin1, xmin2)), math.floor(min(ymin1, ymin2))
     width, height = math.ceil(max(xmax1, xmax2)) - left, math.ceil(max(ymax1, ymax2)) - top
-    offset = np.array([left, top])
     covered = np.zeros((height, width), dtype=bool)
     for polygons in (polygons1, polygons2):
-        moved = [(np.reshape(polygon, (-1, 2)) - offset).ravel().tolist() for polygon in polygons]
+        moved = [(np.reshape(polygon, (-1, 2)) - (left, top)).ravel() for polygon in polygons]
         covered |= get_bool_mask_from_coco_segmentation(moved, width=width, height=height)
-    outline = get_coco_segmentation_from_bool_mask(covered)
-    if not outline:
-        # too thin to cover the center of a pixel
-        return polygons1 + polygons2
-    return [(np.reshape(polygon, (-1, 2)) + offset).ravel().tolist() for polygon in outline]
+    # no outline when the shapes are too thin to cover the center of a pixel
+    return get_coco_segmentation_from_bool_mask(covered, origin=(left, top)) or polygons1 + polygons2
 
 
 def get_merged_score(
