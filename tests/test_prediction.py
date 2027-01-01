@@ -12,7 +12,7 @@ from sahi.prediction import ObjectPrediction, PredictionResult, PredictionScore
 
 
 def test_prediction_score() -> None:
-    """A numpy score becomes a float and compares with plain numbers only."""
+    """A numpy score becomes a float and compares with numbers and other scores."""
     prediction_score = PredictionScore(np.array(0.6))
     assert isinstance(prediction_score.value, float)
     assert prediction_score.is_greater_than_threshold(0.5)
@@ -23,6 +23,9 @@ def test_prediction_score() -> None:
     assert not prediction_score < 0.5
     assert repr(prediction_score) == "PredictionScore: <value: 0.6>"
     assert prediction_score != "0.6"
+    assert 0.6 <= prediction_score <= 0.6
+    assert prediction_score == PredictionScore(0.6)
+    assert max(PredictionScore(0.4), prediction_score) is prediction_score
     for compare in (prediction_score.__gt__, prediction_score.__lt__):
         assert compare("0.6") is NotImplemented
 
