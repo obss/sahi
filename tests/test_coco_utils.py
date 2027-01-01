@@ -1477,6 +1477,7 @@ def test_coco_file_helpers(tmp_path: Path) -> None:
                 "category_id": 1,
                 "segmentation": {"size": [20, 20], "counts": [42, 5, 15, 5, 15, 5, 313]},
             },
+            {"id": 6, "image_id": 3, "category_id": 1, "bbox": [1, 1, 3, 3], "area": 9, "segmentation": [[]]},
         ],
     }
     source_path, target_path = str(tmp_path / "source.json"), str(tmp_path / "target.json")
@@ -1486,6 +1487,7 @@ def test_coco_file_helpers(tmp_path: Path) -> None:
     assert [a["bbox"] for a in filled["annotations"]][:4] == [[1, 2, 4, 6], [0, 0, 2, 2], [0, 0, 4, 4], [1, 1, 3, 3]]
     assert filled["annotations"][4]["bbox"][:2] == [2, 2]
     assert [a["area"] for a in filled["annotations"]][:4] == [24, 2, 16, 9]
+    assert (filled["annotations"][5]["bbox"], filled["annotations"][5]["area"]) == ([1, 1, 3, 3], 9)
     assert load_json(target_path) == filled
     assert "bbox" not in load_json(source_path)["annotations"][0]
 

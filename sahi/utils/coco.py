@@ -2083,7 +2083,7 @@ def add_bbox_and_area_to_coco(
     areas = polygon_areas([clean_polygons(segmentation) for segmentation in segmentations]).tolist()
     for annotation, segmentation, area in zip(annotations, segmentations, areas):
         # an annotation without a mask keeps the box and area it has
-        if not segmentation:
+        if not any(segmentation):
             continue
         if add_bbox:
             xs = [x for polygon in segmentation for x in polygon[0::2]]
