@@ -1668,10 +1668,9 @@ def export_single_yolo_image_and_corresponding_txt(
     with open(yolo_annotation_path, "w") as outfile:
         for annotation in annotations:
             # convert coco bbox to yolo bbox
-            x_center = annotation.bbox[0] + annotation.bbox[2] / 2.0
-            y_center = annotation.bbox[1] + annotation.bbox[3] / 2.0
-            bbox_width = annotation.bbox[2]
-            bbox_height = annotation.bbox[3]
+            xmin, ymin, bbox_width, bbox_height = annotation.bbox
+            x_center = xmin + bbox_width / 2.0
+            y_center = ymin + bbox_height / 2.0
             x_center = x_center * dw
             y_center = y_center * dh
             bbox_width = bbox_width * dw

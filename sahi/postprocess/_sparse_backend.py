@@ -20,7 +20,7 @@ import numpy as np
 
 # Below this many boxes the dense path wins: finding the pairs costs more than
 # the N x N matrix it saves.
-SPARSE_MIN_BOXES = 2000
+SPARSE_MIN_BOXES = 1000
 
 # NMM reads a row for every box, not just for the survivors, so answering its
 # rows from a stored pair list is worth the memory while boxes have few
@@ -467,25 +467,23 @@ def greedy_nmm_sparse(
     Returns:
         Dict mapping each kept index to a list of indices merged into it.
     """
-    n = len(indptr) - 1
-    suppressed = np.zeros(n, dtype=bool)
+    # The rows are short, plain lists are faster here than numpy calls on a few values
+    starts, neighbours, order = indptr.tolist(), indices.tolist(), sorted_idxs.tolist()
+    rank = np.argsort(sorted_idxs).tolist()
 
-    # The dense loop only considers candidates that come later in score order,
-    # and emits them in that order.
-    rank = np.empty(n, dtype=np.intp)
-    rank[sorted_idxs] = np.arange(n)
-
+    # The dense loop emits the candidates in score order. Those before this box are
+    # settled already, and a kept one took its matches, so skipping settled boxes is enough.
+    settled = [False] * len(order)
     keep_to_merge_list: dict[int, list[int]] = {}
-    for position, idx in enumerate(sorted_idxs):
-        if suppressed[idx]:
+    for idx in order:
+        if settled[idx]:
             continue
-
-        neighbours = indices[indptr[idx] : indptr[idx + 1]]
-        merge_indices = neighbours[(rank[neighbours] > position) & ~suppressed[neighbours]]
-        merge_indices = merge_indices[np.argsort(rank[merge_indices])]
-
-        suppressed[merge_indices] = True
-        keep_to_merge_list[int(idx)] = merge_indices.tolist()
+        settled[idx] = True
+        merge_list = [i for i in neighbours[starts[idx] : starts[idx + 1]] if not settled[i]]
+        merge_list.sort(key=rank.__getitem__)
+        for i in merge_list:
+            settled[i] = True
+        keep_to_merge_list[idx] = merge_list
 
     return keep_to_merge_list
 
@@ -515,16 +513,15 @@ def nmm_sparse(
     if n == 0:
         return {}
 
+    # the rows are short, plain lists are faster here than numpy calls on a few values
     dominates = _dominates_all(indptr, indices, scores, boxes)
+    claimable = indices[dominates].tolist()
+    starts = np.concatenate([[0], np.cumsum(dominates)])[indptr].tolist()
 
     keep_to_merge_list: dict[int, list[int]] = {}
-    merge_to_keep = np.full(n, -1, dtype=np.intp)
+    merge_to_keep = [-1] * n
 
-    for idx_pos in range(n):
-        current_idx = int(sorted_idxs[idx_pos])
-        start, end = indptr[current_idx], indptr[current_idx + 1]
-        matched = indices[start:end][dominates[start:end]]
-
+    for current_idx in sorted_idxs.tolist():
         if merge_to_keep[current_idx] < 0:
             # current_idx is a keeper. Point it at itself so that a later box
             # cannot claim it: keepers are never merged into anything.
@@ -533,16 +530,15 @@ def nmm_sparse(
             merge_list: list[int] = []
             keep_to_merge_list[keep_idx] = merge_list
         else:
-            keep_idx = int(merge_to_keep[current_idx])
+            keep_idx = merge_to_keep[current_idx]
             merge_list = keep_to_merge_list[keep_idx]
 
         # A claimed box always has a non-negative merge_to_keep entry, so that
         # test alone decides membership; scanning merge_list would repeat it.
-        for m in matched:
-            m_int = int(m)
-            if merge_to_keep[m_int] < 0:
-                merge_list.append(m_int)
-                merge_to_keep[m_int] = keep_idx
+        for match in claimable[starts[current_idx] : starts[current_idx + 1]]:
+            if merge_to_keep[match] < 0:
+                merge_list.append(match)
+                merge_to_keep[match] = keep_idx
 
     return keep_to_merge_list
 
