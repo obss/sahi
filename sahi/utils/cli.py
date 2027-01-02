@@ -60,6 +60,9 @@ def _read(text: str, param: inspect.Parameter | None) -> Any:
         return value
     if param.annotation in (str, str | None):  # a name can be 2024 or exp#2, only quotes change it
         return value if text[:1] in ("'", '"') else text
+    # "false" as text would count as True
+    if param.annotation in (bool, bool | None) and isinstance(value, str) and value.lower() in ("true", "false"):
+        return value.lower() == "true"
     kind = str(param.annotation)
     if "list" not in kind:
         return value
