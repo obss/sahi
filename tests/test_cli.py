@@ -191,6 +191,20 @@ def test_run_cli(args: list[str], expected: str, capsys: pytest.CaptureFixture) 
 
 
 @pytest.mark.parametrize(
+    ("args", "value"),
+    [(["--flag=false"], False), (["--flag", "FALSE"], False), (["--flag", "true"], True), (["--flag=False"], False)],
+)
+def test_run_cli_reads_booleans_in_any_case(args: list[str], value: bool) -> None:
+    received = []
+
+    def command(flag: bool | None = None) -> None:
+        received.append(flag)
+
+    run_cli(command, args)
+    assert received[0] is value
+
+
+@pytest.mark.parametrize(
     ("args", "error"),
     [
         pytest.param(["missing"], "unknown command missing", id="unknown-command"),
