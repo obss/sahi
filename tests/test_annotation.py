@@ -123,9 +123,9 @@ def test_mask() -> None:
     shifted = Mask(segmentation=SEGMENTATION, full_shape=FULL_SHAPE, shift_amount=[3, 5]).get_shifted_mask()
     assert shifted.shift_amount == [0, 0]
     assert shifted.segmentation == [[5.0, 6.0, 9.0, 6.0, 9.0, 9.0, 5.0, 9.0]]
-    # x is clipped to the width of 12, y to the height of 10
-    clipped = Mask(segmentation=SEGMENTATION, full_shape=FULL_SHAPE, shift_amount=[8, 8]).get_shifted_mask()
-    assert clipped.segmentation == [[10.0, 9.0, 12.0, 9.0, 12.0, 10.0, 10.0, 10.0]]
+    # points past the width of 12 and the height of 10 stay where they are
+    past_edge = Mask(segmentation=SEGMENTATION, full_shape=FULL_SHAPE, shift_amount=[8, 8]).get_shifted_mask()
+    assert past_edge.segmentation == [[10.0, 9.0, 14.0, 9.0, 14.0, 12.0, 10.0, 12.0]]
 
     with pytest.raises(ValueError, match="full_shape"):
         Mask(segmentation=SEGMENTATION, full_shape=None)
