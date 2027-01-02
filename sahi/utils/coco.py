@@ -233,9 +233,11 @@ class CocoAnnotation:
         )
         # an annotation that lies inside the slice keeps its area
         sliced._area = self._area if polygons is self._polygons else None
-        sliced._polygons = sliced._segmentation = [
+        sliced._polygons = [
             [coord - (ymin if i % 2 else xmin) for i, coord in enumerate(polygon)] for polygon in polygons
         ]
+        # an annotation that only has a box stays one, its rectangle is not a segmentation
+        sliced._segmentation = sliced._polygons if self._segmentation else None
         return sliced
 
     @property

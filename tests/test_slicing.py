@@ -231,6 +231,24 @@ def test_process_coco_annotations_skips_zero_area(degenerate_annotation: CocoAnn
     assert [sliced_annotation.bbox for sliced_annotation in sliced] == [[10, 10, 30, 30]]
 
 
+@pytest.mark.parametrize(
+    ("slice_bbox", "bbox"),
+    [
+        pytest.param([0, 0, 50, 50], [10, 10, 30, 30], id="inside the slice"),
+        pytest.param([20, 20, 70, 70], [0, 0, 20, 20], id="cut by the slice"),
+    ],
+)
+def test_process_coco_annotations_keeps_box_only_annotations(slice_bbox: list[int], bbox: list[int]) -> None:
+    """A sliced box has no segmentation, as before slicing, and a sliced polygon keeps its polygon."""
+    box = CocoAnnotation(bbox=[10, 10, 30, 30], category_id=1, category_name="car")
+    polygon = CocoAnnotation(segmentation=[[10, 10, 40, 10, 40, 40, 10, 40]], category_id=1, category_name="car")
+
+    sliced_box, sliced_polygon = process_coco_annotations([box, polygon], slice_bbox, min_area_ratio=0.1)
+
+    assert (sliced_box.bbox, sliced_box.json["segmentation"]) == (bbox, [])
+    assert (sliced_polygon.bbox, len(sliced_polygon.json["segmentation"])) == (bbox, 1)
+
+
 def test_shift_bboxes() -> None:
     """Test shifting bounding boxes with different input types."""
     import torch
