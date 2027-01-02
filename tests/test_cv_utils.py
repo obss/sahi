@@ -334,15 +334,20 @@ def test_get_video_reader_does_not_seek(
     assert frames == pytest.approx([i * 20 for i in range(12)][frame_skip_interval :: frame_skip_interval + 1], abs=9)
 
 
-def test_visualize_mask_matches_full_image_blend() -> None:
+@pytest.mark.parametrize(
+    "polygon",
+    [
+        pytest.param([30, 20, 90, 25, 95, 50, 80, 70, 35, 60], id="five-corners"),
+        pytest.param([30, 20, 30, 60, 95, 60, 95, 20], id="rectangle"),
+    ],
+)
+def test_visualize_mask_matches_full_image_blend(polygon: list[float]) -> None:
     """Blending only the mask's box gives the same pixels as blending the whole image."""
     from sahi.prediction import ObjectPrediction
 
     rng = np.random.default_rng(0)
     image = rng.integers(0, 255, (120, 160, 3), dtype=np.uint8)
-    prediction = ObjectPrediction(
-        segmentation=[[30, 20, 90, 25, 95, 50, 80, 70, 35, 60]], category_id=0, score=0.9, full_shape=[120, 160]
-    )
+    prediction = ObjectPrediction(segmentation=[polygon], category_id=0, score=0.9, full_shape=[120, 160])
     color = (255, 0, 0)
 
     result = visualize_object_predictions(image, [prediction], color=color, hide_labels=True, rect_th=1)["image"]
