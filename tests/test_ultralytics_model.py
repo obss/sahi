@@ -361,7 +361,12 @@ def test_device_tiles_match_host_tiles(batch_size: int) -> None:
 
 
 def test_obb_sliced_prediction_keeps_oriented_boxes() -> None:
-    """OBB outputs always go through NMS, so a merge postprocess still leaves four-corner polygons."""
+    """OBB outputs always go through NMS, so a merge postprocess still leaves four-corner polygons.
+
+    A box that reaches past the image edge keeps its corners, so it is still a rectangle.
+    """
+    import numpy as np
+
     from sahi.models.ultralytics import UltralyticsDetectionModel
     from sahi.predict import get_sliced_prediction
 
@@ -382,9 +387,15 @@ def test_obb_sliced_prediction_keeps_oriented_boxes() -> None:
     )
 
     assert result.object_prediction_list
+    reaches_past_the_image = False
     for prediction in result.object_prediction_list:
         assert prediction.mask is not None
         assert [len(polygon) for polygon in prediction.mask.segmentation] == [8]
+        corners = np.array(prediction.mask.segmentation).reshape(4, 2)
+        # the diagonals of a rectangle cross in the middle of both
+        assert corners[0] + corners[2] == pytest.approx(corners[1] + corners[3], abs=0.01)
+        reaches_past_the_image |= bool(corners.max() > image.shape[0])
+    assert reaches_past_the_image
 
 
 def test_obb_sliced_prediction_keeps_objects_side_by_side(monkeypatch: pytest.MonkeyPatch) -> None:

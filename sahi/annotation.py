@@ -330,14 +330,17 @@ class Mask:
         return [self.shift_x, self.shift_y]
 
     def get_shifted_mask(self) -> "Mask":
-        """Return shifted mask."""
+        """Return shifted mask.
+
+        Points past the image are kept, so a rotated box with a corner outside the image keeps its shape.
+        """
         # Confirm full_shape is specified
         if (self.full_shape_height is None) or (self.full_shape_width is None):
             raise ValueError("full_shape is None")
         shifted_segmentation = []
         for s in self.segmentation:
-            xs = [min(self.shift_x + s[i], self.full_shape_width) for i in range(0, len(s) - 1, 2)]
-            ys = [min(self.shift_y + s[i], self.full_shape_height) for i in range(1, len(s), 2)]
+            xs = [self.shift_x + s[i] for i in range(0, len(s) - 1, 2)]
+            ys = [self.shift_y + s[i] for i in range(1, len(s), 2)]
             shifted_segmentation.append([j for i in zip(xs, ys) for j in i])
         return Mask(
             segmentation=shifted_segmentation,
