@@ -790,7 +790,8 @@ def visualize_object_predictions(
         if has_mask:
             segmentation = object_prediction.mask.segmentation
             if len(segmentation) == 1 and len(segmentation[0]) == 8:
-                is_obb_pred = True
+                # an upright rectangle is the outline of a mask that fills its box, not a rotated box
+                is_obb_pred = any(len(set(coords)) != 2 for coords in (segmentation[0][::2], segmentation[0][1::2]))
 
             if is_obb_pred:
                 points = np.array(segmentation).reshape((-1, 1, 2)).astype(np.int32)
